@@ -1,0 +1,13 @@
+{
+  "$comment": "Owner-ordered lists for the home page and the reciters page (spec §4.3, design system §10). reciters: reciter codes from content/reciters.json (the reciter's code, not a recording's), shown in this order. Proposed in Phase 6 (Alafasy first, as the roadmap says; the rest are complete recordings with Ayah timings); the owner confirms, removes or reorders. Adding or removing a reciter here is the only change needed.",
+  "reciters": [
+    "mishary-alafasy",
+    "abdulbasit-abdulsamad",
+    "mahmoud-husary",
+    "muhammad-minshawi",
+    "saad-ghamdi",
+    "maher-muaiqly",
+    "abdulrahman-sudais",
+    "saud-shuraim"
+  ]
+}

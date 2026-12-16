@@ -1,0 +1,38 @@
+# Suhuf (صُحُف)
+
+A free, non-commercial platform for Quran recitations and Dawah content. Arabic first, English complete. A static site with no backend; see [docs/](docs/) for the specification, architecture, design system and roadmap, and [CLAUDE.md](CLAUDE.md) for the project's rules.
+
+## Requirements
+
+- Node.js 26 LTS
+- pnpm 12: `npm i -g pnpm` (Corepack no longer ships with Node)
+- Microsoft Edge, for the end-to-end tests (driven through Playwright's `msedge` channel, so no browser download is needed)
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm install` | Install dependencies (exact versions from `pnpm-lock.yaml`) |
+| `pnpm dev` | Development server at http://localhost:3000. The Quran is at `/ar/quran/` and `/en/quran/`; the design review page is at `/ar/design/` and `/en/design/` (dev server only) |
+| `pnpm build` | Static export to `out/`, then checks every Ayah in the exported pages against Tanzil's text (`scripts/verify-quran-export.mjs`); any difference fails the build |
+| `pnpm serve` | Serve `out/` at http://localhost:4173, as Cloudflare Pages would |
+| `pnpm lint` | Lint and format check (Biome); `pnpm lint:fix` applies safe fixes and formatting |
+| `pnpm typecheck` | TypeScript check (strict) |
+| `pnpm test` | Unit tests (Vitest): Quran text integrity, Bismillah split, line breaks, design-token contrast, message files, credits, number formatting, Surah search, preferences, Ayah links and copy text, the translations list, the recordings list, Ayah timings and the saved player session |
+| `pnpm test:e2e` | Browser tests (Playwright + axe) against `out/`; run `pnpm build` first. To test the dev server instead (this also runs the `/design` tests), set `E2E_BASE_URL=http://localhost:3000` |
+| `pnpm smoke:reciters` | Plays every recording offered through the app, with real audio and timings from mp3quran.net and EveryAyah (Phase 6 exit check; needs the network, about 10 minutes, against the export on :4173) |
+| `pnpm content:quran` | Rebuild `content/quran-uthmani.json`, `content/surahs.json` and `content/quran-divisions.json` (Juz', Hizb quarters, pages) from the Tanzil files in `content/raw/` |
+| `pnpm content:translations` | Refresh `content/translations.json` (the translations and Tafsir offered in the reader) from Al-Quran Cloud's edition list; review the change before using it |
+| `pnpm content:reciters` | Refresh `content/reciters.json` (the recordings offered in the reader: Hafs an Asim only, with timed Surahs, matched EveryAyah folders and VBR files) from mp3quran.net API v4 and EveryAyah, checking every Surah's published timings (about 45 minutes at 8 requests a second); review the change before using it |
+| `pnpm content:reciters-timings` | Check again, without a new snapshot, that every Surah `content/reciters.json` lists as timed has complete, valid timings on mp3quran.net, and drop those that don't (about 45 minutes); review the change |
+
+## Layout
+
+- `src/app/(chooser)/`: `/`, which sends visitors to `/ar/` or `/en/`
+- `src/app/[locale]/`: every public page, in Arabic and English
+- `src/app/global-not-found.tsx`: the bilingual 404 page
+- `src/app/globals.css`: design tokens (colors, type scale, breakpoints)
+- `src/components/`: primitives (`ui/`), Quran components (`quran/`), the player (`player/`)
+- `src/messages/`: UI text, one file per language with the same keys
+- `src/fonts/`: self-hosted fonts and their licenses (SIL Open Font License)
+- `content/`: Quran text (generated from `content/raw/`, never edited by hand), Surah metadata, credits; reciters and Dawah entries come later

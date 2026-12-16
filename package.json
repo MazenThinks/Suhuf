@@ -1,0 +1,50 @@
+{
+  "name": "suhuf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Suhuf: a free, non-commercial platform for Quran recitations and Dawah content.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/fix-export-segments.mjs && node scripts/verify-quran-export.mjs",
+    "serve": "node scripts/serve-out.mjs",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
+    "format": "biome format --write",
+    "content:quran": "node scripts/build-quran-json.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "content:translations": "node scripts/snapshot-translations.mjs",
+    "content:reciters": "node scripts/snapshot-reciters.mjs",
+    "smoke:reciters": "playwright test -c playwright.smoke.config.ts",
+    "content:reciters-timings": "node scripts/verify-reciter-timings.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.108.7",
+    "dexie": "4.4.7",
+    "lucide-react": "1.90.0",
+    "next": "16.5.1",
+    "next-intl": "4.17.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,1143 @@
+'use client';
+
+import {
+  ArrowDownToLine,
+  Languages,
+  ListPlus,
+  LoaderCircle,
+  Pause,
+  Play,
+  Settings2,
+} from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { useLocale, useTranslations } from 'next-intl';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { BookmarkButton } from '@/components/library/bookmark-button';
+import { useLibraryStatus, useToggleBookmark } from '@/components/library/use-library';
+import { type AyahAction, QuranCredits } from '@/components/quran/ayah-block';
+import { type AyahDisplayMode, AyahDisplaySwitch } from '@/components/quran/ayah-view';
+import { Button, IconButton } from '@/components/ui/button';
+import { Hint } from '@/components/ui/hint';
+import { Notice } from '@/components/ui/notice';
+import { say } from '@/components/ui/toast';
+import { FocusToggle, PanelToggle } from '@/components/workspace/panel-toggle';
+import type { Locale } from '@/i18n/routing';
+import { ayahCopyText, ayahPath, type ReaderTarget, targetFromHash } from '@/lib/ayah-share';
+import { ayahCountOf, type Place, unitBounds } from '@/lib/divisions';
+import { focusInPlace } from '@/lib/focus';
+import { formatNumber, surahName } from '@/lib/format';
+import { bookmarkKey } from '@/lib/library/model';
+import {
+  ayahId,
+  ayahOnPage,
+  bismillahId,
+  MUSHAF_PAGES,
+  type MushafPage,
+  nextPlace,
+  pageId,
+  pageOf,
+  placeOfId,
+  previousPlace,
+  surahId,
+} from '@/lib/mushaf';
+import { addPages, getPage, loadPage, useMushafPages } from '@/lib/mushaf-store';
+import { DEFAULT_TRANSLATION } from '@/lib/preferences';
+import { canFindAyah, type Recitation } from '@/lib/reciters';
+import { surahs } from '@/lib/surah-list';
+import { useLibrary } from '@/stores/library';
+import { currentItem, loadEngine, usePlayer, withEngine } from '@/stores/player';
+import { usePreferences } from '@/stores/preferences';
+import { chooseRecitation, setPlace, useWorkspace } from '@/stores/workspace';
+import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
+import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
+import type { SurahTexts, TranslationReport } from './translation-source';
+
+// Loaded the first time a reader opens a Tafsir.
+const TafsirDialog = dynamic(() => import('./tafsir-dialog'), { ssr: false });
+// Loaded only for a reader who shows a translation (it brings TanStack Query).
+const TranslationSource = dynamic(() => import('./translation-source'), { ssr: false });
+// The settings panel (with the translations catalog) loads when first opened, or when the pointer
+// or the focus reaches its button.
+const loadSettings = () => import('./reader-settings');
+const ReaderSettings = dynamic(() => loadSettings().then((m) => m.ReaderSettings), { ssr: false });
+const NO_TEXTS: ReadonlyMap<number, SurahTexts> = new Map();
+/** Where a wheel, key or touch belongs to something else than the text (see `upward`). */
+const ELSEWHERE =
+  '[data-panel], dialog, input, textarea, select, [contenteditable], [role="listbox"]';
+
+type Catalog = typeof import('@/lib/reciters-catalog');
+
+/**
+ * Offered on every Ayah, in the spec's order; "play from here" joins them when the recording can be
+ * followed, and the bookmark is left out when this browser can't keep My Library.
+ */
+const ACTIONS: AyahAction[] = ['copy', 'share', 'bookmark', 'tafsir'];
+const WITHOUT_LIBRARY = ACTIONS.filter((action) => action !== 'bookmark');
+
+/** Keys that scroll the page when nothing focusable has them. */
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+/** The most pages kept on screen at once; pages further away are dropped and come back on return. */
+const WINDOW = 16;
+/** How far beyond the screen pages are added (before the reader gets there). */
+const AHEAD = '1600px 0px';
+/** A jump this close to the pages on screen adds the pages between instead of starting afresh. */
+const NEAR = 4;
+
+/** Where the reader opens: a Surah (its route), or a page (the Mushaf from its start). */
+export type ReaderStart = { surah: number } | { page: number };
+
+const elementOf = (target: ReaderTarget) =>
+  target.kind === 'page'
+    ? pageId(target.page)
+    : target.kind === 'surah'
+      ? surahId(target.surah)
+      : ayahId(target.surah, target.ayah);
+
+const pageOfTarget = (target: ReaderTarget) =>
+  target.kind === 'page'
+    ? target.page
+    : pageOf(target.surah, target.kind === 'surah' ? 1 : target.ayah);
+
+/** The Ayah a target is at (a page: its first Ayah). */
+function placeOfTarget(target: ReaderTarget): Place {
+  if (target.kind === 'ayah') return [target.surah, target.ayah];
+  if (target.kind === 'surah') return [target.surah, 1];
+  return unitBounds('page', target.page)?.start ?? [1, 1];
+}
+
+/**
+ * The Ayah the reader is at: where a new display mode opens, where the workspace's panels mark and
+ * play from. The first Ayah that begins below the toolbar; one cut off at the top counts only if it
+ * fills half the screen (a long Ayah being read), not for the last lines left above an Ayah or a
+ * page the reader went to.
+ */
+/** Where the reader was when this page was reloaded (saved as it was left), if it is a reload. */
+function reloadedPlace(): Place | null {
+  try {
+    const [navigation] = performance.getEntriesByType(
+      'navigation',
+    ) as PerformanceNavigationTiming[];
+    const saved = sessionStorage.getItem(RELOAD_KEY);
+    sessionStorage.removeItem(RELOAD_KEY);
+    if (navigation?.type !== 'reload' || !saved) return null;
+    const { path, place } = JSON.parse(saved) as { path?: unknown; place?: unknown };
+    if (path !== window.location.pathname || !Array.isArray(place)) return null;
+    const [surah, ayah] = place;
+    return typeof surah === 'number' && typeof ayah === 'number'
+      ? placeOfId(ayahId(surah, ayah))
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function readingPlace(view: HTMLElement | null, below: number): Place | null {
+  if (!view) return null;
+  const half = (window.innerHeight - below) / 2;
+  for (const element of view.querySelectorAll<HTMLElement>('[id^="ayah-"]')) {
+    const { top, bottom } = element.getBoundingClientRect();
+    if (bottom <= below) continue;
+    if (top >= below - 4 || Math.min(bottom, window.innerHeight) - below >= half) {
+      return placeOfId(element.id);
+    }
+  }
+  return null;
+}
+
+const nameOf = (surah: number, locale: Locale) => {
+  const meta = surahs[surah - 1];
+  return meta ? surahName(meta, locale) : String(surah);
+};
+
+/**
+ * The Quran reader (spec §4.2): the whole Mushaf, page after page, in three display modes. It opens
+ * with the pages the route rendered (a Surah's pages, or the first pages of the Mushaf) and adds
+ * pages from the chunk files as the reader scrolls either way, keeping at most WINDOW pages on
+ * screen so the page stays light across all 604. A jump (the Surahs panel, a link, "Go to Ayah",
+ * the recitation moving on) loads the page it needs and starts there.
+ */
+export function MushafReader({
+  initial,
+  start,
+}: {
+  /** The pages the route rendered, in order. */
+  initial: readonly MushafPage[];
+  start: ReaderStart;
+}) {
+  const t = useTranslations('Reader');
+  const tPlayer = useTranslations('Player');
+  const tChooser = useTranslations('PlayChooser');
+  const tStates = useTranslations('States');
+  const tHints = useTranslations('Hints');
+  const locale = useLocale() as Locale;
+  const id = useId();
+  const routeSurah = 'surah' in start ? start.surah : null;
+
+  const { hydrated, mode, saved, showTranslation, savedRecitation, scope, update } = usePreferences(
+    useShallow((s) => ({
+      hydrated: s.hydrated,
+      mode: s.ayahDisplay,
+      saved: s.translation,
+      showTranslation: s.showTranslation,
+      savedRecitation: s.recitation,
+      scope: s.playScope,
+      update: s.update,
+    })),
+  );
+
+  // Pages: those the route rendered, then the chunks loaded as the reader goes.
+  const given = useMemo(() => new Map(initial.map((page) => [page.page, page])), [initial]);
+  useEffect(() => addPages(initial), [initial]);
+  const pagesVersion = useMushafPages();
+  const pageData = useCallback((n: number) => given.get(n) ?? getPage(n), [given]);
+  const textOf = (surah: number, ayah: number) => {
+    const page = pageData(pageOf(surah, ayah));
+    return page ? ayahOnPage(page, surah, ayah) : null;
+  };
+
+  // The recitation catalog and the audio engine load after the page, so Play finds them ready.
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import('@/lib/reciters-catalog').then((loaded) => {
+      if (live) setCatalog(loaded);
+    });
+    void loadEngine();
+    return () => {
+      live = false;
+    };
+  }, []);
+  // A recording that doesn't cover a Surah: the default reciter recites it.
+  const recitationFor = (surah: number): Recitation | null =>
+    catalog ? catalog.recitationFor(savedRecitation, surah) : null;
+
+  const player = usePlayer(
+    useShallow((s) => ({
+      item: currentItem(s),
+      current: s.current,
+      status: s.status,
+      error: s.error,
+      sync: s.sync,
+      queued: s.queue.length,
+    })),
+  );
+  const playing = player.item;
+  const reciting = Boolean(playing) && player.status !== 'idle';
+  const current: ReaderCurrent =
+    playing && player.current !== null ? { surah: playing.surah, ayah: player.current } : null;
+  const isPlaying = player.status === 'playing' || player.status === 'loading';
+
+  // The window of pages on screen, first to last.
+  const first = initial[0]?.page ?? 1;
+  // The route's Surah begins inside its first page: the reader opens at its title.
+  const atTitle = routeSurah !== null && (unitBounds('page', first)?.start[0] ?? 0) < routeSurah;
+  const [range, setRange] = useState<[number, number]>([first, initial.at(-1)?.page ?? first]);
+  const [lo, hi] = range;
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
+
+  // The reader's place in the one-Ayah mode, and where a new mode opens.
+  const [position, setPosition] = useState<Place>(() =>
+    'surah' in start ? [start.surah, 1] : (unitBounds('page', start.page)?.start ?? [1, 1]),
+  );
+  const toolbarRef = useRef<HTMLElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const below = useCallback(() => toolbarRef.current?.getBoundingClientRect().bottom ?? 0, []);
+  // An element to bring into view once the saved mode is on screen.
+  const [jump, setJump] = useState<{
+    id: string;
+    smooth: boolean;
+    block: ScrollLogicalPosition;
+  } | null>(null);
+  const [edgeError, setEdgeError] = useState<-1 | 1 | null>(null);
+
+  // Content that changes above the screen (pages added or dropped, translations arriving, a web
+  // font) would move what is being read. The reader remembers the first Ayah or Surah title on
+  // screen and where it was, and puts it back after any change, before the browser paints. The
+  // browser's own scroll anchoring is off: it would move the page a second time, and Safari has none.
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  // While a jump holds its target in place (below), the target wins.
+  const holding = useRef(false);
+  /** The scroll position last seen, to tell the reader going up from the reader's own moves. */
+  const lastY = useRef(0);
+  const keepPlace = useCallback(() => {
+    const top = below();
+    anchor.current = null;
+    for (const page of viewRef.current?.querySelectorAll<HTMLElement>('[data-page]') ?? []) {
+      const rect = page.getBoundingClientRect();
+      if (rect.bottom <= top) continue;
+      // Finer than the page, which can be taller than the screen.
+      for (const element of page.querySelectorAll<HTMLElement>('[id^="ayah-"],[id^="surah-"]')) {
+        const box = element.getBoundingClientRect();
+        if (box.bottom > top) {
+          anchor.current = { id: element.id, top: box.top };
+          return;
+        }
+      }
+      anchor.current = { id: page.id, top: rect.top };
+      return;
+    }
+  }, [below]);
+  const putBack = useCallback(() => {
+    const kept = anchor.current;
+    const element = kept && !holding.current ? document.getElementById(kept.id) : null;
+    if (!kept || !element) return;
+    const delta = element.getBoundingClientRect().top - kept.top;
+    if (Math.abs(delta) < 1) return;
+    window.scrollBy({ top: delta, behavior: 'instant' });
+    // Our own correction, not the reader going up.
+    lastY.current = window.scrollY;
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after each change of the window.
+  useLayoutEffect(() => {
+    putBack();
+    keepPlace();
+  }, [range]);
+  useEffect(() => {
+    const html = document.documentElement;
+    html.style.overflowAnchor = 'none';
+    const view = viewRef.current;
+    // As browsers do with their own scroll anchoring: at the very top of the page, nothing is
+    // held in place; what changes above the text simply moves it.
+    const observer = new ResizeObserver(() => {
+      if (window.scrollY > 0) putBack();
+      keepPlace();
+    });
+    if (view) observer.observe(view);
+    let frame = 0;
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        keepPlace();
+      });
+    };
+    keepPlace();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      html.style.overflowAnchor = '';
+    };
+  }, [keepPlace, putBack]);
+
+  /** Moves to a target: in the window, or with its page loaded (and the window around it). */
+  const goTo = useCallback(
+    (target: ReaderTarget, options: { smooth?: boolean; block?: ScrollLogicalPosition } = {}) => {
+      const page = pageOfTarget(target);
+      setPosition(placeOfTarget(target));
+      const go = {
+        id: elementOf(target),
+        smooth: options.smooth ?? false,
+        block: options.block ?? 'start',
+      };
+      const [low, high] = rangeRef.current;
+      if (page >= low && page <= high) return setJump(go);
+      const near = page > high ? page - high <= NEAR : low - page <= NEAR;
+      const from = near ? Math.min(page, low) : page;
+      const to = near ? Math.max(page, high) : page;
+      const needed: Promise<void>[] = [];
+      for (let n = from; n <= to; n++) if (!pageData(n)) needed.push(loadPage(n));
+      void Promise.all(needed).then(
+        () => {
+          if (near && page < low) keepPlace();
+          setRange(near ? [from, to] : [page, page]);
+          setJump(go);
+        },
+        () => say(t('pagesError')),
+      );
+    },
+    [pageData, t, keepPlace],
+  );
+
+  // The place in the URL: "#page-42", "#ayah-2-255", "#surah-18", or "#ayah-255" in a Surah's route.
+  useEffect(() => {
+    const fromHash = (event?: Event) => {
+      const target = targetFromHash(window.location.hash, routeSurah);
+      if (target) goTo(target, { smooth: Boolean(event) });
+    };
+    const target = targetFromHash(window.location.hash, routeSurah);
+    const reloaded = reloadedPlace();
+    if (target) goTo(target);
+    // A reload: back to the Ayah that was being read (a scroll offset means nothing here, since the
+    // pages around it are not the ones that were on screen).
+    else if (reloaded) goTo({ kind: 'ayah', surah: reloaded[0], ayah: reloaded[1] });
+    // A Surah that begins inside a page: start at its title, not at the page's top.
+    else if (atTitle && routeSurah !== null) goTo({ kind: 'surah', surah: routeSurah });
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+  }, [routeSurah, atTitle, goTo]);
+  useEffect(() => {
+    const restoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    const keep = () => {
+      const place = useWorkspace.getState().place;
+      if (!place) return;
+      try {
+        sessionStorage.setItem(
+          RELOAD_KEY,
+          JSON.stringify({ path: window.location.pathname, place: [place.surah, place.ayah] }),
+        );
+      } catch {
+        // Storage refused (private mode, full): a reload starts at the route's beginning.
+      }
+    };
+    window.addEventListener('pagehide', keep);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      window.history.scrollRestoration = restoration;
+    };
+  }, []);
+
+  // One Ayah fills the space below the toolbar: opened in that mode, its view moves there.
+  const placedFocus = useRef(false);
+  useEffect(() => {
+    if (!hydrated || mode !== 'focus' || placedFocus.current) return;
+    placedFocus.current = true;
+    if (!jump) {
+      document
+        .querySelector('[data-focus-view]')
+        ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [hydrated, mode, jump]);
+
+  useEffect(() => {
+    if (!hydrated || !jump) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const bring = (smooth: boolean) =>
+      (
+        (mode === 'focus' && document.querySelector('[data-focus-view]')) ||
+        document.getElementById(jump.id)
+      )?.scrollIntoView({ block: jump.block, behavior: smooth ? 'smooth' : 'instant' });
+    bring(jump.smooth && !reduce);
+    // The text above can still grow (a web font loading, pages added above), which would push the
+    // target down. Keep it in place until the reader scrolls or types, or for 10 seconds.
+    const view = viewRef.current;
+    if (!view) return;
+    holding.current = true;
+    let started = false;
+    const observer = new ResizeObserver(() => {
+      if (started) bring(false);
+      started = true;
+    });
+    observer.observe(view);
+    const interactions = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const stop = () => {
+      holding.current = false;
+      keepPlace();
+      observer.disconnect();
+      window.clearTimeout(timer);
+      for (const type of interactions) window.removeEventListener(type, stop);
+    };
+    const done = () => {
+      stop();
+      setJump(null);
+    };
+    const timer = window.setTimeout(done, 10_000);
+    for (const type of interactions) window.addEventListener(type, done, { passive: true });
+    return stop;
+  }, [hydrated, jump, mode, keepPlace]);
+
+  // Pages above the first one are added only once the reader goes up (scrolls up, or tries to):
+  // added at once, they would scroll the site's header away, move the toolbar under a first click
+  // and fetch a translation nobody asked for. Scrolls the reader made (opening at a Surah's title,
+  // a jump, keeping the place) do not count.
+  const [upward, setUpward] = useState(false);
+  useEffect(() => {
+    if (upward) return;
+    const allow = () => setUpward(true);
+    lastY.current = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < lastY.current - 1 && !holding.current) allow();
+      lastY.current = y;
+    };
+    // Not a wheel, key or finger meant for a panel, a drawer or a field (Home in the reciters' list).
+    const elsewhere = (target: EventTarget | null) =>
+      target instanceof Element && target.closest(ELSEWHERE) !== null;
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY < 0 && !elsewhere(event.target)) allow();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || elsewhere(event.target)) return;
+      if (event.key === 'ArrowUp' || event.key === 'PageUp' || event.key === 'Home') allow();
+    };
+    let fingerY = 0;
+    const onTouchStart = (event: TouchEvent) => {
+      fingerY = event.touches[0]?.clientY ?? 0;
+    };
+    // A finger moving down drags the page down, toward what is above.
+    const onTouchMove = (event: TouchEvent) => {
+      if ((event.touches[0]?.clientY ?? 0) > fingerY + 8 && !elsewhere(event.target)) allow();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [upward]);
+
+  // Pages added as the reader nears either end of the window, and dropped far behind them.
+  const topRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new window or new pages look again.
+  useEffect(() => {
+    if (!hydrated || mode === 'focus' || edgeError !== null) return;
+    const grow = (step: -1 | 1) => {
+      const [low, high] = rangeRef.current;
+      const next = step === 1 ? high + 1 : low - 1;
+      if (next < 1 || next > MUSHAF_PAGES) return;
+      if (!pageData(next)) {
+        loadPage(next).catch(() => setEdgeError(step));
+        return;
+      }
+      if (step === 1) {
+        const newLow = next - low + 1 > WINDOW ? next - WINDOW + 1 : low;
+        if (newLow > low) keepPlace();
+        setRange([newLow, next]);
+      } else {
+        keepPlace();
+        setRange([next, high - next + 1 > WINDOW ? next + WINDOW - 1 : high]);
+      }
+      // The next chunk, before the reader needs it.
+      const ahead = next + step * 6;
+      if (ahead >= 1 && ahead <= MUSHAF_PAGES) loadPage(ahead).catch(() => {});
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const above = entry.target === topRef.current;
+          if (entry.isIntersecting && (upward || !above)) grow(above ? -1 : 1);
+        }
+      },
+      { rootMargin: AHEAD },
+    );
+    if (topRef.current) observer.observe(topRef.current);
+    if (bottomRef.current) observer.observe(bottomRef.current);
+    return () => observer.disconnect();
+  }, [hydrated, mode, range, pagesVersion, edgeError, upward]);
+
+  const changeMode = (next: AyahDisplayMode) => {
+    const place = mode === 'focus' ? position : readingPlace(viewRef.current, below());
+    if (place) {
+      setPosition(place);
+      update({ ayahDisplay: next });
+      goTo({ kind: 'ayah', surah: place[0], ayah: place[1] });
+    } else update({ ayahDisplay: next });
+  };
+
+  // Spec §4.5: the page follows the recitation until the reader scrolls away by hand; then a
+  // button brings them back. With reduced motion it never scrolls by itself.
+  const [following, setFollowing] = useState(true);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(
+    () => setReduceMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+    [],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new item in the player starts followed.
+  useEffect(() => setFollowing(true), [player.item]);
+  useEffect(() => {
+    if (!reciting) return;
+    const ownInput = (target: EventTarget | null) =>
+      target instanceof Element &&
+      Boolean(target.closest('input, select, textarea, button, a, dialog, [contenteditable]'));
+    const away = (event: Event) => {
+      if (!ownInput(event.target)) setFollowing(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) away(event);
+    };
+    window.addEventListener('wheel', away, { passive: true });
+    window.addEventListener('touchmove', away, { passive: true });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('wheel', away);
+      window.removeEventListener('touchmove', away);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [reciting]);
+
+  const currentId =
+    current === null
+      ? null
+      : current.ayah === 0
+        ? bismillahId(current.surah)
+        : ayahId(current.surah, current.ayah);
+  // Following: scroll only as far as needed; an Ayah beyond the window brings its page first.
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hydrated || mode === 'focus' || !current || !currentId) return;
+    if (followed.current === currentId) return;
+    followed.current = currentId;
+    if (!following || reduceMotion) return;
+    const element = document.getElementById(currentId);
+    if (element) element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    else
+      goTo(
+        { kind: 'ayah', surah: current.surah, ayah: Math.max(1, current.ayah) },
+        { smooth: true, block: 'center' },
+      );
+  }, [hydrated, mode, current, currentId, following, reduceMotion, goTo]);
+
+  const [currentInView, setCurrentInView] = useState(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new mode or window renders new elements.
+  useEffect(() => {
+    setCurrentInView(true);
+    const element = currentId ? document.getElementById(currentId) : null;
+    if (!currentId || mode === 'focus') return;
+    if (!element) return setCurrentInView(false);
+    const observer = new IntersectionObserver(
+      ([entry]) => setCurrentInView(Boolean(entry?.isIntersecting)),
+      { rootMargin: `-${Math.round(below())}px 0px -64px 0px` },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [currentId, mode, hydrated, range]);
+  const showReturn =
+    reciting && currentId !== null && !currentInView && (!following || reduceMotion);
+  const returnToCurrent = () => {
+    const element = currentId ? document.getElementById(currentId) : null;
+    if (element)
+      element.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    else if (current) {
+      goTo(
+        { kind: 'ayah', surah: current.surah, ayah: Math.max(1, current.ayah) },
+        { block: 'center' },
+      );
+    }
+    setFollowing(true);
+  };
+
+  // The one-Ayah mode shows the Ayah being recited, else the reader's place.
+  const focusPlace: Place =
+    mode === 'focus' && current ? [current.surah, Math.max(1, current.ayah)] : position;
+  const focusText = mode === 'focus' ? textOf(focusPlace[0], focusPlace[1]) : null;
+  useEffect(() => {
+    if (mode === 'focus' && !focusText)
+      loadPage(pageOf(...focusPlace)).catch(() => say(t('pagesError')));
+  }, [mode, focusText, focusPlace, t]);
+
+  // The reader's place, for the workspace's panels: the first Ayah in view, or the Ayah shown.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new window of pages is measured again.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (mode === 'focus') return setPlace(focusPlace[0], focusPlace[1]);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const place = readingPlace(viewRef.current, below());
+      if (place) setPlace(place[0], place[1]);
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [hydrated, mode, focusPlace[0], focusPlace[1], range]);
+  useEffect(() => () => setPlace(null), []);
+
+  // Moves the one-Ayah mode by hand, and the URL with it, so a reload or a shared link opens there.
+  const step = (direction: -1 | 1) => {
+    const next = direction === 1 ? nextPlace(focusPlace) : previousPlace(focusPlace);
+    if (!next) return;
+    setPosition(next);
+    window.history.replaceState(null, '', `#${ayahId(next[0], next[1])}`);
+  };
+
+  // Translations: for the Surahs on screen, in the modes that show them.
+  const translating = hydrated && showTranslation && saved !== null && mode !== 'flow';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pages arriving (pagesVersion) add Surahs.
+  const shownSurahs = useMemo(() => {
+    if (!translating) return [];
+    if (mode === 'focus') return [focusPlace[0]];
+    const list = new Set<number>();
+    for (let n = lo; n <= hi; n++) for (const s of pageData(n)?.segments ?? []) list.add(s.surah);
+    return [...list];
+  }, [translating, mode, focusPlace[0], lo, hi, pageData, pagesVersion]);
+  // The edition and its texts, as the source (loaded on demand, with the catalog) reports them.
+  const [report, setReport] = useState<TranslationReport | null>(null);
+  const edition = report?.edition ?? null;
+  const translations = report?.texts ?? NO_TEXTS;
+  const translationOf = (surah: number, ayah: number) => {
+    const text = translating ? translations.get(surah)?.texts?.[ayah - 1] : undefined;
+    return edition && text !== undefined
+      ? { text, lang: edition.language, dir: edition.direction }
+      : undefined;
+  };
+  // The note above a Surah's Ayahs while its translation loads or if it fails: once per Surah, on
+  // the first page of it on screen (decided from the pages, not from the order of rendering, which
+  // React may repeat).
+  const segmentNote = (surah: number, page?: number) => {
+    if (!translating) return null;
+    if (page !== undefined && firstPageOf.get(surah) !== page) return null;
+    const state = translations.get(surah);
+    if (state?.status === 'error') {
+      return (
+        <div className="px-4 py-2">
+          <Notice
+            kind="error"
+            action={
+              <Button size="sm" onClick={state.retry}>
+                {tStates('retry')}
+              </Button>
+            }
+          >
+            {t('translationError')}
+          </Notice>
+        </div>
+      );
+    }
+    if (!state || state.status === 'loading') {
+      return <p className="px-4 py-1 text-sm text-ink-muted">{t('translationLoading')}</p>;
+    }
+    return null;
+  };
+  const toggleTranslation = () => {
+    if (showTranslation && saved !== null) update({ showTranslation: false });
+    else update({ showTranslation: true, translation: saved ?? DEFAULT_TRANSLATION });
+  };
+
+  // Listen, per Surah (pressed before the catalog arrived: plays as soon as it does).
+  const [listenPending, setListenPending] = useState<number | null>(null);
+  const listen = (surah: number) => {
+    if (playing?.surah === surah && isPlaying) return withEngine((engine) => engine.pause());
+    if (playing?.surah === surah && reciting) return withEngine((engine) => engine.resume());
+    setFollowing(true);
+    const recitation = recitationFor(surah);
+    if (!recitation) return setListenPending(surah);
+    withEngine((engine) => engine.play({ recitation, surah }));
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: plays once the catalog is here.
+  useEffect(() => {
+    if (listenPending === null || !catalog) return;
+    const recitation = recitationFor(listenPending);
+    setListenPending(null);
+    if (recitation) withEngine((engine) => engine.play({ recitation, surah: listenPending }));
+  }, [listenPending, catalog]);
+
+  const libraryStatus = useLibraryStatus();
+  const offered = libraryStatus === 'unavailable' ? WITHOUT_LIBRARY : ACTIONS;
+  const actionsFor = (surah: number): AyahAction[] => {
+    const recitation = recitationFor(surah);
+    return recitation && canFindAyah(recitation, surah) ? ['play', ...offered] : offered;
+  };
+  const bookmarks = useLibrary((s) => s.bookmarks);
+  const toggleBookmark = useToggleBookmark();
+  const bookmarked = (surah: number, ayah: number) =>
+    bookmarkKey({ kind: 'ayah', surah, ayah }) in bookmarks;
+
+  const reference = (surah: number, ayah: number) =>
+    t('copyReference', {
+      surah: nameOf(surah, locale),
+      number: formatNumber(surah, locale),
+      ayah: formatNumber(ayah, locale),
+    });
+  const copyAyah = async (surah: number, ayah: number) => {
+    const translated = translationOf(surah, ayah);
+    const text = ayahCopyText({
+      text: textOf(surah, ayah)?.text ?? '',
+      translation:
+        edition && translated ? { text: translated.text, translator: edition.translator } : null,
+      reference: reference(surah, ayah),
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      say(t('copied', { ayah: formatNumber(ayah, locale) }));
+    } catch {
+      say(t('copyFailed'));
+    }
+  };
+  const shareAyah = async (surah: number, ayah: number) => {
+    const url = new URL(ayahPath(locale, surah, ayah), window.location.origin).href;
+    // Phones get the system share sheet; elsewhere the link is copied.
+    if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: reference(surah, ayah), url });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      say(t('linkCopied', { ayah: formatNumber(ayah, locale) }));
+    } catch {
+      say(t('copyFailed'));
+    }
+  };
+
+  const [tafsir, setTafsir] = useState<Place | null>(null);
+  const onAction = (action: AyahAction, surah: number, ayah: number) => {
+    const recitation = recitationFor(surah);
+    if (action === 'play' && recitation) {
+      setFollowing(true);
+      // From here to the end of the listener's choice ("Play to the end of…", Reciters panel).
+      withEngine((engine) => {
+        const used = engine.playScope(
+          recitation,
+          scope,
+          [surah, ayah],
+          catalog?.recitationForSelection,
+        );
+        if (!used) say(tChooser('noRecording'));
+        else if (used !== recitation) say(t('scopeOther', { reciter: used.reciter[locale] }));
+      });
+    } else if (action === 'copy') void copyAyah(surah, ayah);
+    else if (action === 'share') void shareAyah(surah, ayah);
+    else if (action === 'tafsir') setTafsir([surah, ayah]);
+    else if (action === 'bookmark') toggleBookmark({ kind: 'ayah', surah, ayah });
+  };
+  // The Tafsir's text for another Ayah may be on a page not loaded yet.
+  useEffect(() => {
+    if (tafsir && !textOf(tafsir[0], tafsir[1])) loadPage(pageOf(...tafsir)).catch(() => {});
+  });
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsButtonId = `${id}-settings-button`;
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      setSettingsOpen(false);
+      focusInPlace(document.getElementById(settingsButtonId));
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [settingsOpen, settingsButtonId]);
+
+  // The Surah the reader is in: for the reciter line and "Go to Ayah".
+  const place = useWorkspace((s) => s.place);
+  const placeSurah = mode === 'focus' ? focusPlace[0] : (place?.surah ?? position[0]);
+  const alternative =
+    playing && player.sync === 'none' && catalog
+      ? catalog.followableAlternative(playing.recitation, playing.surah)
+      : null;
+  const rangeError = Boolean(playing) && player.status === 'error' && player.error === 'range';
+  const switchButton = alternative && (
+    <Button size="sm" onClick={() => chooseRecitation(alternative, playing?.surah ?? null)}>
+      {tPlayer('switchRecording')}
+    </Button>
+  );
+
+  const surahHead = (surah: number) => (
+    <SurahTitle
+      surah={surah}
+      playingHere={playing?.surah === surah && isPlaying}
+      pending={listenPending === surah}
+      canQueue={Boolean(recitationFor(surah)) && player.queued > 0 && playing?.surah !== surah}
+      onListen={() => listen(surah)}
+      onQueue={() => {
+        const recitation = recitationFor(surah);
+        if (!recitation) return;
+        withEngine((engine) => engine.enqueue({ recitation, surah }));
+        say(t('addedToQueue', { name: nameOf(surah, locale) }));
+      }}
+    />
+  );
+
+  const pagesShown: MushafPage[] = [];
+  for (let n = lo; n <= hi; n++) {
+    const page = pageData(n);
+    if (page) pagesShown.push(page);
+  }
+  const firstPageOf = new Map<number, number>();
+  for (const page of pagesShown) {
+    for (const segment of page.segments) {
+      if (!firstPageOf.has(segment.surah)) firstPageOf.set(segment.surah, page.page);
+    }
+  }
+  const translatorShown = translating && translations.size > 0 ? edition?.translator : undefined;
+
+  return (
+    <>
+      {/* No "Recited by" line above the text: in one scrolling Mushaf it could only be reached from
+          page 1. The reciter is in the Reciters column or drawer, and in the player bar. */}
+      <section
+        ref={toolbarRef}
+        aria-label={t('toolbar')}
+        className="sticky top-0 z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-2 sm:-mx-6 sm:px-6"
+      >
+        <div className="flex items-center gap-1 sm:gap-2">
+          <PanelToggle panel="surahs" />
+          <div className="min-w-0 flex-1">
+            <AyahDisplaySwitch value={mode} onChange={changeMode} />
+          </div>
+          {mode !== 'flow' && (
+            <IconButton
+              label={t('showTranslation')}
+              aria-pressed={translating}
+              onClick={toggleTranslation}
+              className="aria-pressed:bg-paper-sunken aria-pressed:text-accent"
+              icon={<Languages aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+            />
+          )}
+          <IconButton
+            id={settingsButtonId}
+            label={t('settings')}
+            aria-expanded={settingsOpen}
+            aria-controls={`${id}-settings`}
+            onClick={() => setSettingsOpen((open) => !open)}
+            onPointerEnter={() => void loadSettings()}
+            onFocus={() => void loadSettings()}
+            className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
+            icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+          />
+          <FocusToggle />
+          <PanelToggle panel="reciters" />
+        </div>
+        <div id={`${id}-settings`} hidden={!settingsOpen} className="max-h-[60vh] overflow-y-auto">
+          {settingsOpen && (
+            <ReaderSettings
+              surahName={nameOf(placeSurah, locale)}
+              ayahCount={ayahCountOf(placeSurah)}
+              onGoTo={(ayah) => {
+                setSettingsOpen(false);
+                if (reciting) setFollowing(false);
+                goTo({ kind: 'ayah', surah: placeSurah, ayah }, { smooth: true });
+              }}
+            />
+          )}
+        </div>
+      </section>
+
+      {playing && rangeError && (
+        <div className="mt-4">
+          <Notice kind="info" action={switchButton}>
+            {tPlayer('errorRange')}
+          </Notice>
+        </div>
+      )}
+      {playing && player.sync === 'none' && !rangeError && (
+        <div className="mt-4">
+          <Notice kind="info" action={switchButton}>
+            {tPlayer('syncUnavailable')}
+          </Notice>
+        </div>
+      )}
+      {playing && player.sync === 'lost' && (
+        <div className="mt-4">
+          <Notice
+            kind="info"
+            action={
+              <Button size="sm" onClick={() => withEngine((engine) => engine.playFromStart())}>
+                {tPlayer('playFromStart')}
+              </Button>
+            }
+          >
+            {tPlayer(
+              (playing.from ?? 1) > 1 ||
+                (playing.to ?? ayahCountOf(playing.surah)) < ayahCountOf(playing.surah)
+                ? 'syncLostRange'
+                : 'syncLost',
+            )}
+          </Notice>
+        </div>
+      )}
+
+      <Hint id="mushaf" className="mt-4">
+        {tHints('mushaf')}
+      </Hint>
+
+      {translating && shownSurahs.length > 0 && saved !== null && (
+        <TranslationSource saved={saved} surahs={shownSurahs} onChange={setReport} />
+      )}
+
+      <div ref={viewRef} data-reader-view={mode} className="mt-4">
+        {mode === 'focus' ? (
+          <AyahFocus
+            surah={focusPlace[0]}
+            ayah={focusPlace[1]}
+            surahName={nameOf(focusPlace[0], locale)}
+            ayahCount={ayahCountOf(focusPlace[0])}
+            page={pageOf(...focusPlace)}
+            text={focusText?.text ?? null}
+            bismillah={focusText?.bismillah ?? null}
+            translation={translationOf(...focusPlace)}
+            translationNote={segmentNote(focusPlace[0])}
+            reciting={reciting}
+            canStep={{
+              previous: previousPlace(focusPlace) !== null,
+              next: nextPlace(focusPlace) !== null,
+            }}
+            onStep={step}
+            actions={actionsFor(focusPlace[0])}
+            onAction={(action) => onAction(action, ...focusPlace)}
+            bookmarked={bookmarked(...focusPlace)}
+          />
+        ) : (
+          <div className={mode === 'flow' ? 'space-y-6' : undefined}>
+            <div ref={topRef} aria-hidden="true" />
+            {edgeError === -1 && <EdgeError onRetry={() => setEdgeError(null)} />}
+            {pagesShown.map((page) => (
+              <MushafPageView
+                key={page.page}
+                page={page}
+                mode={mode}
+                current={current}
+                handlers={{
+                  actionsFor,
+                  onAction,
+                  bookmarked,
+                  translationOf,
+                  surahHead,
+                  segmentNote,
+                }}
+              />
+            ))}
+            {edgeError === 1 && <EdgeError onRetry={() => setEdgeError(null)} />}
+            <div ref={bottomRef} aria-hidden="true" />
+          </div>
+        )}
+      </div>
+
+      <div className="mt-8 border-t border-rule pt-4">
+        <QuranCredits translator={translatorShown} />
+      </div>
+      <ReaderPlaceScript routeSurah={routeSurah} atTitle={atTitle} />
+
+      {showReturn && (
+        <div
+          className="fixed inset-x-0 z-30 flex justify-center px-4"
+          style={{ bottom: 'calc(var(--player-height, 0px) + var(--tabbar-height) + 1rem)' }}
+        >
+          <Button onClick={returnToCurrent} className="shadow-float">
+            <ArrowDownToLine aria-hidden="true" strokeWidth={1.5} className="size-5" />
+            {t('returnToCurrent')}
+          </Button>
+        </div>
+      )}
+
+      {tafsir && (
+        <TafsirDialog
+          surah={tafsir[0]}
+          text={textOf(tafsir[0], tafsir[1])?.text ?? null}
+          surahName={nameOf(tafsir[0], locale)}
+          ayah={tafsir[1]}
+          onNavigate={(ayah) => setTafsir([tafsir[0], ayah])}
+          onClose={() => setTafsir(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Where pages could not be loaded (offline, a server error): say so, and try again. */
+function EdgeError({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations('Reader');
+  const tStates = useTranslations('States');
+  return (
+    <div className="py-4">
+      <Notice
+        kind="error"
+        action={
+          <Button size="sm" onClick={onRetry}>
+            {tStates('retry')}
+          </Button>
+        }
+      >
+        {t('pagesError')}
+      </Notice>
+    </div>
+  );
+}
+
+/**
+ * Where a Surah begins in the Mushaf: its name (as a heading, in the interface language only), what
+ * kind of Surah it is and how long, and Listen (the whole Surah, with the listener's reciter),
+ * "Add to queue" while something else plays, and the Surah's bookmark.
+ */
+function SurahTitle({
+  surah,
+  playingHere,
+  pending,
+  canQueue,
+  onListen,
+  onQueue,
+}: {
+  surah: number;
+  playingHere: boolean;
+  pending: boolean;
+  canQueue: boolean;
+  onListen: () => void;
+  onQueue: () => void;
+}): ReactNode {
+  const t = useTranslations('Reader');
+  const ts = useTranslations('Surah');
+  const tPlayer = useTranslations('Player');
+  const tLibrary = useTranslations('Library');
+  const locale = useLocale() as Locale;
+  const meta = surahs[surah - 1];
+  if (!meta) return null;
+  const name = surahName(meta, locale);
+  return (
+    <header
+      id={surahId(surah)}
+      className="mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-4 py-3 text-center"
+    >
+      <h2
+        className={locale === 'ar' ? 'font-quran text-2xl leading-normal' : 'text-xl font-semibold'}
+      >
+        {t('heading', { name })}
+      </h2>
+      <p className="mt-1 text-sm text-ink-muted">
+        {locale === 'en' && `${meta.meaning} · `}
+        {ts(meta.type === 'Meccan' ? 'meccan' : 'medinan')} ·{' '}
+        {ts('ayahCount', {
+          count: meta.ayahCount,
+          formatted: formatNumber(meta.ayahCount, locale),
+        })}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={onListen}
+          aria-label={playingHere ? t('pauseSurah', { name }) : t('listenTo', { name })}
+          aria-busy={pending || undefined}
+        >
+          {pending ? (
+            <LoaderCircle
+              aria-hidden="true"
+              strokeWidth={1.5}
+              className="size-4 motion-safe:animate-spin"
+            />
+          ) : playingHere ? (
+            <Pause aria-hidden="true" strokeWidth={1.5} className="size-4" />
+          ) : (
+            <Play aria-hidden="true" strokeWidth={1.5} className="size-4" />
+          )}
+          {playingHere ? tPlayer('pause') : t('listen')}
+        </Button>
+        {canQueue && (
+          <Button size="sm" onClick={onQueue}>
+            <ListPlus aria-hidden="true" strokeWidth={1.5} className="size-4" />
+            {t('addToQueue')}
+          </Button>
+        )}
+        <BookmarkButton target={{ kind: 'surah', surah }} label={tLibrary('bookmarkSurah')} />
+      </div>
+    </header>
+  );
+}

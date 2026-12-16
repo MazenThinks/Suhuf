@@ -1,0 +1,2104 @@
+{
+  "tanzilMetadata": {
+    "title": "Tanzil Quran Metadata, version 1.0",
+    "copyright": "(C) 2008-2009 Tanzil.info",
+    "license": "CC BY 3.0",
+    "url": "https://tanzil.net/",
+    "download": "https://tanzil.net/res/text/metadata/quran-data.xml",
+    "downloaded": "2026-12-13",
+    "rawFile": "content/raw/quran-data.xml",
+    "sha256": "8867c1d88191472adec9db694b3cd9f135b1a2ef580574d32cf888dcb22c5c7a"
+  },
+  "surahs": [
+    {
+      "number": 1,
+      "name": "الفاتحة",
+      "transliteration": "Al-Faatiha",
+      "meaning": "The Opening",
+      "type": "Meccan",
+      "revelationOrder": 5,
+      "ayahCount": 7,
+      "juz": [
+        1,
+        1
+      ],
+      "hizb": [
+        1,
+        1
+      ]
+    },
+    {
+      "number": 2,
+      "name": "البقرة",
+      "transliteration": "Al-Baqara",
+      "meaning": "The Cow",
+      "type": "Medinan",
+      "revelationOrder": 87,
+      "ayahCount": 286,
+      "juz": [
+        1,
+        3
+      ],
+      "hizb": [
+        1,
+        5
+      ]
+    },
+    {
+      "number": 3,
+      "name": "آل عمران",
+      "transliteration": "Aal-i-Imraan",
+      "meaning": "The Family of Imraan",
+      "type": "Medinan",
+      "revelationOrder": 89,
+      "ayahCount": 200,
+      "juz": [
+        3,
+        4
+      ],
+      "hizb": [
+        5,
+        8
+      ]
+    },
+    {
+      "number": 4,
+      "name": "النساء",
+      "transliteration": "An-Nisaa",
+      "meaning": "The Women",
+      "type": "Medinan",
+      "revelationOrder": 92,
+      "ayahCount": 176,
+      "juz": [
+        4,
+        6
+      ],
+      "hizb": [
+        8,
+        11
+      ]
+    },
+    {
+      "number": 5,
+      "name": "المائدة",
+      "transliteration": "Al-Maaida",
+      "meaning": "The Table",
+      "type": "Medinan",
+      "revelationOrder": 112,
+      "ayahCount": 120,
+      "juz": [
+        6,
+        7
+      ],
+      "hizb": [
+        11,
+        13
+      ]
+    },
+    {
+      "number": 6,
+      "name": "الأنعام",
+      "transliteration": "Al-An'aam",
+      "meaning": "The Cattle",
+      "type": "Meccan",
+      "revelationOrder": 55,
+      "ayahCount": 165,
+      "juz": [
+        7,
+        8
+      ],
+      "hizb": [
+        13,
+        15
+      ]
+    },
+    {
+      "number": 7,
+      "name": "الأعراف",
+      "transliteration": "Al-A'raaf",
+      "meaning": "The Heights",
+      "type": "Meccan",
+      "revelationOrder": 39,
+      "ayahCount": 206,
+      "juz": [
+        8,
+        9
+      ],
+      "hizb": [
+        16,
+        18
+      ]
+    },
+    {
+      "number": 8,
+      "name": "الأنفال",
+      "transliteration": "Al-Anfaal",
+      "meaning": "The Spoils of War",
+      "type": "Medinan",
+      "revelationOrder": 88,
+      "ayahCount": 75,
+      "juz": [
+        9,
+        10
+      ],
+      "hizb": [
+        18,
+        19
+      ]
+    },
+    {
+      "number": 9,
+      "name": "التوبة",
+      "transliteration": "At-Tawba",
+      "meaning": "The Repentance",
+      "type": "Medinan",
+      "revelationOrder": 113,
+      "ayahCount": 129,
+      "juz": [
+        10,
+        11
+      ],
+      "hizb": [
+        19,
+        21
+      ]
+    },
+    {
+      "number": 10,
+      "name": "يونس",
+      "transliteration": "Yunus",
+      "meaning": "Jonas",
+      "type": "Meccan",
+      "revelationOrder": 51,
+      "ayahCount": 109,
+      "juz": [
+        11,
+        11
+      ],
+      "hizb": [
+        21,
+        22
+      ]
+    },
+    {
+      "number": 11,
+      "name": "هود",
+      "transliteration": "Hud",
+      "meaning": "Hud",
+      "type": "Meccan",
+      "revelationOrder": 52,
+      "ayahCount": 123,
+      "juz": [
+        11,
+        12
+      ],
+      "hizb": [
+        22,
+        24
+      ]
+    },
+    {
+      "number": 12,
+      "name": "يوسف",
+      "transliteration": "Yusuf",
+      "meaning": "Joseph",
+      "type": "Meccan",
+      "revelationOrder": 53,
+      "ayahCount": 111,
+      "juz": [
+        12,
+        13
+      ],
+      "hizb": [
+        24,
+        25
+      ]
+    },
+    {
+      "number": 13,
+      "name": "الرعد",
+      "transliteration": "Ar-Ra'd",
+      "meaning": "The Thunder",
+      "type": "Medinan",
+      "revelationOrder": 96,
+      "ayahCount": 43,
+      "juz": [
+        13,
+        13
+      ],
+      "hizb": [
+        25,
+        26
+      ]
+    },
+    {
+      "number": 14,
+      "name": "ابراهيم",
+      "transliteration": "Ibrahim",
+      "meaning": "Abraham",
+      "type": "Meccan",
+      "revelationOrder": 72,
+      "ayahCount": 52,
+      "juz": [
+        13,
+        13
+      ],
+      "hizb": [
+        26,
+        26
+      ]
+    },
+    {
+      "number": 15,
+      "name": "الحجر",
+      "transliteration": "Al-Hijr",
+      "meaning": "The Rock",
+      "type": "Meccan",
+      "revelationOrder": 54,
+      "ayahCount": 99,
+      "juz": [
+        14,
+        14
+      ],
+      "hizb": [
+        27,
+        27
+      ]
+    },
+    {
+      "number": 16,
+      "name": "النحل",
+      "transliteration": "An-Nahl",
+      "meaning": "The Bee",
+      "type": "Meccan",
+      "revelationOrder": 70,
+      "ayahCount": 128,
+      "juz": [
+        14,
+        14
+      ],
+      "hizb": [
+        27,
+        28
+      ]
+    },
+    {
+      "number": 17,
+      "name": "الإسراء",
+      "transliteration": "Al-Israa",
+      "meaning": "The Night Journey",
+      "type": "Meccan",
+      "revelationOrder": 50,
+      "ayahCount": 111,
+      "juz": [
+        15,
+        15
+      ],
+      "hizb": [
+        29,
+        30
+      ]
+    },
+    {
+      "number": 18,
+      "name": "الكهف",
+      "transliteration": "Al-Kahf",
+      "meaning": "The Cave",
+      "type": "Meccan",
+      "revelationOrder": 69,
+      "ayahCount": 110,
+      "juz": [
+        15,
+        16
+      ],
+      "hizb": [
+        30,
+        31
+      ]
+    },
+    {
+      "number": 19,
+      "name": "مريم",
+      "transliteration": "Maryam",
+      "meaning": "Mary",
+      "type": "Meccan",
+      "revelationOrder": 44,
+      "ayahCount": 98,
+      "juz": [
+        16,
+        16
+      ],
+      "hizb": [
+        31,
+        31
+      ]
+    },
+    {
+      "number": 20,
+      "name": "طه",
+      "transliteration": "Taa-Haa",
+      "meaning": "Taa-Haa",
+      "type": "Meccan",
+      "revelationOrder": 45,
+      "ayahCount": 135,
+      "juz": [
+        16,
+        16
+      ],
+      "hizb": [
+        32,
+        32
+      ]
+    },
+    {
+      "number": 21,
+      "name": "الأنبياء",
+      "transliteration": "Al-Anbiyaa",
+      "meaning": "The Prophets",
+      "type": "Meccan",
+      "revelationOrder": 73,
+      "ayahCount": 112,
+      "juz": [
+        17,
+        17
+      ],
+      "hizb": [
+        33,
+        33
+      ]
+    },
+    {
+      "number": 22,
+      "name": "الحج",
+      "transliteration": "Al-Hajj",
+      "meaning": "The Pilgrimage",
+      "type": "Medinan",
+      "revelationOrder": 103,
+      "ayahCount": 78,
+      "juz": [
+        17,
+        17
+      ],
+      "hizb": [
+        34,
+        34
+      ]
+    },
+    {
+      "number": 23,
+      "name": "المؤمنون",
+      "transliteration": "Al-Muminoon",
+      "meaning": "The Believers",
+      "type": "Meccan",
+      "revelationOrder": 74,
+      "ayahCount": 118,
+      "juz": [
+        18,
+        18
+      ],
+      "hizb": [
+        35,
+        35
+      ]
+    },
+    {
+      "number": 24,
+      "name": "النور",
+      "transliteration": "An-Noor",
+      "meaning": "The Light",
+      "type": "Medinan",
+      "revelationOrder": 102,
+      "ayahCount": 64,
+      "juz": [
+        18,
+        18
+      ],
+      "hizb": [
+        35,
+        36
+      ]
+    },
+    {
+      "number": 25,
+      "name": "الفرقان",
+      "transliteration": "Al-Furqaan",
+      "meaning": "The Criterion",
+      "type": "Meccan",
+      "revelationOrder": 42,
+      "ayahCount": 77,
+      "juz": [
+        18,
+        19
+      ],
+      "hizb": [
+        36,
+        37
+      ]
+    },
+    {
+      "number": 26,
+      "name": "الشعراء",
+      "transliteration": "Ash-Shu'araa",
+      "meaning": "The Poets",
+      "type": "Meccan",
+      "revelationOrder": 47,
+      "ayahCount": 227,
+      "juz": [
+        19,
+        19
+      ],
+      "hizb": [
+        37,
+        38
+      ]
+    },
+    {
+      "number": 27,
+      "name": "النمل",
+      "transliteration": "An-Naml",
+      "meaning": "The Ant",
+      "type": "Meccan",
+      "revelationOrder": 48,
+      "ayahCount": 93,
+      "juz": [
+        19,
+        20
+      ],
+      "hizb": [
+        38,
+        39
+      ]
+    },
+    {
+      "number": 28,
+      "name": "القصص",
+      "transliteration": "Al-Qasas",
+      "meaning": "The Stories",
+      "type": "Meccan",
+      "revelationOrder": 49,
+      "ayahCount": 88,
+      "juz": [
+        20,
+        20
+      ],
+      "hizb": [
+        39,
+        40
+      ]
+    },
+    {
+      "number": 29,
+      "name": "العنكبوت",
+      "transliteration": "Al-Ankaboot",
+      "meaning": "The Spider",
+      "type": "Meccan",
+      "revelationOrder": 85,
+      "ayahCount": 69,
+      "juz": [
+        20,
+        21
+      ],
+      "hizb": [
+        40,
+        41
+      ]
+    },
+    {
+      "number": 30,
+      "name": "الروم",
+      "transliteration": "Ar-Room",
+      "meaning": "The Romans",
+      "type": "Meccan",
+      "revelationOrder": 84,
+      "ayahCount": 60,
+      "juz": [
+        21,
+        21
+      ],
+      "hizb": [
+        41,
+        41
+      ]
+    },
+    {
+      "number": 31,
+      "name": "لقمان",
+      "transliteration": "Luqman",
+      "meaning": "Luqman",
+      "type": "Meccan",
+      "revelationOrder": 57,
+      "ayahCount": 34,
+      "juz": [
+        21,
+        21
+      ],
+      "hizb": [
+        41,
+        42
+      ]
+    },
+    {
+      "number": 32,
+      "name": "السجدة",
+      "transliteration": "As-Sajda",
+      "meaning": "The Prostration",
+      "type": "Meccan",
+      "revelationOrder": 75,
+      "ayahCount": 30,
+      "juz": [
+        21,
+        21
+      ],
+      "hizb": [
+        42,
+        42
+      ]
+    },
+    {
+      "number": 33,
+      "name": "الأحزاب",
+      "transliteration": "Al-Ahzaab",
+      "meaning": "The Clans",
+      "type": "Medinan",
+      "revelationOrder": 90,
+      "ayahCount": 73,
+      "juz": [
+        21,
+        22
+      ],
+      "hizb": [
+        42,
+        43
+      ]
+    },
+    {
+      "number": 34,
+      "name": "سبإ",
+      "transliteration": "Saba",
+      "meaning": "Sheba",
+      "type": "Meccan",
+      "revelationOrder": 58,
+      "ayahCount": 54,
+      "juz": [
+        22,
+        22
+      ],
+      "hizb": [
+        43,
+        44
+      ]
+    },
+    {
+      "number": 35,
+      "name": "فاطر",
+      "transliteration": "Faatir",
+      "meaning": "The Originator",
+      "type": "Meccan",
+      "revelationOrder": 43,
+      "ayahCount": 45,
+      "juz": [
+        22,
+        22
+      ],
+      "hizb": [
+        44,
+        44
+      ]
+    },
+    {
+      "number": 36,
+      "name": "يس",
+      "transliteration": "Yaseen",
+      "meaning": "Yaseen",
+      "type": "Meccan",
+      "revelationOrder": 41,
+      "ayahCount": 83,
+      "juz": [
+        22,
+        23
+      ],
+      "hizb": [
+        44,
+        45
+      ]
+    },
+    {
+      "number": 37,
+      "name": "الصافات",
+      "transliteration": "As-Saaffaat",
+      "meaning": "Those drawn up in Ranks",
+      "type": "Meccan",
+      "revelationOrder": 56,
+      "ayahCount": 182,
+      "juz": [
+        23,
+        23
+      ],
+      "hizb": [
+        45,
+        46
+      ]
+    },
+    {
+      "number": 38,
+      "name": "ص",
+      "transliteration": "Saad",
+      "meaning": "The letter Saad",
+      "type": "Meccan",
+      "revelationOrder": 38,
+      "ayahCount": 88,
+      "juz": [
+        23,
+        23
+      ],
+      "hizb": [
+        46,
+        46
+      ]
+    },
+    {
+      "number": 39,
+      "name": "الزمر",
+      "transliteration": "Az-Zumar",
+      "meaning": "The Groups",
+      "type": "Meccan",
+      "revelationOrder": 59,
+      "ayahCount": 75,
+      "juz": [
+        23,
+        24
+      ],
+      "hizb": [
+        46,
+        47
+      ]
+    },
+    {
+      "number": 40,
+      "name": "غافر",
+      "transliteration": "Al-Ghaafir",
+      "meaning": "The Forgiver",
+      "type": "Meccan",
+      "revelationOrder": 60,
+      "ayahCount": 85,
+      "juz": [
+        24,
+        24
+      ],
+      "hizb": [
+        47,
+        48
+      ]
+    },
+    {
+      "number": 41,
+      "name": "فصلت",
+      "transliteration": "Fussilat",
+      "meaning": "Explained in detail",
+      "type": "Meccan",
+      "revelationOrder": 61,
+      "ayahCount": 54,
+      "juz": [
+        24,
+        25
+      ],
+      "hizb": [
+        48,
+        49
+      ]
+    },
+    {
+      "number": 42,
+      "name": "الشورى",
+      "transliteration": "Ash-Shura",
+      "meaning": "Consultation",
+      "type": "Meccan",
+      "revelationOrder": 62,
+      "ayahCount": 53,
+      "juz": [
+        25,
+        25
+      ],
+      "hizb": [
+        49,
+        49
+      ]
+    },
+    {
+      "number": 43,
+      "name": "الزخرف",
+      "transliteration": "Az-Zukhruf",
+      "meaning": "Ornaments of gold",
+      "type": "Meccan",
+      "revelationOrder": 63,
+      "ayahCount": 89,
+      "juz": [
+        25,
+        25
+      ],
+      "hizb": [
+        49,
+        50
+      ]
+    },
+    {
+      "number": 44,
+      "name": "الدخان",
+      "transliteration": "Ad-Dukhaan",
+      "meaning": "The Smoke",
+      "type": "Meccan",
+      "revelationOrder": 64,
+      "ayahCount": 59,
+      "juz": [
+        25,
+        25
+      ],
+      "hizb": [
+        50,
+        50
+      ]
+    },
+    {
+      "number": 45,
+      "name": "الجاثية",
+      "transliteration": "Al-Jaathiya",
+      "meaning": "Crouching",
+      "type": "Meccan",
+      "revelationOrder": 65,
+      "ayahCount": 37,
+      "juz": [
+        25,
+        25
+      ],
+      "hizb": [
+        50,
+        50
+      ]
+    },
+    {
+      "number": 46,
+      "name": "الأحقاف",
+      "transliteration": "Al-Ahqaf",
+      "meaning": "The Dunes",
+      "type": "Meccan",
+      "revelationOrder": 66,
+      "ayahCount": 35,
+      "juz": [
+        26,
+        26
+      ],
+      "hizb": [
+        51,
+        51
+      ]
+    },
+    {
+      "number": 47,
+      "name": "محمد",
+      "transliteration": "Muhammad",
+      "meaning": "Muhammad",
+      "type": "Medinan",
+      "revelationOrder": 95,
+      "ayahCount": 38,
+      "juz": [
+        26,
+        26
+      ],
+      "hizb": [
+        51,
+        51
+      ]
+    },
+    {
+      "number": 48,
+      "name": "الفتح",
+      "transliteration": "Al-Fath",
+      "meaning": "The Victory",
+      "type": "Medinan",
+      "revelationOrder": 111,
+      "ayahCount": 29,
+      "juz": [
+        26,
+        26
+      ],
+      "hizb": [
+        51,
+        52
+      ]
+    },
+    {
+      "number": 49,
+      "name": "الحجرات",
+      "transliteration": "Al-Hujuraat",
+      "meaning": "The Inner Apartments",
+      "type": "Medinan",
+      "revelationOrder": 106,
+      "ayahCount": 18,
+      "juz": [
+        26,
+        26
+      ],
+      "hizb": [
+        52,
+        52
+      ]
+    },
+    {
+      "number": 50,
+      "name": "ق",
+      "transliteration": "Qaaf",
+      "meaning": "The letter Qaaf",
+      "type": "Meccan",
+      "revelationOrder": 34,
+      "ayahCount": 45,
+      "juz": [
+        26,
+        26
+      ],
+      "hizb": [
+        52,
+        52
+      ]
+    },
+    {
+      "number": 51,
+      "name": "الذاريات",
+      "transliteration": "Adh-Dhaariyat",
+      "meaning": "The Winnowing Winds",
+      "type": "Meccan",
+      "revelationOrder": 67,
+      "ayahCount": 60,
+      "juz": [
+        26,
+        27
+      ],
+      "hizb": [
+        52,
+        53
+      ]
+    },
+    {
+      "number": 52,
+      "name": "الطور",
+      "transliteration": "At-Tur",
+      "meaning": "The Mount",
+      "type": "Meccan",
+      "revelationOrder": 76,
+      "ayahCount": 49,
+      "juz": [
+        27,
+        27
+      ],
+      "hizb": [
+        53,
+        53
+      ]
+    },
+    {
+      "number": 53,
+      "name": "النجم",
+      "transliteration": "An-Najm",
+      "meaning": "The Star",
+      "type": "Meccan",
+      "revelationOrder": 23,
+      "ayahCount": 62,
+      "juz": [
+        27,
+        27
+      ],
+      "hizb": [
+        53,
+        53
+      ]
+    },
+    {
+      "number": 54,
+      "name": "القمر",
+      "transliteration": "Al-Qamar",
+      "meaning": "The Moon",
+      "type": "Meccan",
+      "revelationOrder": 37,
+      "ayahCount": 55,
+      "juz": [
+        27,
+        27
+      ],
+      "hizb": [
+        53,
+        53
+      ]
+    },
+    {
+      "number": 55,
+      "name": "الرحمن",
+      "transliteration": "Ar-Rahmaan",
+      "meaning": "The Beneficent",
+      "type": "Medinan",
+      "revelationOrder": 97,
+      "ayahCount": 78,
+      "juz": [
+        27,
+        27
+      ],
+      "hizb": [
+        54,
+        54
+      ]
+    },
+    {
+      "number": 56,
+      "name": "الواقعة",
+      "transliteration": "Al-Waaqia",
+      "meaning": "The Inevitable",
+      "type": "Meccan",
+      "revelationOrder": 46,
+      "ayahCount": 96,
+      "juz": [
+        27,
+        27
+      ],
+      "hizb": [
+        54,
+        54
+      ]
+    },
+    {
+      "number": 57,
+      "name": "الحديد",
+      "transliteration": "Al-Hadid",
+      "meaning": "The Iron",
+      "type": "Medinan",
+      "revelationOrder": 94,
+      "ayahCount": 29,
+      "juz": [
+        27,
+        27
+      ],
+      "hizb": [
+        54,
+        54
+      ]
+    },
+    {
+      "number": 58,
+      "name": "المجادلة",
+      "transliteration": "Al-Mujaadila",
+      "meaning": "The Pleading Woman",
+      "type": "Medinan",
+      "revelationOrder": 105,
+      "ayahCount": 22,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        55,
+        55
+      ]
+    },
+    {
+      "number": 59,
+      "name": "الحشر",
+      "transliteration": "Al-Hashr",
+      "meaning": "The Exile",
+      "type": "Medinan",
+      "revelationOrder": 101,
+      "ayahCount": 24,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        55,
+        55
+      ]
+    },
+    {
+      "number": 60,
+      "name": "الممتحنة",
+      "transliteration": "Al-Mumtahana",
+      "meaning": "She that is to be examined",
+      "type": "Medinan",
+      "revelationOrder": 91,
+      "ayahCount": 13,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        55,
+        55
+      ]
+    },
+    {
+      "number": 61,
+      "name": "الصف",
+      "transliteration": "As-Saff",
+      "meaning": "The Ranks",
+      "type": "Medinan",
+      "revelationOrder": 109,
+      "ayahCount": 14,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        55,
+        55
+      ]
+    },
+    {
+      "number": 62,
+      "name": "الجمعة",
+      "transliteration": "Al-Jumu'a",
+      "meaning": "Friday",
+      "type": "Medinan",
+      "revelationOrder": 110,
+      "ayahCount": 11,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        56,
+        56
+      ]
+    },
+    {
+      "number": 63,
+      "name": "المنافقون",
+      "transliteration": "Al-Munaafiqoon",
+      "meaning": "The Hypocrites",
+      "type": "Medinan",
+      "revelationOrder": 104,
+      "ayahCount": 11,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        56,
+        56
+      ]
+    },
+    {
+      "number": 64,
+      "name": "التغابن",
+      "transliteration": "At-Taghaabun",
+      "meaning": "Mutual Disillusion",
+      "type": "Medinan",
+      "revelationOrder": 108,
+      "ayahCount": 18,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        56,
+        56
+      ]
+    },
+    {
+      "number": 65,
+      "name": "الطلاق",
+      "transliteration": "At-Talaaq",
+      "meaning": "Divorce",
+      "type": "Medinan",
+      "revelationOrder": 99,
+      "ayahCount": 12,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        56,
+        56
+      ]
+    },
+    {
+      "number": 66,
+      "name": "التحريم",
+      "transliteration": "At-Tahrim",
+      "meaning": "The Prohibition",
+      "type": "Medinan",
+      "revelationOrder": 107,
+      "ayahCount": 12,
+      "juz": [
+        28,
+        28
+      ],
+      "hizb": [
+        56,
+        56
+      ]
+    },
+    {
+      "number": 67,
+      "name": "الملك",
+      "transliteration": "Al-Mulk",
+      "meaning": "The Sovereignty",
+      "type": "Meccan",
+      "revelationOrder": 77,
+      "ayahCount": 30,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        57,
+        57
+      ]
+    },
+    {
+      "number": 68,
+      "name": "القلم",
+      "transliteration": "Al-Qalam",
+      "meaning": "The Pen",
+      "type": "Meccan",
+      "revelationOrder": 2,
+      "ayahCount": 52,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        57,
+        57
+      ]
+    },
+    {
+      "number": 69,
+      "name": "الحاقة",
+      "transliteration": "Al-Haaqqa",
+      "meaning": "The Reality",
+      "type": "Meccan",
+      "revelationOrder": 78,
+      "ayahCount": 52,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        57,
+        57
+      ]
+    },
+    {
+      "number": 70,
+      "name": "المعارج",
+      "transliteration": "Al-Ma'aarij",
+      "meaning": "The Ascending Stairways",
+      "type": "Meccan",
+      "revelationOrder": 79,
+      "ayahCount": 44,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        57,
+        57
+      ]
+    },
+    {
+      "number": 71,
+      "name": "نوح",
+      "transliteration": "Nooh",
+      "meaning": "Noah",
+      "type": "Meccan",
+      "revelationOrder": 71,
+      "ayahCount": 28,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        57,
+        57
+      ]
+    },
+    {
+      "number": 72,
+      "name": "الجن",
+      "transliteration": "Al-Jinn",
+      "meaning": "The Jinn",
+      "type": "Meccan",
+      "revelationOrder": 40,
+      "ayahCount": 28,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        58,
+        58
+      ]
+    },
+    {
+      "number": 73,
+      "name": "المزمل",
+      "transliteration": "Al-Muzzammil",
+      "meaning": "The Enshrouded One",
+      "type": "Meccan",
+      "revelationOrder": 3,
+      "ayahCount": 20,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        58,
+        58
+      ]
+    },
+    {
+      "number": 74,
+      "name": "المدثر",
+      "transliteration": "Al-Muddaththir",
+      "meaning": "The Cloaked One",
+      "type": "Meccan",
+      "revelationOrder": 4,
+      "ayahCount": 56,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        58,
+        58
+      ]
+    },
+    {
+      "number": 75,
+      "name": "القيامة",
+      "transliteration": "Al-Qiyaama",
+      "meaning": "The Resurrection",
+      "type": "Meccan",
+      "revelationOrder": 31,
+      "ayahCount": 40,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        58,
+        58
+      ]
+    },
+    {
+      "number": 76,
+      "name": "الانسان",
+      "transliteration": "Al-Insaan",
+      "meaning": "Man",
+      "type": "Medinan",
+      "revelationOrder": 98,
+      "ayahCount": 31,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        58,
+        58
+      ]
+    },
+    {
+      "number": 77,
+      "name": "المرسلات",
+      "transliteration": "Al-Mursalaat",
+      "meaning": "The Emissaries",
+      "type": "Meccan",
+      "revelationOrder": 33,
+      "ayahCount": 50,
+      "juz": [
+        29,
+        29
+      ],
+      "hizb": [
+        58,
+        58
+      ]
+    },
+    {
+      "number": 78,
+      "name": "النبإ",
+      "transliteration": "An-Naba",
+      "meaning": "The Announcement",
+      "type": "Meccan",
+      "revelationOrder": 80,
+      "ayahCount": 40,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 79,
+      "name": "النازعات",
+      "transliteration": "An-Naazi'aat",
+      "meaning": "Those who drag forth",
+      "type": "Meccan",
+      "revelationOrder": 81,
+      "ayahCount": 46,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 80,
+      "name": "عبس",
+      "transliteration": "Abasa",
+      "meaning": "He frowned",
+      "type": "Meccan",
+      "revelationOrder": 24,
+      "ayahCount": 42,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 81,
+      "name": "التكوير",
+      "transliteration": "At-Takwir",
+      "meaning": "The Overthrowing",
+      "type": "Meccan",
+      "revelationOrder": 7,
+      "ayahCount": 29,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 82,
+      "name": "الإنفطار",
+      "transliteration": "Al-Infitaar",
+      "meaning": "The Cleaving",
+      "type": "Meccan",
+      "revelationOrder": 82,
+      "ayahCount": 19,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 83,
+      "name": "المطففين",
+      "transliteration": "Al-Mutaffifin",
+      "meaning": "Defrauding",
+      "type": "Meccan",
+      "revelationOrder": 86,
+      "ayahCount": 36,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 84,
+      "name": "الإنشقاق",
+      "transliteration": "Al-Inshiqaaq",
+      "meaning": "The Splitting Open",
+      "type": "Meccan",
+      "revelationOrder": 83,
+      "ayahCount": 25,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 85,
+      "name": "البروج",
+      "transliteration": "Al-Burooj",
+      "meaning": "The Constellations",
+      "type": "Meccan",
+      "revelationOrder": 27,
+      "ayahCount": 22,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 86,
+      "name": "الطارق",
+      "transliteration": "At-Taariq",
+      "meaning": "The Morning Star",
+      "type": "Meccan",
+      "revelationOrder": 36,
+      "ayahCount": 17,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        59,
+        59
+      ]
+    },
+    {
+      "number": 87,
+      "name": "الأعلى",
+      "transliteration": "Al-A'laa",
+      "meaning": "The Most High",
+      "type": "Meccan",
+      "revelationOrder": 8,
+      "ayahCount": 19,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 88,
+      "name": "الغاشية",
+      "transliteration": "Al-Ghaashiya",
+      "meaning": "The Overwhelming",
+      "type": "Meccan",
+      "revelationOrder": 68,
+      "ayahCount": 26,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 89,
+      "name": "الفجر",
+      "transliteration": "Al-Fajr",
+      "meaning": "The Dawn",
+      "type": "Meccan",
+      "revelationOrder": 10,
+      "ayahCount": 30,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 90,
+      "name": "البلد",
+      "transliteration": "Al-Balad",
+      "meaning": "The City",
+      "type": "Meccan",
+      "revelationOrder": 35,
+      "ayahCount": 20,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 91,
+      "name": "الشمس",
+      "transliteration": "Ash-Shams",
+      "meaning": "The Sun",
+      "type": "Meccan",
+      "revelationOrder": 26,
+      "ayahCount": 15,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 92,
+      "name": "الليل",
+      "transliteration": "Al-Lail",
+      "meaning": "The Night",
+      "type": "Meccan",
+      "revelationOrder": 9,
+      "ayahCount": 21,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 93,
+      "name": "الضحى",
+      "transliteration": "Ad-Dhuhaa",
+      "meaning": "The Morning Hours",
+      "type": "Meccan",
+      "revelationOrder": 11,
+      "ayahCount": 11,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 94,
+      "name": "الشرح",
+      "transliteration": "Ash-Sharh",
+      "meaning": "The Consolation",
+      "type": "Meccan",
+      "revelationOrder": 12,
+      "ayahCount": 8,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 95,
+      "name": "التين",
+      "transliteration": "At-Tin",
+      "meaning": "The Fig",
+      "type": "Meccan",
+      "revelationOrder": 28,
+      "ayahCount": 8,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 96,
+      "name": "العلق",
+      "transliteration": "Al-Alaq",
+      "meaning": "The Clot",
+      "type": "Meccan",
+      "revelationOrder": 1,
+      "ayahCount": 19,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 97,
+      "name": "القدر",
+      "transliteration": "Al-Qadr",
+      "meaning": "The Power, Fate",
+      "type": "Meccan",
+      "revelationOrder": 25,
+      "ayahCount": 5,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 98,
+      "name": "البينة",
+      "transliteration": "Al-Bayyina",
+      "meaning": "The Evidence",
+      "type": "Medinan",
+      "revelationOrder": 100,
+      "ayahCount": 8,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 99,
+      "name": "الزلزلة",
+      "transliteration": "Az-Zalzala",
+      "meaning": "The Earthquake",
+      "type": "Medinan",
+      "revelationOrder": 93,
+      "ayahCount": 8,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 100,
+      "name": "العاديات",
+      "transliteration": "Al-Aadiyaat",
+      "meaning": "The Chargers",
+      "type": "Meccan",
+      "revelationOrder": 14,
+      "ayahCount": 11,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 101,
+      "name": "القارعة",
+      "transliteration": "Al-Qaari'a",
+      "meaning": "The Calamity",
+      "type": "Meccan",
+      "revelationOrder": 30,
+      "ayahCount": 11,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 102,
+      "name": "التكاثر",
+      "transliteration": "At-Takaathur",
+      "meaning": "Competition",
+      "type": "Meccan",
+      "revelationOrder": 16,
+      "ayahCount": 8,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 103,
+      "name": "العصر",
+      "transliteration": "Al-Asr",
+      "meaning": "The Declining Day, Epoch",
+      "type": "Meccan",
+      "revelationOrder": 13,
+      "ayahCount": 3,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 104,
+      "name": "الهمزة",
+      "transliteration": "Al-Humaza",
+      "meaning": "The Traducer",
+      "type": "Meccan",
+      "revelationOrder": 32,
+      "ayahCount": 9,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 105,
+      "name": "الفيل",
+      "transliteration": "Al-Fil",
+      "meaning": "The Elephant",
+      "type": "Meccan",
+      "revelationOrder": 19,
+      "ayahCount": 5,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 106,
+      "name": "قريش",
+      "transliteration": "Quraish",
+      "meaning": "Quraysh",
+      "type": "Meccan",
+      "revelationOrder": 29,
+      "ayahCount": 4,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 107,
+      "name": "الماعون",
+      "transliteration": "Al-Maa'un",
+      "meaning": "Almsgiving",
+      "type": "Meccan",
+      "revelationOrder": 17,
+      "ayahCount": 7,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 108,
+      "name": "الكوثر",
+      "transliteration": "Al-Kawthar",
+      "meaning": "Abundance",
+      "type": "Meccan",
+      "revelationOrder": 15,
+      "ayahCount": 3,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 109,
+      "name": "الكافرون",
+      "transliteration": "Al-Kaafiroon",
+      "meaning": "The Disbelievers",
+      "type": "Meccan",
+      "revelationOrder": 18,
+      "ayahCount": 6,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 110,
+      "name": "النصر",
+      "transliteration": "An-Nasr",
+      "meaning": "Divine Support",
+      "type": "Medinan",
+      "revelationOrder": 114,
+      "ayahCount": 3,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 111,
+      "name": "المسد",
+      "transliteration": "Al-Masad",
+      "meaning": "The Palm Fibre",
+      "type": "Meccan",
+      "revelationOrder": 6,
+      "ayahCount": 5,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 112,
+      "name": "الإخلاص",
+      "transliteration": "Al-Ikhlaas",
+      "meaning": "Sincerity",
+      "type": "Meccan",
+      "revelationOrder": 22,
+      "ayahCount": 4,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 113,
+      "name": "الفلق",
+      "transliteration": "Al-Falaq",
+      "meaning": "The Dawn",
+      "type": "Meccan",
+      "revelationOrder": 20,
+      "ayahCount": 5,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    },
+    {
+      "number": 114,
+      "name": "الناس",
+      "transliteration": "An-Naas",
+      "meaning": "Mankind",
+      "type": "Meccan",
+      "revelationOrder": 21,
+      "ayahCount": 6,
+      "juz": [
+        30,
+        30
+      ],
+      "hizb": [
+        60,
+        60
+      ]
+    }
+  ],
+  "juz": [
+    {
+      "number": 1,
+      "surah": 1,
+      "ayah": 1
+    },
+    {
+      "number": 2,
+      "surah": 2,
+      "ayah": 142
+    },
+    {
+      "number": 3,
+      "surah": 2,
+      "ayah": 253
+    },
+    {
+      "number": 4,
+      "surah": 3,
+      "ayah": 93
+    },
+    {
+      "number": 5,
+      "surah": 4,
+      "ayah": 24
+    },
+    {
+      "number": 6,
+      "surah": 4,
+      "ayah": 148
+    },
+    {
+      "number": 7,
+      "surah": 5,
+      "ayah": 82
+    },
+    {
+      "number": 8,
+      "surah": 6,
+      "ayah": 111
+    },
+    {
+      "number": 9,
+      "surah": 7,
+      "ayah": 88
+    },
+    {
+      "number": 10,
+      "surah": 8,
+      "ayah": 41
+    },
+    {
+      "number": 11,
+      "surah": 9,
+      "ayah": 93
+    },
+    {
+      "number": 12,
+      "surah": 11,
+      "ayah": 6
+    },
+    {
+      "number": 13,
+      "surah": 12,
+      "ayah": 53
+    },
+    {
+      "number": 14,
+      "surah": 15,
+      "ayah": 1
+    },
+    {
+      "number": 15,
+      "surah": 17,
+      "ayah": 1
+    },
+    {
+      "number": 16,
+      "surah": 18,
+      "ayah": 75
+    },
+    {
+      "number": 17,
+      "surah": 21,
+      "ayah": 1
+    },
+    {
+      "number": 18,
+      "surah": 23,
+      "ayah": 1
+    },
+    {
+      "number": 19,
+      "surah": 25,
+      "ayah": 21
+    },
+    {
+      "number": 20,
+      "surah": 27,
+      "ayah": 56
+    },
+    {
+      "number": 21,
+      "surah": 29,
+      "ayah": 46
+    },
+    {
+      "number": 22,
+      "surah": 33,
+      "ayah": 31
+    },
+    {
+      "number": 23,
+      "surah": 36,
+      "ayah": 28
+    },
+    {
+      "number": 24,
+      "surah": 39,
+      "ayah": 32
+    },
+    {
+      "number": 25,
+      "surah": 41,
+      "ayah": 47
+    },
+    {
+      "number": 26,
+      "surah": 46,
+      "ayah": 1
+    },
+    {
+      "number": 27,
+      "surah": 51,
+      "ayah": 31
+    },
+    {
+      "number": 28,
+      "surah": 58,
+      "ayah": 1
+    },
+    {
+      "number": 29,
+      "surah": 67,
+      "ayah": 1
+    },
+    {
+      "number": 30,
+      "surah": 78,
+      "ayah": 1
+    }
+  ]
+}

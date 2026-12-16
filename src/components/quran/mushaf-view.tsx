@@ -1,0 +1,358 @@
+'use client';
+
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Fragment, type ReactNode } from 'react';
+import { AyahText } from '@/components/quran/ayah-text';
+import { Button } from '@/components/ui/button';
+import { cx } from '@/lib/cx';
+import { formatNumber, mushafNumber } from '@/lib/format';
+import { ayahId, bismillahId, type MushafPage, type MushafSegment, pageId } from '@/lib/mushaf';
+import {
+  type AyahAction,
+  AyahActions,
+  AyahBlock,
+  type AyahTranslation,
+  BismillahHeading,
+} from './ayah-block';
+
+/** The Ayah being recited: its Surah, and the Ayah (0: the Bismillah heading). */
+export type ReaderCurrent = { surah: number; ayah: number } | null;
+
+/** What the reader offers on the Ayahs of the pages it shows. */
+export type AyahHandlers = {
+  /** Actions on a Surah's Ayahs; pass only actions that work. Without it, none are shown. */
+  actionsFor?: (surah: number) => AyahAction[];
+  /** What the actions do. Without it they are shown but inert (the design review page). */
+  onAction?: (action: AyahAction, surah: number, ayah: number) => void;
+  /** Whether an Ayah is saved in My Library (its bookmark button shows pressed). */
+  bookmarked?: (surah: number, ayah: number) => boolean;
+  /** An Ayah's translation, when the reader shows one. */
+  translationOf?: (surah: number, ayah: number) => AyahTranslation | undefined;
+  /** Where a Surah begins: its title (the reader's, with Listen); nothing for the design page. */
+  surahHead?: (surah: number) => ReactNode;
+  /** Above a Surah's Ayahs on a page: a note such as the translation not loading. */
+  segmentNote?: (surah: number, page?: number) => ReactNode;
+};
+
+/** End-of-Ayah sign with the number in Eastern Arabic digits, as in a Mushaf. */
+export const ayahEnd = (number: number) => `۝${mushafNumber(number)}`;
+
+const numbers = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/**
+ * Where a Mushaf page begins (spec §4.2): its number as a heading, so screen readers can move page
+ * by page, and its Juz' and Hizb. "lines": centered between two hairlines; "sheet": the head of a
+ * page in the Mushaf flow.
+ */
+function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'sheet' }) {
+  const t = useTranslations('Quran.page');
+  const locale = useLocale();
+  const divisions = t('divisions', {
+    juz: formatNumber(page.juz, locale),
+    hizb: formatNumber(page.hizb, locale),
+  });
+  const title = t('title', { number: formatNumber(page.page, locale) });
+  if (variant === 'lines') {
+    return (
+      <div className="px-4 pt-8 pb-2 text-center">
+        <h2 className="flex items-center gap-3 text-sm font-semibold before:h-px before:flex-1 before:bg-rule after:h-px after:flex-1 after:bg-rule">
+          {title}
+        </h2>
+        <p className="mt-0.5 text-xs text-ink-muted">{divisions}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="mx-4 flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule pb-2 text-sm">
+      <h2 className="font-semibold">{title}</h2>
+      <p className="text-ink-muted">{divisions}</p>
+    </div>
+  );
+}
+
+/**
+ * One page of the Mushaf in the per-line or the flow mode. Every page is headed with its number; a
+ * Surah that begins on it gets its title (from the reader) and its Bismillah heading, split from
+ * that Surah's own Ayah 1. Pass `page: null` for text outside the Mushaf's pages (the design review).
+ *
+ * Text is rendered exactly as given: pass pages from lib/quran.ts unchanged.
+ */
+export function MushafPageView({
+  page,
+  segments = page?.segments ?? [],
+  mode,
+  current,
+  handlers = {},
+}: {
+  page: MushafPage | null;
+  segments?: readonly MushafSegment[];
+  mode: 'lines' | 'flow';
+  current: ReaderCurrent;
+  handlers?: AyahHandlers;
+}) {
+  const locale = useLocale();
+  const isCurrent = (surah: number, ayah: number) =>
+    current?.surah === surah && current.ayah === ayah;
+  const head = (segment: MushafSegment) =>
+    segment.from === 1 && (
+      <>
+        {handlers.surahHead?.(segment.surah)}
+        {segment.bismillah && (
+          <BismillahHeading
+            id={bismillahId(segment.surah)}
+            text={segment.bismillah}
+            current={isCurrent(segment.surah, 0)}
+          />
+        )}
+      </>
+    );
+
+  if (mode === 'lines') {
+    return (
+      <div
+        id={page ? pageId(page.page) : undefined}
+        className="scroll-mt-40"
+        data-page={page?.page}
+      >
+        {page && <PageHead page={page} variant="lines" />}
+        {segments.map((segment) => {
+          const actions = handlers.actionsFor?.(segment.surah);
+          return (
+            <Fragment key={segment.surah}>
+              {head(segment)}
+              {handlers.segmentNote?.(segment.surah, page?.page)}
+              <ol start={segment.from}>
+                {numbers(segment.from, segment.to).map((number) => (
+                  <AyahBlock
+                    key={number}
+                    id={ayahId(segment.surah, number)}
+                    number={number}
+                    text={segment.ayahs[number - segment.from] ?? ''}
+                    translation={handlers.translationOf?.(segment.surah, number)}
+                    current={isCurrent(segment.surah, number)}
+                    actions={
+                      actions && (
+                        <AyahActions
+                          actions={actions}
+                          onAction={
+                            handlers.onAction &&
+                            ((action) => handlers.onAction?.(action, segment.surah, number))
+                          }
+                          bookmarked={handlers.bookmarked?.(segment.surah, number)}
+                        />
+                      )
+                    }
+                  />
+                ))}
+              </ol>
+            </Fragment>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      id={page ? pageId(page.page) : undefined}
+      data-page={page?.page}
+      className={cx(
+        'scroll-mt-40',
+        page && 'rounded-sheet border border-rule bg-paper-raised pt-3 pb-3',
+      )}
+    >
+      {page && <PageHead page={page} variant="sheet" />}
+      {segments.map((segment) => (
+        <Fragment key={segment.surah}>
+          {head(segment)}
+          <FlowText segment={segment} current={current} />
+        </Fragment>
+      ))}
+      {page && (
+        // The page number at its foot, as in a printed Mushaf (the heading above names it).
+        <p aria-hidden="true" className="mt-1 text-center text-sm text-ink-muted">
+          {formatNumber(page.page, locale)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The flow mode's text: the Ayahs one after another in a justified block, as in a Mushaf. The Ayah
+ * being recited gets the same soft band, drawn behind its words only (it can span lines). The band
+ * is a background and a shadow, neither of which takes space, so no word moves when it changes.
+ * Arabic only: translations are read in the other two modes.
+ *
+ * Layering: each line of the band (the face's glyph box plus a 0.12em shadow: 2.28em in Scheherazade
+ * New, 2.69em in Amiri Quran) is taller than the 2.2 line height, so it reaches into the lines
+ * around it. Painted in the normal order, it would cover kasras, tails, tall marks and the bottom of
+ * the Ayah-end sign there, including the Ayah's own earlier line. So the paragraph is isolated, the
+ * current Ayah sits below the rest of the text (z-index -1), and its own words sit in an inner
+ * positioned span, painted after every line of its band. Nothing here changes layout. Spans in this
+ * mode are not interactive; if they become so, hit-testing must be rechecked, since a negative
+ * z-index puts the current Ayah under the paragraph's own box.
+ */
+function FlowText({ segment, current }: { segment: MushafSegment; current: ReaderCurrent }) {
+  const t = useTranslations('Quran');
+  const locale = useLocale();
+  return (
+    // Justified like a Mushaf from 640px; on narrow phones justification opens wide gaps.
+    <p lang="ar" dir="rtl" className="quran-text isolate px-4 py-2 sm:text-justify">
+      {numbers(segment.from, segment.to).map((number) => {
+        const isCurrent = current?.surah === segment.surah && current.ayah === number;
+        return (
+          <Fragment key={number}>
+            <span
+              id={ayahId(segment.surah, number)}
+              aria-current={isCurrent ? 'true' : undefined}
+              className={cx(
+                'scroll-mt-40 scroll-mb-24 rounded-control box-decoration-clone',
+                'transition-[background-color,box-shadow] duration-200 ease-enter',
+                isCurrent &&
+                  'relative -z-1 bg-accent-soft shadow-[0_0_0_0.12em_var(--accent-soft)]',
+              )}
+            >
+              <span className={isCurrent ? 'relative' : undefined}>
+                <span lang={locale} className="sr-only">
+                  {t('ayahNumber', { number })}{' '}
+                </span>
+                <AyahText text={segment.ayahs[number - segment.from] ?? ''} />
+                {' '}
+                <span
+                  aria-hidden="true"
+                  className={cx(
+                    'whitespace-nowrap transition-colors duration-200',
+                    isCurrent && 'text-accent',
+                  )}
+                >
+                  {ayahEnd(number)}
+                </span>
+              </span>
+            </span>{' '}
+          </Fragment>
+        );
+      })}
+    </p>
+  );
+}
+
+/**
+ * Mode 3: one Ayah at a time, larger, in the middle of the reading area (between the toolbar and
+ * the player) with nothing around it: no band, since it is the only Ayah on screen. Its place
+ * above, its translation under it, its actions and the buttons to step through the Mushaf below.
+ * While a recitation plays it shows the Ayah being recited; when nothing plays, the reader's place.
+ */
+export function AyahFocus({
+  surah,
+  ayah,
+  surahName,
+  ayahCount,
+  page,
+  text,
+  bismillah,
+  translation,
+  translationNote,
+  reciting,
+  canStep,
+  onStep,
+  actions,
+  onAction,
+  bookmarked,
+}: {
+  surah: number;
+  ayah: number;
+  /** The Surah's name in the interface language (none in the design review). */
+  surahName?: string;
+  ayahCount: number;
+  /** The page the Ayah is on (null outside the Mushaf's pages: the design review). */
+  page: number | null;
+  /** The Ayah's text, or null while its page loads. */
+  text: string | null;
+  /** The Surah's Bismillah heading, shown above its Ayah 1. */
+  bismillah: string | null;
+  translation?: AyahTranslation;
+  /** In place of the translation: that it is loading, or could not be loaded. */
+  translationNote?: ReactNode;
+  /** A recitation is under way (this view follows it). */
+  reciting: boolean;
+  canStep: { previous: boolean; next: boolean };
+  onStep: (step: -1 | 1) => void;
+  actions?: AyahAction[];
+  onAction?: (action: AyahAction) => void;
+  bookmarked?: boolean;
+}) {
+  const t = useTranslations('Quran');
+  const tStates = useTranslations('States');
+  const locale = useLocale();
+  return (
+    <div
+      data-focus-view
+      className="flex min-h-[calc(100dvh-var(--player-height,0px)-var(--tabbar-height,0px)-4.25rem)] scroll-mt-16 flex-col px-4 py-4 text-center"
+    >
+      {/* Announced when stepping by hand; silent while a recitation plays, so it never talks over it. */}
+      <p aria-live={reciting ? 'off' : 'polite'} className="text-sm text-ink-muted">
+        {surahName && `${surahName} · `}
+        {t('focus.position', {
+          number: formatNumber(ayah, locale),
+          total: formatNumber(ayahCount, locale),
+        })}
+        {page !== null && ` · ${t('page.title', { number: formatNumber(page, locale) })}`}
+      </p>
+      <div
+        key={`${surah}:${ayah}`}
+        className="flex flex-1 animate-ayah-in flex-col justify-center py-6"
+      >
+        {ayah === 1 && bismillah && <BismillahHeading id={bismillahId(surah)} text={bismillah} />}
+        <div id={ayahId(surah, ayah)} className="px-2 py-2">
+          {text === null ? (
+            <p className="text-ink-muted">{tStates('loading')}</p>
+          ) : (
+            <p
+              lang="ar"
+              dir="rtl"
+              className="quran-text [--quran-size:calc(var(--quran-user-size,1.6rem)*1.25)] md:[--quran-size:calc(var(--quran-user-size,2rem)*1.25)]"
+            >
+              <AyahText text={text} />
+              {' '}
+              <span aria-hidden="true" className="whitespace-nowrap">
+                {ayahEnd(ayah)}
+              </span>
+            </p>
+          )}
+          {translation ? (
+            <p
+              lang={translation.lang}
+              dir={translation.dir}
+              className="mx-auto mt-4 max-w-prose text-translation text-ink-muted"
+            >
+              {translation.text}
+            </p>
+          ) : (
+            translationNote && <div className="mx-auto mt-4 max-w-prose">{translationNote}</div>
+          )}
+        </div>
+      </div>
+      {actions && (
+        <div className="flex justify-center gap-1">
+          <AyahActions actions={actions} onAction={onAction} bookmarked={bookmarked} />
+        </div>
+      )}
+      <div className="mt-4 flex w-full items-center justify-between gap-3">
+        <Button onClick={() => onStep(-1)} disabled={!canStep.previous}>
+          <ChevronLeft aria-hidden="true" strokeWidth={1.5} className="size-5 rtl:rotate-180" />
+          {t('focus.previous')}
+        </Button>
+        <Button onClick={() => onStep(1)} disabled={!canStep.next}>
+          {t('focus.next')}
+          <ChevronRight aria-hidden="true" strokeWidth={1.5} className="size-5 rtl:rotate-180" />
+        </Button>
+      </div>
+      {!reciting && (
+        <p className="mx-auto mt-3 max-w-md text-sm text-ink-muted">{t('focus.idle')}</p>
+      )}
+    </div>
+  );
+}

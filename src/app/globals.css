@@ -1,0 +1,286 @@
+@import 'tailwindcss';
+
+/* `dark:` utilities follow the theme on <html data-theme>, set before first paint. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* `index-grid:` utilities apply in the Surah index's grid view (<html data-index-view="grid">). */
+@custom-variant index-grid (&:where([data-index-view='grid'] *));
+
+/*
+ * Design tokens: docs/DESIGN_SYSTEM.md §2. Components use these tokens only,
+ * never raw colors. tests/design-tokens.test.ts checks the contrast of every
+ * pair the design system relies on, in both themes.
+ */
+:root {
+  color-scheme: light;
+  --paper: #f6f3ec;
+  --paper-raised: #fbf9f4;
+  --paper-sunken: #eeeae0;
+  --ink: #1d1c1a;
+  --ink-muted: #5e5a52;
+  --ink-faint: #8c877c;
+  --rule: #e3ded3;
+  --accent: #1e5d57;
+  --accent-soft: #e3eeec;
+  --gilt: #a9874a;
+  --danger: #a3392b;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #121311;
+  --paper-raised: #1a1b19;
+  --paper-sunken: #0c0d0c;
+  --ink: #ece8df;
+  --ink-muted: #a39e93;
+  --ink-faint: #6e6a62;
+  --rule: #2a2b28;
+  --accent: #7fbfb5;
+  --accent-soft: #1d2e2c;
+  --gilt: #c9a867;
+  --danger: #e08a7e;
+}
+
+/* Only Suhuf's own scales exist: Tailwind's default palette, sizes and weights are removed. */
+@theme {
+  --color-*: initial;
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+
+  /* UI type scale (px): 12 · 14 · 16 · 18 · 22 · 28 */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.3;
+  /* Translation under an Ayah: 17px */
+  --text-translation: 1.0625rem;
+  --text-translation--line-height: 1.7;
+
+  /* Breakpoints: 640 (large phone), 900 (tablet), 1200 (desktop) */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 56.25rem;
+  --breakpoint-lg: 75rem;
+
+  --container-content: 70rem; /* 1120px, index pages */
+  --container-reading: 42.5rem; /* 680px, Quran reader */
+
+  --radius-control: 6px;
+  --radius-sheet: 10px;
+
+  /* The one soft shadow, for floating elements only (player bar, menus, dialogs). */
+  --shadow-float: 0 -2px 16px rgb(29 28 26 / 0.08);
+
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+
+  /* One-Ayah mode: the next Ayah fades in (opacity only; nothing slides). */
+  --animate-ayah-in: ayah-in 200ms var(--ease-enter);
+  @keyframes ayah-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/*
+ * Quran text: the reader's Quran face (Scheherazade New unless they chose another) at the
+ * reader size: 26px on phones and 30px from 900px up, or the reader's own size (20–44px,
+ * --quran-user-size on <html>). Line height 2.2 so marks above and below never collide (checked
+ * over every Ayah in both faces: design system §3.1).
+ * A component may scale the size with --quran-size (the one-Ayah mode does).
+ */
+@utility quran-text {
+  font-family: var(--quran-face, var(--font-face-scheherazade)), serif;
+  font-feature-settings: var(--quran-features, 'cv78' 1);
+  word-spacing: var(--quran-word-spacing, normal);
+  font-size: var(--quran-size, var(--quran-user-size, 1.625rem));
+  line-height: 2.2;
+  font-weight: 400;
+
+  @media (width >= 56.25rem) {
+    font-size: var(--quran-size, var(--quran-user-size, 1.875rem));
+  }
+}
+
+/*
+ * The reader's font setting: Scheherazade New by default, Amiri Quran or DigitalKhatt New Madina
+ * when chosen. Quran text and Surah names (font-quran) follow it; the wordmark (font-wordmark) is
+ * always Amiri Quran.
+ *
+ * Scheherazade's 'cv78' 1 draws the sukun as the Madani jazm: Tanzil writes the sukun as U+0652
+ * and the "not pronounced" sign as U+06DF, and by default Scheherazade draws both as the same
+ * circle (design system §3.1). The other two faces tell them apart on their own.
+ *
+ * DigitalKhatt's space is 0.1em wide (Scheherazade's 0.27em, Amiri's 0.29em): the font expects its
+ * own justification engine to widen it. With the browser's plain spacing, the kaf's long stroke
+ * and other overhangs touched the next word in 73–143 word pairs; 0.28em more leaves 1–3 per
+ * setting, as few as the other faces (measured over all 114 Surahs, design system §3.1).
+ */
+html[data-quran-font='amiri'] {
+  --quran-face: var(--font-face-amiri);
+  --quran-features: normal;
+}
+html[data-quran-font='madina'] {
+  --quran-face: var(--font-face-madina), var(--font-face-scheherazade);
+  --quran-features: normal;
+  --quran-word-spacing: 0.28em;
+}
+/*
+ * The Quran workspace (components/workspace): a column the reader collapsed stays hidden from the
+ * first paint, since the head script marks <html> before anything is drawn. Drawers on narrow
+ * screens slide in from their own edge (the start edge is the right one in Arabic), unless the
+ * reader prefers reduced motion.
+ */
+html[data-surahs-panel='closed'] .workspace-column[data-panel='surahs'],
+html[data-reciters-panel='closed'] .workspace-column[data-panel='reciters'] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-drawer[open] {
+    transition: translate 200ms var(--ease-enter, cubic-bezier(0.2, 0, 0, 1));
+  }
+  @starting-style {
+    [dir='ltr'] .workspace-drawer[open][data-side='start'],
+    [dir='rtl'] .workspace-drawer[open][data-side='end'] {
+      translate: -100% 0;
+    }
+    [dir='ltr'] .workspace-drawer[open][data-side='end'],
+    [dir='rtl'] .workspace-drawer[open][data-side='start'] {
+      translate: 100% 0;
+    }
+  }
+}
+
+/*
+ * The phone's section bar (TabBar) below 640px: its height, for the docked player bar above it and
+ * for anything fixed near the bottom of the screen. 0 where the header carries the sections.
+ */
+:root {
+  --tabbar-height: 0px;
+}
+@media (width < 40rem) {
+  :root {
+    --tabbar-height: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Surah names in the Quran face (font-quran) get the same word spacing as the text. */
+.font-quran {
+  word-spacing: var(--quran-word-spacing, normal);
+}
+
+/*
+ * The reader's page is rendered in the Mushaf flow. If the reader saved another mode, the head
+ * script marks <html> before the first paint and this hides the flow until the saved mode replaces
+ * it, so it never flashes. If scripts never run, it shows after three seconds.
+ */
+html[data-ayah-display='lines'] [data-reader-view='flow'],
+html[data-ayah-display='focus'] [data-reader-view='flow'] {
+  visibility: hidden;
+  animation: reader-view-reveal 0s 3s forwards;
+}
+
+/* The same for the Surah index, rendered as one list, when the reader saved grouping by Juz' or Hizb. */
+html[data-index-group='juz'] [data-index-grouping='surah'],
+html[data-index-group='hizb'] [data-index-grouping='surah'] {
+  visibility: hidden;
+  animation: reader-view-reveal 0s 3s forwards;
+}
+
+@keyframes reader-view-reveal {
+  to {
+    visibility: visible;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-paper-sunken: var(--paper-sunken);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-gilt: var(--gilt);
+  --color-danger: var(--danger);
+
+  /* Quran text and Surah names, in the reader's Quran face. Never for UI text. */
+  --font-quran: var(--quran-face, var(--font-face-scheherazade)), serif;
+  /* The wordmark: always Amiri Quran, whatever the reader's Quran face. */
+  --font-wordmark: var(--font-face-amiri), serif;
+}
+
+@layer base {
+  /* The UI face follows the language of each element: Plex Sans Arabic for Arabic, Plex Sans for Latin. */
+  [lang|='ar'] {
+    --ui-font-stack: var(--font-face-ui-ar), var(--font-face-ui-en), system-ui, sans-serif;
+  }
+  [lang|='en'] {
+    --ui-font-stack: var(--font-face-ui-en), var(--font-face-ui-ar), system-ui, sans-serif;
+  }
+  [lang] {
+    font-family: var(--ui-font-stack);
+  }
+
+  /* Arabic body text is set larger and looser: it has a smaller apparent size at the same nominal size. */
+  html {
+    --body-size: 1rem;
+    --body-leading: 1.6;
+    background-color: var(--paper);
+    color: var(--ink);
+  }
+  html[lang|='ar'] {
+    --body-size: 1.0625rem;
+    --body-leading: 1.8;
+  }
+  body {
+    font-size: var(--body-size);
+    line-height: var(--body-leading);
+  }
+
+  /* While the player bar is docked, the end of the page can still scroll clear of it. */
+  body:has([data-player-docked]) {
+    padding-bottom: 5rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink);
+  }
+}
+
+/* Reduced motion must win over every transition and animation, so !important is intended here. */
+/* biome-ignore-start lint/complexity/noImportantStyles: see above */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: see above */
+
+/* The page behind a modal dialog (the Tafsir) does not scroll. */
+html:has(dialog[open]:modal) {
+  overflow: hidden;
+}

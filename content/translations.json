@@ -1,0 +1,1170 @@
+{
+  "source": {
+    "name": "Al-Quran Cloud",
+    "url": "https://api.alquran.cloud/v1/edition",
+    "retrieved": "2026-12-13",
+    "note": "Translations remain their translators’ copyright; the reader credits the translator by name."
+  },
+  "defaultTranslation": "en.sahih",
+  "languages": [
+    {
+      "code": "en",
+      "name": {
+        "ar": "الإنجليزية",
+        "en": "English"
+      }
+    },
+    {
+      "code": "sq",
+      "name": {
+        "ar": "الألبانية",
+        "en": "Albanian"
+      }
+    },
+    {
+      "code": "ber",
+      "name": {
+        "ar": "الأمازيغية",
+        "en": "Amazigh (Berber)"
+      }
+    },
+    {
+      "code": "am",
+      "name": {
+        "ar": "الأمهرية",
+        "en": "Amharic"
+      }
+    },
+    {
+      "code": "az",
+      "name": {
+        "ar": "الأذربيجانية",
+        "en": "Azerbaijani"
+      }
+    },
+    {
+      "code": "bn",
+      "name": {
+        "ar": "البنغالية",
+        "en": "Bangla"
+      }
+    },
+    {
+      "code": "ba",
+      "name": {
+        "ar": "الباشكيرية",
+        "en": "Bashkir"
+      }
+    },
+    {
+      "code": "bs",
+      "name": {
+        "ar": "البوسنية",
+        "en": "Bosnian"
+      }
+    },
+    {
+      "code": "bg",
+      "name": {
+        "ar": "البلغارية",
+        "en": "Bulgarian"
+      }
+    },
+    {
+      "code": "my",
+      "name": {
+        "ar": "البورمية",
+        "en": "Burmese"
+      }
+    },
+    {
+      "code": "ce",
+      "name": {
+        "ar": "الشيشانية",
+        "en": "Chechen"
+      }
+    },
+    {
+      "code": "zh",
+      "name": {
+        "ar": "الصينية",
+        "en": "Chinese"
+      }
+    },
+    {
+      "code": "cs",
+      "name": {
+        "ar": "التشيكية",
+        "en": "Czech"
+      }
+    },
+    {
+      "code": "dv",
+      "name": {
+        "ar": "المالديفية",
+        "en": "Divehi"
+      }
+    },
+    {
+      "code": "nl",
+      "name": {
+        "ar": "الهولندية",
+        "en": "Dutch"
+      }
+    },
+    {
+      "code": "fr",
+      "name": {
+        "ar": "الفرنسية",
+        "en": "French"
+      }
+    },
+    {
+      "code": "de",
+      "name": {
+        "ar": "الألمانية",
+        "en": "German"
+      }
+    },
+    {
+      "code": "ha",
+      "name": {
+        "ar": "الهوسا",
+        "en": "Hausa"
+      }
+    },
+    {
+      "code": "hi",
+      "name": {
+        "ar": "الهندية",
+        "en": "Hindi"
+      }
+    },
+    {
+      "code": "id",
+      "name": {
+        "ar": "الإندونيسية",
+        "en": "Indonesian"
+      }
+    },
+    {
+      "code": "it",
+      "name": {
+        "ar": "الإيطالية",
+        "en": "Italian"
+      }
+    },
+    {
+      "code": "ja",
+      "name": {
+        "ar": "اليابانية",
+        "en": "Japanese"
+      }
+    },
+    {
+      "code": "ko",
+      "name": {
+        "ar": "الكورية",
+        "en": "Korean"
+      }
+    },
+    {
+      "code": "ku",
+      "name": {
+        "ar": "الكردية",
+        "en": "Kurdish"
+      }
+    },
+    {
+      "code": "ms",
+      "name": {
+        "ar": "الماليزية",
+        "en": "Malay"
+      }
+    },
+    {
+      "code": "ml",
+      "name": {
+        "ar": "المالايالامية",
+        "en": "Malayalam"
+      }
+    },
+    {
+      "code": "no",
+      "name": {
+        "ar": "النرويجية",
+        "en": "Norwegian"
+      }
+    },
+    {
+      "code": "ps",
+      "name": {
+        "ar": "البشتو",
+        "en": "Pashto"
+      }
+    },
+    {
+      "code": "fa",
+      "name": {
+        "ar": "الفارسية",
+        "en": "Persian"
+      }
+    },
+    {
+      "code": "pl",
+      "name": {
+        "ar": "البولندية",
+        "en": "Polish"
+      }
+    },
+    {
+      "code": "pt",
+      "name": {
+        "ar": "البرتغالية",
+        "en": "Portuguese"
+      }
+    },
+    {
+      "code": "ro",
+      "name": {
+        "ar": "الرومانية",
+        "en": "Romanian"
+      }
+    },
+    {
+      "code": "ru",
+      "name": {
+        "ar": "الروسية",
+        "en": "Russian"
+      }
+    },
+    {
+      "code": "sd",
+      "name": {
+        "ar": "السندية",
+        "en": "Sindhi"
+      }
+    },
+    {
+      "code": "si",
+      "name": {
+        "ar": "السنهالية",
+        "en": "Sinhala"
+      }
+    },
+    {
+      "code": "so",
+      "name": {
+        "ar": "الصومالية",
+        "en": "Somali"
+      }
+    },
+    {
+      "code": "es",
+      "name": {
+        "ar": "الإسبانية",
+        "en": "Spanish"
+      }
+    },
+    {
+      "code": "sw",
+      "name": {
+        "ar": "السواحلية",
+        "en": "Swahili"
+      }
+    },
+    {
+      "code": "sv",
+      "name": {
+        "ar": "السويدية",
+        "en": "Swedish"
+      }
+    },
+    {
+      "code": "tg",
+      "name": {
+        "ar": "الطاجيكية",
+        "en": "Tajik"
+      }
+    },
+    {
+      "code": "ta",
+      "name": {
+        "ar": "التاميلية",
+        "en": "Tamil"
+      }
+    },
+    {
+      "code": "tt",
+      "name": {
+        "ar": "التترية",
+        "en": "Tatar"
+      }
+    },
+    {
+      "code": "th",
+      "name": {
+        "ar": "التايلاندية",
+        "en": "Thai"
+      }
+    },
+    {
+      "code": "tr",
+      "name": {
+        "ar": "التركية",
+        "en": "Turkish"
+      }
+    },
+    {
+      "code": "ur",
+      "name": {
+        "ar": "الأوردية",
+        "en": "Urdu"
+      }
+    },
+    {
+      "code": "ug",
+      "name": {
+        "ar": "الأويغورية",
+        "en": "Uyghur"
+      }
+    },
+    {
+      "code": "uz",
+      "name": {
+        "ar": "الأوزبكية",
+        "en": "Uzbek"
+      }
+    }
+  ],
+  "translations": [
+    {
+      "id": "en.arberry",
+      "language": "en",
+      "translator": "A. J. Arberry",
+      "name": "Arberry",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.daryabadi",
+      "language": "en",
+      "translator": "Abdul Majid Daryabadi",
+      "name": "Daryabadi",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.yusufali",
+      "language": "en",
+      "translator": "Abdullah Yusuf Ali",
+      "name": "Yusuf Ali",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.maududi",
+      "language": "en",
+      "translator": "Abul Ala Maududi",
+      "name": "Maududi",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.ahmedali",
+      "language": "en",
+      "translator": "Ahmed Ali",
+      "name": "Ahmed Ali",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.ahmedraza",
+      "language": "en",
+      "translator": "Ahmed Raza Khan",
+      "name": "Ahmed Raza Khan",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.itani",
+      "language": "en",
+      "translator": "Clear Qur'an by Talal Itani",
+      "name": "Clear Qur'an - Talal Itani",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.qaribullah",
+      "language": "en",
+      "translator": "Hasan al-Fatih Qaribullah and Ahmad Darwish",
+      "name": "Qaribullah & Darwish",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.shakir",
+      "language": "en",
+      "translator": "Mohammad Habib Shakir",
+      "name": "Shakir",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.pickthall",
+      "language": "en",
+      "translator": "Mohammed Marmaduke William Pickthall",
+      "name": "Pickthall",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.mubarakpuri",
+      "language": "en",
+      "translator": "Mubarakpuri",
+      "name": "Mubarakpuri",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.asad",
+      "language": "en",
+      "translator": "Muhammad Asad",
+      "name": "Asad",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.sarwar",
+      "language": "en",
+      "translator": "Muhammad Sarwar",
+      "name": "Sarwar",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.hilali",
+      "language": "en",
+      "translator": "Muhammad Taqi-ud-Din al-Hilali and Muhammad Muhsin Khan",
+      "name": "Hilali & Khan",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.qarai",
+      "language": "en",
+      "translator": "Qarai",
+      "name": "Qarai",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.sahih",
+      "language": "en",
+      "translator": "Saheeh International",
+      "name": "Saheeh International",
+      "direction": "ltr"
+    },
+    {
+      "id": "en.wahiduddin",
+      "language": "en",
+      "translator": "Wahiduddin Khan",
+      "name": "Wahiduddin Khan",
+      "direction": "ltr"
+    },
+    {
+      "id": "sq.mehdiu",
+      "language": "sq",
+      "translator": "Feti Mehdiu",
+      "name": "Feti Mehdiu",
+      "direction": "ltr"
+    },
+    {
+      "id": "sq.nahi",
+      "language": "sq",
+      "translator": "Hasan Efendi Nahi",
+      "name": "Efendi Nahi",
+      "direction": "ltr"
+    },
+    {
+      "id": "sq.ahmeti",
+      "language": "sq",
+      "translator": "Sherif Ahmeti",
+      "name": "Sherif Ahmeti",
+      "direction": "ltr"
+    },
+    {
+      "id": "ber.mensur",
+      "language": "ber",
+      "translator": "At Mensur",
+      "name": "At Mensur",
+      "direction": "ltr"
+    },
+    {
+      "id": "am.sadiq",
+      "language": "am",
+      "translator": "Sadiq & Sani Habib",
+      "name": "ሳዲቅ & ሳኒ ሐቢብ",
+      "direction": "ltr"
+    },
+    {
+      "id": "az.musayev",
+      "language": "az",
+      "translator": "Alikhan Musayev",
+      "name": "Musayev",
+      "direction": "ltr"
+    },
+    {
+      "id": "az.mammadaliyev",
+      "language": "az",
+      "translator": "Vasim Mammadaliyev and Ziya Bunyadov",
+      "name": "Məmmədəliyev & Bünyadov",
+      "direction": "ltr"
+    },
+    {
+      "id": "bn.bengali",
+      "language": "bn",
+      "translator": "Muhiuddin Khan",
+      "name": "মুহিউদ্দীন খান",
+      "direction": "ltr"
+    },
+    {
+      "id": "bn.hoque",
+      "language": "bn",
+      "translator": "Zohurul Hoque",
+      "name": "জহুরুল হক",
+      "direction": "ltr"
+    },
+    {
+      "id": "ba.mehanovic",
+      "language": "ba",
+      "translator": "Quran translation by Muhamed Mehanovic",
+      "name": "Kur'an - sa prevodom (značenja) na bosanski jezik, utemeljen na Ibn Kesirovom tumačenju, i kratki komentar",
+      "direction": "ltr"
+    },
+    {
+      "id": "bs.korkut",
+      "language": "bs",
+      "translator": "Besim Korkut",
+      "name": "Korkut",
+      "direction": "ltr"
+    },
+    {
+      "id": "bs.mlivo",
+      "language": "bs",
+      "translator": "Mustafa Mlivo",
+      "name": "Mlivo",
+      "direction": "ltr"
+    },
+    {
+      "id": "bg.theophanov",
+      "language": "bg",
+      "translator": "Tzvetan Theophanov",
+      "name": "Теофанов",
+      "direction": "ltr"
+    },
+    {
+      "id": "my.ghazi",
+      "language": "my",
+      "translator": "Translation by Ghazi Muhammed Hashim",
+      "name": "Ghazi Muhammed Hashim",
+      "direction": "ltr"
+    },
+    {
+      "id": "ce.magomedov",
+      "language": "ce",
+      "translator": "Chechen by Magomedov",
+      "name": "Магомедов",
+      "direction": "ltr"
+    },
+    {
+      "id": "zh.jian",
+      "language": "zh",
+      "translator": "Ma Jian",
+      "name": "马坚",
+      "direction": "ltr"
+    },
+    {
+      "id": "zh.majian",
+      "language": "zh",
+      "translator": "Ma Jian",
+      "name": "Ma Jian (Traditional)",
+      "direction": "ltr"
+    },
+    {
+      "id": "zh.mazhonggang",
+      "language": "zh",
+      "translator": "马仲刚",
+      "name": "Ma Zhong Gang",
+      "direction": "ltr"
+    },
+    {
+      "id": "cs.nykl",
+      "language": "cs",
+      "translator": "A. R. Nykl",
+      "name": "Nykl",
+      "direction": "ltr"
+    },
+    {
+      "id": "cs.hrbek",
+      "language": "cs",
+      "translator": "Preklad I. Hrbek",
+      "name": "Hrbek",
+      "direction": "ltr"
+    },
+    {
+      "id": "dv.divehi",
+      "language": "dv",
+      "translator": "Office of the President of Maldives",
+      "name": "ދިވެހި",
+      "direction": "rtl"
+    },
+    {
+      "id": "nl.leemhuis",
+      "language": "nl",
+      "translator": "Leemhuis",
+      "name": "Leemhuis",
+      "direction": "ltr"
+    },
+    {
+      "id": "nl.keyzer",
+      "language": "nl",
+      "translator": "Salomo Keyzer",
+      "name": "Keyzer",
+      "direction": "ltr"
+    },
+    {
+      "id": "nl.siregar",
+      "language": "nl",
+      "translator": "Siregar",
+      "name": "Siregar",
+      "direction": "ltr"
+    },
+    {
+      "id": "fr.hamidullah",
+      "language": "fr",
+      "translator": "Muhammad Hamidullah",
+      "name": "Hamidullah",
+      "direction": "ltr"
+    },
+    {
+      "id": "de.bubenheim",
+      "language": "de",
+      "translator": "A. S. F. Bubenheim and N. Elyas",
+      "name": "Bubenheim & Elyas",
+      "direction": "ltr"
+    },
+    {
+      "id": "de.aburida",
+      "language": "de",
+      "translator": "Abu Rida Muhammad ibn Ahmad ibn Rassoul",
+      "name": "Abu Rida",
+      "direction": "ltr"
+    },
+    {
+      "id": "de.khoury",
+      "language": "de",
+      "translator": "Adel Theodor Khoury",
+      "name": "Khoury",
+      "direction": "ltr"
+    },
+    {
+      "id": "de.zaidan",
+      "language": "de",
+      "translator": "Amir Zaidan",
+      "name": "Zaidan",
+      "direction": "ltr"
+    },
+    {
+      "id": "ha.gumi",
+      "language": "ha",
+      "translator": "Abubakar Mahmoud Gumi",
+      "name": "Gumi",
+      "direction": "ltr"
+    },
+    {
+      "id": "hi.farooq",
+      "language": "hi",
+      "translator": "Muhammad Farooq Khan and Muhammad Ahmed",
+      "name": "फ़ारूक़ ख़ान & अहमद",
+      "direction": "ltr"
+    },
+    {
+      "id": "hi.hindi",
+      "language": "hi",
+      "translator": "Suhel Farooq Khan and Saifur Rahman Nadwi",
+      "name": "फ़ारूक़ ख़ान & नदवी",
+      "direction": "ltr"
+    },
+    {
+      "id": "id.muntakhab",
+      "language": "id",
+      "translator": "Muhammad Quraish Shihab et al.",
+      "name": "Quraish Shihab",
+      "direction": "ltr"
+    },
+    {
+      "id": "id.jalalayn",
+      "language": "id",
+      "translator": "Tafsir Jalalayn",
+      "name": "Tafsir Jalalayn",
+      "direction": "ltr"
+    },
+    {
+      "id": "id.indonesian",
+      "language": "id",
+      "translator": "Unknown",
+      "name": "Bahasa Indonesia",
+      "direction": "ltr"
+    },
+    {
+      "id": "it.piccardo",
+      "language": "it",
+      "translator": "Hamza Roberto Piccardo",
+      "name": "Piccardo",
+      "direction": "ltr"
+    },
+    {
+      "id": "ja.japanese",
+      "language": "ja",
+      "translator": "Unknown",
+      "name": "Japanese",
+      "direction": "ltr"
+    },
+    {
+      "id": "ko.korean",
+      "language": "ko",
+      "translator": "Unknown",
+      "name": "Korean",
+      "direction": "ltr"
+    },
+    {
+      "id": "ku.asan",
+      "language": "ku",
+      "translator": "Burhan Muhammad-Amin",
+      "name": "ته‌فسیری ئاسان",
+      "direction": "ltr"
+    },
+    {
+      "id": "ms.basmeih",
+      "language": "ms",
+      "translator": "Abdullah Muhammad Basmeih",
+      "name": "Basmeih",
+      "direction": "ltr"
+    },
+    {
+      "id": "ml.abdulhameed",
+      "language": "ml",
+      "translator": "Cheriyamundam Abdul Hameed and Kunhi Mohammed Parappoor",
+      "name": "അബ്ദുല്‍ ഹമീദ് & പറപ്പൂര്‍",
+      "direction": "ltr"
+    },
+    {
+      "id": "ml.karakunnu",
+      "language": "ml",
+      "translator": "Karakunnu & Elayavoor",
+      "name": "കാരകുന്ന് & എളയാവൂര്",
+      "direction": "ltr"
+    },
+    {
+      "id": "no.berg",
+      "language": "no",
+      "translator": "Einar Berg",
+      "name": "Einar Berg",
+      "direction": "ltr"
+    },
+    {
+      "id": "ps.abdulwali",
+      "language": "ps",
+      "translator": "Abdul Wali",
+      "name": "عبدالولي",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.ayati",
+      "language": "fa",
+      "translator": "AbdolMohammad Ayati",
+      "name": "آیتی",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.bahrampour",
+      "language": "fa",
+      "translator": "Abolfazl Bahrampour",
+      "name": "بهرام پور",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.khorramshahi",
+      "language": "fa",
+      "translator": "Baha'oddin Khorramshahi",
+      "name": "خرمشاهی",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.ansarian",
+      "language": "fa",
+      "translator": "Hussain Ansarian",
+      "name": "انصاریان",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.ghomshei",
+      "language": "fa",
+      "translator": "Mahdi Elahi Ghomshei",
+      "name": "الهی قمشه‌ای",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.moezzi",
+      "language": "fa",
+      "translator": "Mohammad Kazem Moezzi",
+      "name": "معزی",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.fooladvand",
+      "language": "fa",
+      "translator": "Mohammad Mahdi Fooladvand",
+      "name": "فولادوند",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.safavi",
+      "language": "fa",
+      "translator": "Mohammad Reza Safavi",
+      "name": "صفوی",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.sadeqi",
+      "language": "fa",
+      "translator": "Mohammad Sadeqi Tehrani",
+      "name": "صادقی تهرانی",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.gharaati",
+      "language": "fa",
+      "translator": "Mohsen Gharaati",
+      "name": "قرائتی",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.khorramdel",
+      "language": "fa",
+      "translator": "Mostafa Khorramdel",
+      "name": "خرمدل",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.makarem",
+      "language": "fa",
+      "translator": "Naser Makarem Shirazi",
+      "name": "مکارم شیرازی",
+      "direction": "rtl"
+    },
+    {
+      "id": "fa.mojtabavi",
+      "language": "fa",
+      "translator": "Sayyed Jalaloddin Mojtabavi",
+      "name": "مجتبوی",
+      "direction": "rtl"
+    },
+    {
+      "id": "pl.bielawskiego",
+      "language": "pl",
+      "translator": "Józefa Bielawskiego",
+      "name": "Bielawskiego",
+      "direction": "ltr"
+    },
+    {
+      "id": "pt.elhayek",
+      "language": "pt",
+      "translator": "Samir El-Hayek",
+      "name": "El-Hayek",
+      "direction": "ltr"
+    },
+    {
+      "id": "ro.grigore",
+      "language": "ro",
+      "translator": "George Grigore",
+      "name": "Grigore",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.abuadel",
+      "language": "ru",
+      "translator": "Abu Adel",
+      "name": "Абу Адель",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.kuliev",
+      "language": "ru",
+      "translator": "Elmir Kuliev",
+      "name": "Кулиев",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.sablukov",
+      "language": "ru",
+      "translator": "Gordy Semyonovich Sablukov",
+      "name": "Саблуков",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.krachkovsky",
+      "language": "ru",
+      "translator": "Ignaty Yulianovich Krachkovsky",
+      "name": "Крачковский",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.kuliev-alsaadi",
+      "language": "ru",
+      "translator": "Kuliev & as-Saadi",
+      "name": "Кулиев + ас-Саади",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.osmanov",
+      "language": "ru",
+      "translator": "Magomed-Nuri Osmanovich Osmanov",
+      "name": "Османов",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.muntahab",
+      "language": "ru",
+      "translator": "Ministry of Awqaf, Egypt",
+      "name": "Аль-Мунтахаб",
+      "direction": "ltr"
+    },
+    {
+      "id": "ru.porokhova",
+      "language": "ru",
+      "translator": "V. Porokhova",
+      "name": "Порохова",
+      "direction": "ltr"
+    },
+    {
+      "id": "sd.amroti",
+      "language": "sd",
+      "translator": "Taj Mehmood Amroti",
+      "name": "امروٽي",
+      "direction": "rtl"
+    },
+    {
+      "id": "si.naseemismail",
+      "language": "si",
+      "translator": "Naseem Isamil and Masoor Maulana, Kaleel",
+      "name": "Naseem Ismail",
+      "direction": "ltr"
+    },
+    {
+      "id": "so.abduh",
+      "language": "so",
+      "translator": "Mahmud Muhammad Abduh",
+      "name": "Abduh",
+      "direction": "ltr"
+    },
+    {
+      "id": "es.bornez",
+      "language": "es",
+      "translator": "Bornez",
+      "name": "Bornez",
+      "direction": "ltr"
+    },
+    {
+      "id": "es.garcia",
+      "language": "es",
+      "translator": "Garcia",
+      "name": "Garcia",
+      "direction": "ltr"
+    },
+    {
+      "id": "es.cortes",
+      "language": "es",
+      "translator": "Julio Cortes",
+      "name": "Cortes",
+      "direction": "ltr"
+    },
+    {
+      "id": "es.asad",
+      "language": "es",
+      "translator": "Muhammad Asad - Abdurrasak Pérez",
+      "name": "Asad",
+      "direction": "ltr"
+    },
+    {
+      "id": "sw.barwani",
+      "language": "sw",
+      "translator": "Ali Muhsin Al-Barwani",
+      "name": "Al-Barwani",
+      "direction": "ltr"
+    },
+    {
+      "id": "sv.bernstrom",
+      "language": "sv",
+      "translator": "Knut Bernström",
+      "name": "Bernström",
+      "direction": "ltr"
+    },
+    {
+      "id": "tg.ayati",
+      "language": "tg",
+      "translator": "AbdolMohammad Ayati",
+      "name": "Оятӣ",
+      "direction": "ltr"
+    },
+    {
+      "id": "ta.tamil",
+      "language": "ta",
+      "translator": "Jan Turst Foundation",
+      "name": "ஜான் டிரஸ்ட்",
+      "direction": "ltr"
+    },
+    {
+      "id": "tt.nugman",
+      "language": "tt",
+      "translator": "Yakub Ibn Nugman",
+      "name": "Якуб ибн Нугман",
+      "direction": "ltr"
+    },
+    {
+      "id": "th.thai",
+      "language": "th",
+      "translator": "King Fahad Quran Complex",
+      "name": "ภาษาไทย",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.golpinarli",
+      "language": "tr",
+      "translator": "Abdulbaki Golpinarli",
+      "name": "Abdulbakî Gölpınarlı",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.bulac",
+      "language": "tr",
+      "translator": "Alİ Bulaç",
+      "name": "Alİ Bulaç",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.diyanet",
+      "language": "tr",
+      "translator": "Diyanet Isleri",
+      "name": "Diyanet İşleri",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.vakfi",
+      "language": "tr",
+      "translator": "Diyanet Vakfi",
+      "name": "Diyanet Vakfı",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.yuksel",
+      "language": "tr",
+      "translator": "Edip Yüksel",
+      "name": "Edip Yüksel",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.yazir",
+      "language": "tr",
+      "translator": "Elmalili Hamdi Yazir",
+      "name": "Elmalılı Hamdi Yazır",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.yildirim",
+      "language": "tr",
+      "translator": "Suat Yildirim",
+      "name": "Suat Yıldırım",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.ates",
+      "language": "tr",
+      "translator": "Suleyman Ates",
+      "name": "Süleyman Ateş",
+      "direction": "ltr"
+    },
+    {
+      "id": "tr.ozturk",
+      "language": "tr",
+      "translator": "Yasar Nuri Ozturk",
+      "name": "Öztürk",
+      "direction": "ltr"
+    },
+    {
+      "id": "ur.maududi",
+      "language": "ur",
+      "translator": "Abul A'ala Maududi",
+      "name": "ابوالاعلی مودودی",
+      "direction": "rtl"
+    },
+    {
+      "id": "ur.ahmedali",
+      "language": "ur",
+      "translator": "Ahmed Ali",
+      "name": "احمد علی",
+      "direction": "rtl"
+    },
+    {
+      "id": "ur.kanzuliman",
+      "language": "ur",
+      "translator": "Ahmed Raza Khan",
+      "name": "احمد رضا خان",
+      "direction": "rtl"
+    },
+    {
+      "id": "ur.jalandhry",
+      "language": "ur",
+      "translator": "Fateh Muhammad Jalandhry",
+      "name": "جالندہری",
+      "direction": "rtl"
+    },
+    {
+      "id": "ur.najafi",
+      "language": "ur",
+      "translator": "Muhammad Hussain Najafi",
+      "name": "محمد حسین نجفی",
+      "direction": "rtl"
+    },
+    {
+      "id": "ur.junagarhi",
+      "language": "ur",
+      "translator": "Muhammad Junagarhi",
+      "name": "محمد جوناگڑھی",
+      "direction": "rtl"
+    },
+    {
+      "id": "ur.jawadi",
+      "language": "ur",
+      "translator": "Syed Zeeshan Haider Jawadi",
+      "name": "علامہ جوادی",
+      "direction": "rtl"
+    },
+    {
+      "id": "ur.qadri",
+      "language": "ur",
+      "translator": "Tahir ul Qadri",
+      "name": "طاہر القادری",
+      "direction": "rtl"
+    },
+    {
+      "id": "ug.saleh",
+      "language": "ug",
+      "translator": "Muhammad Saleh",
+      "name": "محمد صالح",
+      "direction": "rtl"
+    },
+    {
+      "id": "uz.sodik",
+      "language": "uz",
+      "translator": "Muhammad Sodik Muhammad Yusuf",
+      "name": "Мухаммад Содик",
+      "direction": "ltr"
+    }
+  ],
+  "tafsir": [
+    {
+      "id": "ar.muyassar",
+      "language": "ar",
+      "translator": "King Fahad Quran Complex",
+      "name": "تفسير المیسر",
+      "direction": "rtl"
+    }
+  ]
+}

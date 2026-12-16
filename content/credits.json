@@ -1,0 +1,180 @@
+{
+  "sources": [
+    {
+      "id": "tanzil",
+      "name": {
+        "ar": "مشروع تنزيل (Tanzil)",
+        "en": "Tanzil Project"
+      },
+      "url": "https://tanzil.net/",
+      "provides": {
+        "ar": "نص القرآن الكريم بالرسم العثماني (الإصدار ١٫١) وبيانات السور. يُعرض النص كما نُشر تمامًا، إذ لا تسمح شروط تنزيل بتغييره.",
+        "en": "The Quran text in Uthmani script (version 1.1) and the Surah information. The text is shown exactly as published: Tanzil's terms do not allow changing it."
+      },
+      "license": {
+        "name": "CC BY 3.0",
+        "url": "https://creativecommons.org/licenses/by/3.0/"
+      }
+    },
+    {
+      "id": "alquran-cloud",
+      "name": {
+        "ar": "Al-Quran Cloud",
+        "en": "Al-Quran Cloud"
+      },
+      "url": "https://alquran.cloud/",
+      "provides": {
+        "ar": "الترجمات والتفسير، وتُجلب عند فتحها. تبقى حقوق كل ترجمة لأصحابها.",
+        "en": "Translations and Tafsir, fetched when you open them. Each translation remains the copyright of its translators."
+      },
+      "license": null
+    },
+    {
+      "id": "saheeh-international",
+      "name": {
+        "ar": "صحيح إنترناشونال (Saheeh International)",
+        "en": "Saheeh International"
+      },
+      "url": null,
+      "provides": {
+        "ar": "الترجمة الإنجليزية الافتراضية لمعاني القرآن الكريم.",
+        "en": "The default English translation of the meanings of the Quran."
+      },
+      "license": null
+    },
+    {
+      "id": "tafsir-muyassar",
+      "name": {
+        "ar": "التفسير الميسر",
+        "en": "Tafsir al-Muyassar"
+      },
+      "url": null,
+      "provides": {
+        "ar": "التفسير باللغة العربية، من إعداد مجمع الملك فهد لطباعة المصحف الشريف.",
+        "en": "Tafsir in Arabic, prepared by the King Fahd Glorious Quran Printing Complex."
+      },
+      "license": null
+    },
+    {
+      "id": "mp3quran",
+      "name": {
+        "ar": "mp3quran.net",
+        "en": "mp3quran.net"
+      },
+      "url": "https://mp3quran.net/",
+      "provides": {
+        "ar": "التلاوات وفهرس القرّاء وتوقيتات الآيات.",
+        "en": "Recitations, the reciter catalog and verse timings."
+      },
+      "license": null
+    },
+    {
+      "id": "everyayah",
+      "name": {
+        "ar": "EveryAyah",
+        "en": "EveryAyah"
+      },
+      "url": "https://everyayah.com/",
+      "provides": {
+        "ar": "تلاوات مقسّمة آيةً آية.",
+        "en": "Recitations divided verse by verse."
+      },
+      "license": null
+    },
+    {
+      "id": "youtube",
+      "name": {
+        "ar": "YouTube",
+        "en": "YouTube"
+      },
+      "url": "https://www.youtube.com/",
+      "provides": {
+        "ar": "مقاطع دعوية تختارها صُحُف، تُشغَّل من youtube-nocookie.com بعد أن تضغط زر التشغيل فقط.",
+        "en": "Dawah videos selected by Suhuf, played from youtube-nocookie.com only after you press play."
+      },
+      "license": null
+    }
+  ],
+  "typefaces": [
+    {
+      "id": "scheherazade-new",
+      "name": {
+        "ar": "Scheherazade New",
+        "en": "Scheherazade New"
+      },
+      "url": "https://software.sil.org/scheherazade/",
+      "provides": {
+        "ar": "خط نص القرآن الكريم الافتراضي، من SIL International.",
+        "en": "The default typeface of the Quran text, by SIL International."
+      },
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org/"
+      }
+    },
+    {
+      "id": "digitalkhatt-new-madina",
+      "name": {
+        "ar": "DigitalKhatt New Madina",
+        "en": "DigitalKhatt New Madina"
+      },
+      "url": "https://github.com/DigitalKhatt/typesetting",
+      "provides": {
+        "ar": "خط بنمط مصحف المدينة لنص القرآن الكريم يختاره القارئ من إعدادات القراءة، من أمين عنان وTarteel (مشروع DigitalKhatt).",
+        "en": "A Madina Mushaf style typeface for the Quran text, chosen in the reading settings, by Amine Anane and Tarteel (the DigitalKhatt project)."
+      },
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org/"
+      }
+    },
+    {
+      "id": "amiri-quran",
+      "name": {
+        "ar": "Amiri Quran",
+        "en": "Amiri Quran"
+      },
+      "url": "https://github.com/aliftype/amiri",
+      "provides": {
+        "ar": "خط شعار الموقع، وخط ثانٍ لنص القرآن الكريم يختاره القارئ من إعدادات القراءة، من مشروع أميري.",
+        "en": "The wordmark, and a second typeface for the Quran text chosen in the reading settings, by the Amiri Project Authors."
+      },
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org/"
+      }
+    },
+    {
+      "id": "ibm-plex",
+      "name": {
+        "ar": "IBM Plex Sans Arabic و IBM Plex Sans",
+        "en": "IBM Plex Sans Arabic and IBM Plex Sans"
+      },
+      "url": "https://github.com/IBM/plex",
+      "provides": {
+        "ar": "خطا نصوص الواجهة، من شركة IBM.",
+        "en": "The typefaces of the interface text, by IBM."
+      },
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org/"
+      }
+    },
+    {
+      "id": "lucide",
+      "name": {
+        "ar": "Lucide",
+        "en": "Lucide"
+      },
+      "url": "https://lucide.dev/",
+      "provides": {
+        "ar": "الأيقونات.",
+        "en": "The icons."
+      },
+      "license": {
+        "name": "ISC",
+        "url": "https://lucide.dev/license"
+      }
+    }
+  ]
+}

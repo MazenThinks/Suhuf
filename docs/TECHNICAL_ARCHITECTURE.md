@@ -1,0 +1,401 @@
+# Suhuf — Technical Architecture
+
+**Status:** Approved by the owner on 2026-12-13. Updated the same day with Phase 1 findings (appendix A), the owner's Phase 1 and Phase 2 decisions (§15), the scaffold, Biome, the design review page and the 404 page. Items marked *pending* wait on the phone tests, which the owner deferred to the phases that depend on them (roadmap, Phase 1).
+**Last updated:** 2026-12-13
+
+---
+
+## 1. Summary
+
+Suhuf is a statically exported Next.js site hosted on Cloudflare Pages. Every public page is pre-rendered to HTML at build time, which gives search engines real content and gives visitors a fast first paint. Everything interactive (audio, bookmarks, search) runs in the browser. The Arabic Quran text is bundled with the site. Translations, audio, timings and reciter data come from a small set of free sources, each behind its own adapter. There is no backend, no database and no paid service.
+
+---
+
+## 2. Stack
+
+Versions are the ones verified in Phase 1 (spike S6). Pin them at scaffold time.
+
+| Concern | Choice | Notes |
+|---|---|---|
+| Runtime | **Node.js 26 LTS** | Corepack no longer ships with Node 25+, so pnpm is installed with `npm i -g pnpm`. |
+| Framework | **Next.js 16.5 (App Router, Turbopack)**, `output: 'export'`, **`trailingSlash: true`** | `trailingSlash` makes every page `…/index.html`, which every static host serves the same way. Without it the export contains both `ar.html` and an `ar/` folder, and hosts disagree on `/ar`. |
+| Language | **TypeScript 7.0 (`strict`)** | Verified: `next build` type-checks with TS 7. |
+| UI | **React 19.3** | |
+| Styling | **Tailwind CSS v4** + CSS variables + logical properties | |
+| Components | **shadcn/ui**, copied into the repo | |
+| Client state | **Zustand 5.1** | The reader's preferences (§7), saved with its `persist` middleware. |
+| Network cache | **TanStack Query 5.108** | Translations and Tafsir in the reader: one client per tab, loaded on demand, only when a translation is shown or the Tafsir opens (budget, §9). |
+| Audio | **Native `HTMLAudioElement` + Media Session API**, owned by a **module-level singleton outside the React tree** | Verified necessary: changing language re-mounts the `[locale]` layout, which stops any `<audio>` rendered by React. A module-level engine kept playing through Surah navigation and a language switch. |
+| Saved data | **Dexie** over IndexedDB | Loaded on demand. Not installed yet: bookmarks (Phase 7) and offline copies of translations (Phase 10) are its first uses. |
+| i18n | **next-intl 4.17** | Works with static export through `[locale]` + `generateStaticParams` + `setRequestLocale`. |
+| Content validation | **Zod**, build/test scripts only | |
+| PWA | **Serwist 9.6** (now has a Turbopack plugin), evaluated in Phase 10; fallback: a small hand-written service worker | A hand-written worker was verified in S6: a visited page reloads offline. |
+| Icons | **Lucide** (ISC) | |
+| Tests | **Vitest**, **Playwright 1.66**, **@axe-core/playwright** | Playwright drives installed Edge (Chromium), Firefox and WebKit. WebKit on Windows cannot play MP3, so audio tests on WebKit need a Mac or a real iPhone. |
+| Lint and format | **Biome 2.6** (`pnpm lint`, `pnpm lint:fix`), recommended rules plus its Next.js and React rule sets | ESLint is not possible: `typescript-eslint` and `eslint-config-next` require TypeScript < 6.1, and Next 16 removed `next lint`. Next's docs list Biome as the supported alternative. Markdown is left unformatted (it would rewrite the docs' tables). Each rule suppression in the code says why. |
+| Package manager | **pnpm 12** | Versions pinned exactly. pnpm 12 runs no dependency install scripts unless allowed; `pnpm-workspace.yaml` records each decision (both current ones are denied: the packages ship prebuilt binaries). Its minimum-release-age check stays on: pick a version at least a day old rather than adding an exception. |
+| Hosting | **Cloudflare Pages**, free plan, `*.pages.dev` until a domain is chosen | |
+
+### Alternatives considered
+
+- **Vite + React SPA:** no pre-rendered HTML; SEO needs extra tooling.
+- **Astro with islands:** keeping one audio player alive across navigations is harder.
+- **SvelteKit:** strong, but React has the larger pool of accessible primitives.
+- **Howler.js:** for long streamed files it runs in HTML5 mode, i.e. the native element we already use.
+- **Vercel Hobby / Netlify free:** Vercel Hobby forbids commercial use and caps bandwidth; Netlify's free plan is metered. Netlify remains a drop-in fallback.
+- **Firebase / Supabase:** would add a backend we don't need.
+
+---
+
+## 3. Content sources
+
+All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the browser can read the response from our domain, which is required for API calls and for saving audio offline. Playback itself never needs CORS.
+
+| Data | Source | Terms | Verified behavior | How we use it |
+|---|---|---|---|---|
+| Arabic Uthmani text | [Tanzil](https://tanzil.net/download/) TXT (Uthmani 1.1, pause, sajdah and rub-el-hizb marks) | CC BY 3.0. No changes. Credit Tanzil, link tanzil.net, and **reproduce Tanzil's copyright block in every derived file**. | 114 Surahs, 6,236 Ayahs, all counts match Tanzil metadata. 33 distinct combining marks/signs used. | Converted to JSON at build with the license block embedded; checksummed. |
+| Quran divisions | Tanzil metadata `quran-data.xml` (version 1.0), the same download as the Surah metadata | CC BY 3.0, as above | 30 Juz', 240 quarters of a Hizb (rub'), 604 pages of the Madina Mushaf. The text carries a rub el hizb sign (U+06DE) on 199 Ayahs: with the 41 quarters that begin a Surah (no sign there) that is all 240. Every sign matches a quarter start except one: quarter 106 is 15:50 in the metadata, while the text's sign is on 15:49 ("نَبِّئْ عِبَادِىٓ"), where the Madina Mushaf begins it. Each Juz' begins with quarter 8n-7 (checked). | `content/quran-divisions.json` (built by `build-quran-json`): starts only, as [surah, ayah]; a division ends where the next begins. Quarter 106 follows the text's sign (the reader sees it there); any other disagreement fails the build. Used by the player (Juz', Hizb, Half Hizb, quarter, page) and the Surah index (Hizb). |
+| Translations | [Al-Quran Cloud](https://alquran.cloud) `api.alquran.cloud/v1` | Translations remain the translators' copyright; credit the translator by name. Soft per-IP rate limit. | CORS OK. 124 translation editions, 17 English, including `en.sahih` (Saheeh International). Responses carry `Cache-Control: max-age=86400` and an ETag. | Fetched per Surah on demand (`GET /surah/{n}/{edition}`), each response checked (Ayah count, numbering) and shown exactly as received. Cached by the browser's HTTP cache and, for the visit, in TanStack Query's memory cache; an IndexedDB copy for offline reading comes with Phase 10. The editions offered are a reviewed snapshot, `content/translations.json` (`pnpm content:translations`): 117 text translations in 47 languages, English first; audio editions and `quran-buck` (a transliteration) left out. Default: Saheeh International. |
+| Tafsir (text) | Al-Quran Cloud | As above | 6 Arabic editions: `ar.muyassar` (King Fahd Complex), `ar.jalalayn`, `ar.qurtubi`, `ar.miqbas`, `ar.waseet`, `ar.baghawi`. **No Ibn Kathir, no English Tafsir.** | v1: Al-Muyassar only (approved 2026-12-13): fetched per Surah when a reader first opens a Tafsir, credited in the dialog. Checked 2026-12-13: all 114 Surahs and 6,236 Ayahs, none empty. See spec §4.2. |
+| Reciter catalog, whole-Surah audio, timings | [mp3quran.net **API v4**](https://docs.mp3quran.net) `api.mp3quran.net/v4` | No terms of use published. Documented: 600 requests/min per IP, ETag caching. | CORS OK on API and audio. 300 recitations, 245 reciters; **270 recitations have Ayah timings**, 164 of them complete Hafs recitations. Audio URLs redirect to `cdn.mp3quran.net`, accept Range requests (206, checked again in Phase 5), and "the file at a URL never changes". Timings: `/recitations/{code}/surahs/{n}/ayah-timings`, `Cache-Control: max-age=86400`, 404 `not_found` when there are none. **Encoding (Phase 5):** most files are constant bitrate; 25 of the 236 recordings offered have VBR files (Xing or VBRI header), in which browsers place a seek only approximately (§6). | Snapshot `content/reciters.json` (`pnpm content:reciters`, reviewed before use; catalogue version 19, 2026-12-13): **236 recordings in Hafs an Asim alone, by 220 reciters**, since the reader shows Tanzil's Hafs text and the timings number Ayahs by the recording's own riwayah. Per recording: codes (never ids), names in Arabic and English, style, audio base, covered and timed Surahs as ranges (timed means the Surah's published timings pass `validateTimings`: every timed Surah was fetched and checked on 2026-12-14, `source.timingsVerified`; 225 recordings keep timings, 137 of them not for every Surah, 20,821 Surah timings in all; 956 were dropped, 868 because an Ayah comes back after another, a reciter going back over a passage, and 88 marked incomplete), optional EveryAyah folder, and `vbr` (the script probes each recording's first, middle and last file). Refreshed only by re-running the script. Audio streamed directly (`{base}{surah:03d}.mp3`). Timings fetched per Surah when it plays, validated before use (§6), kept for the visit. |
+| Per-Ayah audio | [EveryAyah](https://everyayah.com) `everyayah.com/data/{folder}/{SSSAAA}.mp3` | No formal terms found. | Audio files: CORS OK, Range OK. Catalog file `data/recitations.js` (79 folders): **no CORS**, so it is read at build time. Ayah-1 files **exclude** the Bismillah, and many folders have **no** `bismillah.mp3` (Minshawi, Abdul Basit, Sudais, Basfar and others, checked 2026-12-13). | Per-Ayah mode (§6), for 8 folders matched by hand to the same reciter and style on mp3quran, each with its own `bismillah.mp3` (Alafasy, Husary, Shuraym, Ghamdi, Hudhaify, Ash-Shaatree, Hani Rifai, Ali Jaber); `snapshot-reciters` checks each folder's Bismillah, first and last file. |
+| Per-Ayah audio (alternate) | `cdn.islamic.network` (URLs returned by Al-Quran Cloud's API) | Al-Quran Cloud terms | **No CORS** (preflight returns 403). Plays, cannot be saved offline. | Not used in v1. Possible stream-only fallback. |
+| Word timings for EveryAyah files | [`cpfair/quran-align`](https://github.com/cpfair/quran-align) release 2016-11-24 | CC BY 4.0 | 12 EveryAyah reciters (Alafasy included), ~2.3 MB each. | Optional; not needed for v1 (Ayah-level highlighting only). |
+| Dawah videos | YouTube | YouTube Terms of Service | Channel RSS (no key) lists the latest 15 videos; **no CORS**, so it is read at build time. oEmbed has CORS. Embeds via `youtube-nocookie.com` played in a real browser. | Owner-approved JSON (§12). Click-to-play embeds. |
+
+**mp3quran.net v4 vs v3: v4 chosen.** v4 has permanent reciter/recitation codes, explicit Bismillah (`ayah 0`) and isti'adha (`ayah -1`) timing entries, a `has_ayah_timings` flag and Surah coverage per recitation, documented errors, caching and rate limits. v3 keeps working and is the documented fallback; the adapter isolates the choice.
+
+**Timing data facts (v4):** entries are `[ayah, start_ms, end_ms]` in milliseconds from the start of the file, verified against real file durations (Surah 1, 112, and Al-Baqarah at 2 h 5 min). Pauses between Ayahs have no entry. Word and letter timings exist for some recitations; mp3quran says they "are produced automatically and can be wrong" and asks apps to show a notice. The docs also note up to 50 ms of decoder variance.
+
+**Quran Foundation (Quran.com) API: not used in v1.** It requires OAuth2 client credentials (a secret that can't live in a browser) and an approval process. It would be the route to Ibn Kathir and English Tafsir later; see spec §4.2.
+
+---
+
+## 4. Repository layout
+
+```
+/
+  CLAUDE.md
+  README.md
+  .gitignore
+  docs/
+  content/                          # source-of-truth data
+    raw/                            # untouched upstream downloads (Tanzil TXT and metadata XML), with a README of their provenance and checksums
+    site.json                       # site settings: contact email, default reciter and translation
+    surahs.json                     # generated from raw/quran-data.xml: names, type, order, Ayah count, Juz' and Hizb span
+    quran-divisions.json            # generated from raw/: where each Juz', quarter of a Hizb and Mushaf page begins (§3)
+    quran-uthmani.json              # generated from raw/, includes Tanzil's license block, never edited by hand
+    credits.json                    # sources, fonts and icons credited on the About page, in every language
+    translations.json               # snapshot of Al-Quran Cloud's translation and Tafsir editions offered in the reader
+    reciters.json                   # snapshot: Hafs recordings from mp3quran v4 (codes, names, coverage, timed Surahs, VBR) + matched EveryAyah folders
+    featured.json                   # the owner's ordered lists: featured reciters (codes from reciters.json) for the home page and the library
+    dawah/
+      speakers.json
+      categories.json
+      series.json
+      videos.json
+      candidates/                   # generated suggestions for the owner, never rendered
+  public/
+    icons/
+  scripts/
+    build-quran-json.mjs            # Tanzil TXT → JSON, verifies counts and checksums; Juz' starts into surahs.json; divisions checked against the text's rub el hizb signs
+    snapshot-translations.mjs       # Al-Quran Cloud edition list → translations.json (reviewed before use)
+    verify-quran-export.mjs         # after next build: every Ayah in out/ equals Tanzil's text (§5.1)
+    snapshot-reciters.mjs           # mp3quran v4 + EveryAyah catalogs → reciters.json, probing each recording's encoding (reviewed before use)
+    dawah-candidates.mjs            # YouTube RSS → candidates/{speaker}.json
+    validate-content.mjs            # Zod validation + cross-references + embeddability check
+    serve-out.mjs                   # serves out/ like Cloudflare Pages (e2e tests, local checks)
+    fix-export-segments.mjs         # Windows workaround for a Next 16.5 export bug (§12)
+  src/
+    app/
+      globals.css                   # design tokens + Tailwind theme
+      global-not-found.tsx          # bilingual 404, exported as 404.html (outside both root layouts)
+      (chooser)/                    # "/" language chooser, its own root layout
+      [locale]/                     # root layout with lang/dir; all public pages below
+        quran/layout.tsx            # the Quran workspace around every Quran page (stays mounted between Surahs)
+        quran/page.tsx              # the Mushaf from page 1 (its first three pages in the HTML)
+        quran/surahs/page.tsx       # Surah index
+        quran/[surah]/page.tsx      # the Mushaf opened at a Surah (that Surah's pages in the HTML), one static page per Surah and language (228)
+        reciters/page.tsx           # reciters library: featured row, search, all reciters by letter
+        reciters/[reciter]/page.tsx # one static page per reciter and language (440), by mp3quran's reciter code
+        library/page.tsx            # My Library: a static frame, filled from IndexedDB in the browser
+        design/page.dev.tsx         # design review page, dev server only (below)
+      data/mushaf/[file]/route.ts   # the Mushaf's text in 61 static files of ten pages (/data/mushaf/1.json…), with Tanzil's copyright block
+    components/
+      ui/                           # primitives: Button, IconButton, Notice, SkeletonLines, SegmentedControl; toast.tsx (the site's one status region, `say()`); hint.tsx (a short guide, closed for good once dismissed)
+      quran/                        # Ayah block, Bismillah heading, Surah row, Quran credits; ayah-view.tsx: the three display modes (client); ayah-text.tsx: Ayah words with signs kept on their word's line; surah-index.tsx; mushaf-reader.tsx (the reader: the window of pages, jumps, the place, actions), mushaf-view.tsx (the pages in the three display modes), reader-place-script.tsx (the place set before hydration), translation-source.tsx (TanStack Query and the translations catalog, loaded when a translation is shown), reader-settings.tsx and tafsir-dialog.tsx (client, loaded on first use); ayah-view.tsx is the per-Surah view kept for the design page
+      reciters/                     # reciter row, monogram and featured tiles (server); reciter-index.tsx (search, client); reciter-recordings.tsx (a reciter's recordings and Surahs with play, queue and add to a playlist, client); sheikh-list.tsx (the Sheikhs by name, with search: the Reciters panel's list)
+      workspace/                    # the Quran workspace (client): quran-workspace.tsx (the columns and drawers, in the /quran layout), panel-toggle.tsx (the toolbar's panel buttons, focus, the index's "Recited by … · Change"), surahs-panel.tsx and reciters-panel.tsx (the panels' contents, loaded on demand; Playback with "On from here" and "A range")
+      library/                      # My Library (client): bookmark-button, playlist-dialog (loaded on first use), library-view, playlists, history-list, continue-listening (home; its list loads only for a listener with history), use-library (status, toggling, problems)
+      tab-bar.tsx                   # the phone's section bar (below 640px), in the locale layout
+      preferences-sync.tsx          # first-paint script for saved preferences, and the store's hydration
+      player/                       # player-bar, player-panel (presentational, also on /design); player-dock (the docked bar + full player dialog, loaded once something is queued); player-host (in the locale layout); play-chooser (choosing Ayahs or a division to play, in the full player)
+    lib/                            # loaders (quran, credits, translations), Bismillah split, line-break segments, number formatting, theme, preferences (validation, first-paint script), Surah search, Al-Quran Cloud client, Ayah links and copy text; reciters.ts (types, ranges, URLs) and reciters-catalog.ts (the catalog, loaded on demand); divisions.ts (Juz', Hizb, quarter and page boundaries; the pages each Surah is on, computed at build time for the reader); reciter-library.ts (reciters grouped from the catalog, featured list; build time only), reciter-search.ts and reciter-follow.ts (search, letters, following labels; safe in the browser); sheikhs.ts (recordings grouped by Sheikh, the recording a chosen Sheikh plays in, recording names); use-catalog.ts (the catalog as a hook); mushaf.ts and mushaf-store.ts (the Mushaf's pages: types, chunk numbers, the pages this tab has loaded); focus.ts (`focusInPlace`, below); surah-list.ts (Surah metadata and Juz'/Hizb starts, safe in the browser; quran.ts re-exports it for pages)
+      library/                      # My Library: model.ts (types, checks, backup format; no storage), db.ts (Dexie schema), actions.ts (every change, IndexedDB first; loaded on demand with Dexie)
+      audio/                        # engine.ts (the audio element, Media Session, saving; loaded on demand), sync.ts (timing validation, Ayah lookup), session.ts (saved session), scope.ts (ranges and selections: what a recording can play exactly, what follows)
+    stores/                         # Zustand stores (preferences.ts, player.ts, library.ts, workspace.ts: which drawer is open, the panels' actions)
+    fonts/                          # self-hosted, OFL-licensed, with their license files (loaded with next/font/local)
+    i18n/                           # locales, routing, request config
+    messages/                       # UI strings, one file per locale, identical keys (tested)
+  tests/                            # Vitest
+  e2e/                              # Playwright; e2e/smoke/ runs against the real sources, only with `pnpm smoke:reciters` (playwright.smoke.config.ts)
+```
+
+**Design review page (`/design`).** `next.config.ts` exports a function of the build phase: under `next dev` only, `pageExtensions` also includes `dev.tsx`, so `design/page.dev.tsx` is a route on the development server and an ordinary non-route file to `next build`. The static export has no `/design` (an e2e test checks it returns 404). The page renders the real components with real Quran text, fetches the Saheeh International translation from Al-Quran Cloud on the server, and is marked `noindex`.
+
+**404 page.** `src/app/global-not-found.tsx` (Next's `experimental.globalNotFound`) renders a page outside both root layouts, exported as `out/404.html` and served by Cloudflare Pages with status 404. A static file can't know the visitor's language, so it speaks Arabic and English and links to both home pages.
+
+---
+
+## 5. Data flow
+
+### 5.1 Build time
+
+1. `build-quran-json` converts the Tanzil TXT to JSON, embedding Tanzil's copyright block, and checks: 114 Surahs, 6,236 Ayahs, per-Surah counts equal to Tanzil metadata, contiguous numbering, checksums of input and output. It also writes the divisions (§3): Juz', quarters and pages in order, each Juz' on its quarter, and every quarter against the text's rub el hizb signs, with the one known difference named in the script; the text itself is not touched (its bytes are compared before and after).
+2. `validate-content` checks every content file against its schema, cross-references (every video's speaker exists, every series' videos exist), and warns if a YouTube video stopped allowing embeds (oEmbed).
+3. `next build` pre-renders every route for `ar` and `en`: 745 files, 228 of them Surah pages, 440 reciter pages and the Mushaf's 61 chunk files. A featured reciter missing from the catalog fails the build.
+4. `verify-quran-export` reads every exported Surah page as a browser receives it, and every Mushaf chunk file, and compares each Ayah with Tanzil's text, character for character: Bismillah heading + space + Ayah 1 must equal Tanzil's Ayah 1, the heading must exist on every Surah but 1 and 9, and each end-of-Ayah sign must carry the right number. Any difference fails `pnpm build` (all 6,236 Ayahs in both languages pass; a one-mark change was confirmed to fail it).
+
+### 5.2 Runtime
+
+- **Reader (one Mushaf, 2026-12-15):** `/quran/` and every `/quran/{surah}/` render the same reader, `MushafReader`, over the 604 pages. The HTML holds the pages the route opens with, in Mushaf flow (the default mode): pages 1–3 on `/quran/`, a Surah's own pages on its route (Al-Baqarah: 48 pages). The rest comes from `/data/mushaf/{n}.json`, ten pages a file, static and cached by the browser; `mushaf-store.ts` keeps what the tab has loaded.
+  - *Window.* At most 16 pages are in the document (`WINDOW`). Sentinels at both ends, watched by an IntersectionObserver 1,600 px ahead, add pages as the reader nears an end and drop the far ones. A jump to a page within 4 of the window extends it; farther, the window starts again there.
+  - *Place.* The browser's scroll anchoring is off on the reader's pages (`overflow-anchor: none`); the reader keeps the first Ayah below the toolbar where it was itself, after each change of the window, and when the text resizes (a translation or a font arriving above) unless the page is at its very top, where the browser would not either. While a jump holds its target (until the reader scrolls or presses a key, at most 10 s) only the jump moves the page.
+  - *Pages above.* Pages before the opening page join only once the reader goes up: a scroll up that the reader did not cause itself, or a wheel, key or touch toward the top that is not meant for a panel, a drawer or a field. Added at once, they would move the toolbar under a first click and fetch a translation nobody asked for.
+  - *Before hydration.* An inline script after the pages (`ReaderPlaceScript`, only in the server HTML) scrolls to the place the reader will go to: the Ayah in the hash, the Ayah read before a reload, or the route Surah's title when it begins inside a page. Hydration then finds the page in place; without it, a tap during hydration on a slow phone was lost, the page jumping between press and release. Only in Mushaf flow: another saved mode re-renders after hydration.
+  - *Reload.* The reader sets `history.scrollRestoration = 'manual'` while mounted (an offset means nothing once the window differs) and saves the Ayah being read in `sessionStorage` on `pagehide`; a reload of the same address returns there.
+  - *Modes and translations.* A reader who saved another mode never sees the flow flash: the head script marks `<html data-ayah-display>` before the first paint, CSS hides the flow markup until the saved mode renders, and shows it after 3 s if the app's scripts never run. The translation (default `en.sahih`) is fetched per Surah on screen, only in Ayah per line and One Ayah and only when shown; TanStack Query and the translations catalog load with it.
+  - The Surah index (`/quran/surahs/`) hides its grid view and its grouping by Juz' or Hizb the same way.
+- **Addresses:** each element has one id across the Mushaf: `page-N`, `surah-S`, `bismillah-S`, `ayah-S-A`. The hash may be `#page-42`, `#surah-18`, `#ayah-2-255`, or `#ayah-255`, an Ayah of the route's Surah (the form shared links use: `/{locale}/quran/{surah}/#ayah-{n}`). The reader opens at that place in every mode. Moving in the one-Ayah mode or with "Go to Ayah" updates the hash with `history.replaceState`. The Surahs panel moves to a division by setting the hash of the route already open, never leaving it.
+- **Audio:** the engine module (`lib/audio/engine.ts`) owns one `HTMLAudioElement` for the visit, outside React; components read the player store and call the engine's functions. The locale layout carries only the small store and `PlayerHost`, which renders the dock once something is queued (or a saved session exists). A reader page loads the catalog and the engine right after it has loaded, so Listen starts inside the press (iOS needs that); a press that comes before the catalog has arrived is kept and plays when it does.
+- **Reciters:** the library and each reciter's page are static HTML built from `reciters.json` at build time; the browser gets only what the page shows (the index's 220 names and labels, about 25 KB in its payload; a reciter page's own recordings), never the whole catalog. Play and Add to queue call the same engine as the reader. "Use in the reader" sets the saved recitation (§7).
+- **Saved data:** Dexie first, Zustand mirror.
+- **Downloads:** `fetch` + Cache Storage, only for CORS-OK hosts (EveryAyah, mp3quran).
+
+---
+
+## 6. Playback modes and Ayah synchronization
+
+Two modes. Both highlight the current Ayah from exact data; neither estimates. As built in Phase 5 (2026-12-13); locked-screen behavior still needs real phones.
+
+**Whole-Surah mode (mp3quran v4): default** (approved 2026-12-13)
+- Why: Ayah timings that pass validation exist for 225 of the 236 Hafs recordings offered (for some of their Surahs in 137 of them), against 8 matched per-Ayah folders. One continuous file plays without gaps and does not need to start new files while the phone is locked.
+- Timings are used only if they pass `validateTimings`: `complete: true`, every Ayah of the Surah exactly once, ordered starts. Otherwise they are treated as missing (below). One exception, found by the Phase 6 timing check: mp3quran sometimes publishes one Ayah as pieces that follow each other, when the reciter pauses inside it (Alafasy, As-Saffat 151: two pieces 0.3 s apart). Pieces of the same Ayah with no other Ayah between them are joined into one span, from the first piece's published start to the last one's published end, so nothing is estimated. An Ayah that comes back after another one (a reciter going back over a passage, common in prayer recordings) is still refused: "play from this Ayah", ranges and repeat would not know which time to use. Before this change the player refused both cases at runtime.
+- The engine maps `currentTime` to the timing entry by binary search on `timeupdate` and every animation frame while the page is visible, allowing mp3quran's documented 50 ms of decoder variance. Ayah `0` highlights the Bismillah heading (not in Surahs 1 and 9), `-1` (isti'adha) highlights nothing, and the gap between two Ayahs keeps the last one.
+- Play from this Ayah: playback starts at once inside the press, muted, and moves to the Ayah's `start_ms` when the timings arrive (iOS only allows starting audio inside a press). Previous/next Ayah seek to `start_ms`. Repeat-Ayah seeks back to `start_ms` 30 ms before `end_ms`, and at the end of the file. The overshoot while the phone is locked is still to be measured on a phone.
+- **VBR files: followed from their start only.** Seeking needs the browser to turn a time into a byte position. In a constant-bitrate MP3 that is exact; in a VBR file (Xing or VBRI header) browsers use the header's 100-entry table, which is approximate. Measured in Edge (2026-12-13) by cross-correlating what the element plays after a seek with the whole file decoded by Web Audio: constant-bitrate files land within ±20 ms (the measurement's precision); two VBR files of 8–9 minutes landed 0.2–1.3 s off, growing through the file, while `currentTime` reports the requested time. So for a recording marked `vbr` the engine follows the recitation only while a file plays on from its start: Play from here, previous/next Ayah and repeat-Ayah are not offered (repeat-Ayah repeats the Surah), and any move within the file (seek bar, media keys, a saved position, switching recordings mid-Surah) sets sync to `lost`: no highlight, an honest notice and "Play from the start". Moving back to 0 restores it.
+- A recording without timings for a Surah (or whose timings fail to load or validate): if the reciter has a matched EveryAyah folder, the engine plays the per-Ayah files instead; otherwise it plays without highlighting and shows the "not available" notice with a one-press switch to the same reciter's recording that can be followed, else the default (Alafasy).
+
+**Per-Ayah mode (EveryAyah)**
+- Each file is one Ayah, so the highlight is exact by construction.
+- The engine plays `bismillah.mp3` before Ayah 1 of every Surah except 1 (where Ayah 1 is the Bismillah) and 9.
+- Measured on desktop: 18–83 ms to switch files when the next file is buffered by a hidden preloading `Audio` element (805 ms on a cold cache without it; a `fetch()` preload did not help). The files themselves carry 14–170 ms leading and 0–600 ms trailing silence, which sounds like a natural pause. iOS Safari may ignore preloading; the phone test measures it.
+- As built: used when a Surah's timings are missing or fail (above). None of the 8 matched recordings lacks timings today, so in practice it is the fallback for a failed timings request. Repeat-Ayah uses the timings in the whole file instead of switching to per-Ayah files: it works for all 225 timed recordings, not only the 8 with folders, and plays one file while the phone is locked. This replaces the Phase 1 decision (per-Ayah files for repeat); approved by the owner after Phase 5 (§15). Reciters that exist only on EveryAyah are not offered yet (Phase 6). The next file is always preloaded.
+
+**Ranges of Ayahs and divisions** (spec §4.4; added 2026-12-13 at the owner's request). A queue item can be some Ayahs of a Surah (`from`, `to`), and a selection that spans Surahs (a page, a Juz', a Hizb, half or quarter of a Hizb, from §3's divisions) is queued as one item per Surah, sharing a `part` key. `lib/audio/scope.ts` decides what a recording can play exactly:
+- a whole Surah: any recording that has it (with or without timings);
+- Ayahs from Ayah 1: timings (the file plays from its start, Bismillah and isti'adha included, so VBR files qualify) or per-Ayah files;
+- Ayahs from a later Ayah: the player must go straight there, so timings in a file that seeks exactly, or per-Ayah files (not VBR, not a recording without timings).
+
+With timings, an item starts at its first Ayah (`start_ms`, silently from the press as for "Play from here") and ends 30 ms before its last Ayah's `end_ms`; a range that ends with the Surah's last Ayah plays to the file's end, like a whole Surah. The seek bar, previous/next Ayah and the progress line cover only the range. Per-Ayah mode plays only the range's files (the Bismillah only when it starts at Ayah 1). The chooser (`play-chooser.tsx`) never queues what the listener's recording can't play exactly: it names the part it can't (a Surah it doesn't have, or one where it can't start or stop at an Ayah) and plays the selection with the same reciter's other recording that can, else the default, saying so; if none can, Play is disabled. If timings that were listed fail to load for a range and there are no per-Ayah files, the item doesn't play and says why (error `range`) with the one-press switch. In a VBR file a move still loses the place (above); a range's end is then unknown too, so it plays on to the Surah's end and the notice says so; "Play from the start" restores both.
+
+Ends: Repeat "this selection" (the `surah` repeat mode) loops the item, or all the items of its selection. "When the queue ends" is the old auto-advance: stop, or play what follows in the Mushaf with the same recording: the next division of the same kind, the rest of the Surah after some Ayahs, the next Surah after a Surah. If the recording can't play that exactly, playback stops with a notice saying so (`notice: 'cannot-continue'`). The chooser sets these when it plays: "Stop" (its default), "Repeat it" or "Play what follows".
+
+**Play to the end of…** (spec §4.4; 2026-12-14, the owner's request). `scope.scopeSelection` turns the reader's place and the saved `playScope` into a selection: to the end of the page, Juz', Hizb or half Hizb that holds the place (a division started inside, queued one item per Surah with the division's `part`, so "this selection" repeats it and "play what follows" goes on to the next one), or of its Surah. The Surah and the Quran play the whole Surah from the Ayah, as "Play from here" always did; the Quran sets "When the queue ends" to play what follows, the others to stop. `scopeRecording` applies the rules above and, when the listener's recording can't, `recitationForSelection` (the same Sheikh's other recording, else the default), named in the panel before anything plays. `engine.playScope` replaces the queue with exactly that and leaves repeat as the listener set it; when the same whole Surah is already loaded it moves to the Ayah without loading the file again.
+
+**Following the recitation on the page** (spec §4.5). While the Surah on screen is playing, the page keeps the current Ayah in view, scrolling only as far as needed (never by itself under `prefers-reduced-motion`). Scrolling by hand (wheel, touch, scroll keys outside inputs and dialogs) or "Go to Ayah" stops the following; an IntersectionObserver shows "Return to the current Ayah" above the player whenever the current Ayah is off screen and the page isn't following (always, under reduced motion). The button brings it to the center and resumes following.
+
+**Bismillah display rule.** In Tanzil's text, Ayah 1 of 112 Surahs begins with the Bismillah. The reader shows it as a heading by splitting off the first four words *of that Surah's own Ayah 1*, never by substituting a shared string: Surahs 95 and 97 begin with "بِّسْمِ" (with shadda), and a shared string would silently change their text. Verified: all 6,236 Ayahs appear exactly in the generated pages.
+
+---
+
+## 7. State
+
+- Player store (`src/stores/player.ts`, Phase 5; a vanilla Zustand store read with `usePlayer`): queue of items (each a Surah with its recording, and optionally a range of Ayahs and the selection it belongs to, §6), index, status (idle, loading, playing, paused, error), error kind, sync (`loading`, `timings`, `per-ayah`, `none`, `lost`), current Ayah, position, duration, buffered, the range's place in the file (`span`, seconds), a notice when playback stopped by itself, volume, muted, speed (0.5–2×), repeat (off, Ayah, Surah or selection, queue), "when the queue ends" (`autoAdvance`: play what follows, on by default; stop). Only the engine writes it. The session is saved to `localStorage` (`suhuf.player`, `lib/audio/session.ts`, version 1) every 5 s while playing and on pause, page hide and tab hide, and validated on read (a bad entry is dropped, never thrown; an invalid range or selection falls back to the whole Surah). A reload shows the saved Surah paused at its place; nothing downloads or plays until Play. Before Play, each queued recording is replaced by the current catalog's entry with the same code, so a refreshed catalog (a moved server, new timings) wins over the saved copy.
+- Library store (`src/stores/library.ts`, Phase 7; vanilla Zustand, read with `useLibrary`): status (`idle`, `loading`, `ready`, `unavailable`), bookmarks by key, playlists (most recently changed first), history (most recent first). It mirrors the IndexedDB database `suhuf-library` (Dexie 4.4, `lib/library/db.ts`, version 1: `bookmarks` by key, `playlists` by id, `history` by "recording:Surah"), which stays the source of truth: every action (`lib/library/actions.ts`) writes the database first, then the store. Dexie and the actions load on demand (`loadLibrary`/`withLibrary`): a page that shows bookmark state opens the library after it has loaded; the home page only for a listener with a saved player session. Everything read back is checked against the Quran's real Ayah counts and the code formats (`lib/library/model.ts`); what fails is skipped, never shown. Other tabs hear of each change on a `BroadcastChannel` and read the database again. The engine notes the history as it saves its session (every 5 s while playing, on pause, page hide and the end of a Surah): Surah, recording, seconds, the Ayah for per-Ayah files, "finished"; never for a session only restored. `unavailable` (IndexedDB refused, e.g. some private modes) hides every library control. Limits (5,000 bookmarks, 200 playlists, 500 items each, 50 history entries) are enforced on each change and on import. Backup: JSON `{format: "suhuf-library", version: 1, exported, bookmarks, playlists}`, at most 5 MB; an import is all or nothing (one invalid entry refuses the file), merges (keeps what is saved; a playlist id already here is replaced only by a newer copy) and runs in one transaction.
+- `usePreferences` (`src/stores/preferences.ts`, Phase 4): Ayah display mode (per line, Mushaf flow, one Ayah), translation (an edition id, or none), Quran typeface (Scheherazade New by default, DigitalKhatt New Madina, or Amiri Quran), Quran text size (20–44 px, or the default), Surah index view (list or grid) and arrangement (in order, by Juz', by Hizb). Saved in `localStorage` (`suhuf.preferences`, Zustand's persist format, version 3); every value is validated on read (`sanitizePreferences`), so a bad or old entry falls back to the default. Version 3 (2026-12-15) made Mushaf flow the default mode: version 2 saved `ayahDisplay: 'lines'` for everyone who never chose, so the migration drops that value from older data (the head script likewise applies `lines` only from version-3 data); it also adds `showTranslation` (the toolbar's switch in Ayah per line and One Ayah; true by default, hiding keeps the chosen edition) and `hints` (the guides dismissed: `mushaf`, `range`; unknown ids are dropped). Version 2 (2026-12-13) made Scheherazade New the default: version 1 saved `quranFont: 'amiri'` for everyone, so `migratePreferences` drops that value from version-1 data (a reader can't have chosen it then) and keeps everything else; the head script likewise applies Amiri only from version-2 data. The store starts with the defaults on the server and in the first render (so hydration matches the static HTML); `PreferencesSync` reads the saved values in a layout effect, before the browser paints, and mirrors face, size, mode and index layout onto `<html>`, where the head script already put them for the first paint (a unit test checks the two agree). Theme (`suhuf.theme`) and language (`suhuf.locale`) keep their own keys. Workspace (2026-12-14): `surahsPanel` and `recitersPanel`, whether each column is shown on wide screens (both by default); the head script marks a collapsed one on `<html>` (`data-surahs-panel="closed"`), and the CSS hides it from the first paint. Which drawer is open on a narrow screen is not saved (`stores/workspace.ts`), nor the Surahs panel's list, nor the reader's place (the first Ayah that begins below the toolbar, or the one recited; the reader reports it, the panels mark it and play from it). `playScope` (2026-12-14): where "Play to the end of…" stops (page, Juz', Hizb, half Hizb, Surah, or the Quran, the default). Reciter (Phase 5): `recitation`, a recording code or none (the default, Alafasy); a recording that doesn't cover the Surah falls back to the default for that page, which says so ("Recited by"). Digits and an in-app reduced-motion setting are not built yet.
+- The reader passes the player store's current Ayah to `MushafView` (the Surah and Ayah being recited; 0 for a Bismillah heading) together with the reader's place (the last Ayah played or opened, else the first Ayah below the toolbar). All three display modes render from these values, so switching modes never loses the place. Each page's text comes from the server, which splits each Surah's Bismillah heading off that Surah's own Ayah 1 at build time; the reader receives it as plain data, in the HTML or in a chunk file.
+
+---
+
+## 8. Internationalization and RTL
+
+- Routes: `/ar/…/` and `/en/…/` with trailing slashes. `/` is a static chooser with its own root layout: an inline script redirects to the saved choice, else the first of the browser's languages that Suhuf offers, else English; the page shows both links for crawlers and visitors without JavaScript. Verified (e2e).
+- `<html lang dir>` comes from the `[locale]` layout and updates on client-side language switches without a full reload. Verified (e2e).
+- Theme: `data-theme` on `<html>`, set by an inline script in `<head>` before the first paint (saved choice, else the system setting). A language switch re-mounts the root layout and React resets the attributes of `<html>`; the theme toggle restores the theme in a layout effect, before paint. The script renders only in server HTML, since a script React creates in the browser never runs. Verified (e2e).
+- Adding a locale: `src/i18n/routing.ts` (locale, direction, name) plus a message file with the same keys (a test enforces this).
+- Logical properties only; per-locale message files.
+
+---
+
+## 9. Performance budget
+
+Measured in S6 with an almost empty app: **150 KB of gzip JavaScript** on first load (Next 16 + React 19 + next-intl). The spec's original "under 150 KB" cannot hold. Approved budget (spec §5, 2026-12-13): **first-load JavaScript ≤ 200 KB gzip** on any page, with Dexie, search, Tafsir and the full player sheet loaded on demand. Pre-rendered HTML keeps Largest Contentful Paint low regardless.
+
+At scaffold (2026-12-13): **152 KB gzip** on `/ar/` and `/en/`, 134 KB on `/` (module scripts only; the `noModule` polyfill is not downloaded by current browsers). Unchanged after the design system and the About page (152.2 KB; 134 KB on `/` and `404.html`).
+
+After Phase 4 (2026-12-13): **157.7 KB** on the home and About pages (the preferences store and the header's navigation are in the layout), **162.1 KB** on the Surah index, **184.7 KB** on every reader page (TanStack Query, the reader, the list of translations); 134.2 KB on `/` and `404.html`. The Tafsir dialog (1.5 KB) loads on first use. The reader leaves about 15 KB for the player (Phase 5), which should load its full sheet on demand.
+
+After Phase 5 (2026-12-13): **187.5 KB** on reader pages, **163.8 KB** on the index, **159.3 KB** on the home and About pages (the player store and `PlayerHost` are in the layout: about 1.6–2.8 KB); 134.2 KB on `/` and `404.html`. Loaded on demand: the recitation catalog (10.6 KB) and the engine (9.4 KB), which a reader page fetches right after it loads, and the dock with the full player (11.2 KB), once something is queued.
+
+After the Quran workspace (2026-12-14): **195.1 KB** on reader pages and **169.1 KB** on the Surah index (the workspace's frame and toolbar buttons; the panels' contents, the Surah list and the Sheikh list, load on demand, and only where shown), other pages unchanged.
+
+After the Mushaf pages and "Play to the end of…" (2026-12-14): **196.2 KB** on reader pages (the page headings, the reader's place and following into the next Surah; each Surah's pages come from the server with its text, so the divisions table stays out of the page), other pages unchanged. The Surahs panel's division lists and the Playback section load with their panels.
+
+After one Mushaf, the range picker and the guides (2026-12-15): **189.5 KB** on reader pages (`/quran/` and every Surah route), down from 196.0 KB once the translations catalog and TanStack Query load only with a translation shown and the reading settings on first open (the button starts loading them when pointed at or focused). Other pages unchanged: 161.9 KB home, 164.8 KB Reciters library, 167.5 KB a reciter's page, 173.7 KB My Library. The range picker and its hint load with the Reciters panel.
+
+After Phases 6 and 7 (2026-12-14): **192.6 KB** on reader pages (down from 198.5 KB once the play chooser, with the divisions table, loaded on first use instead of with the page; the bookmark toggles and the Sheikh picker's button added little, the picker itself loads when opened), **173.4 KB** on My Library, **167.0 KB** on a reciter's page, **165.2 KB** on the Surah index, **164.4 KB** on the Reciters library, **161.5 KB** on the home page (with Continue listening, whose list loads only for a listener with history), **160.6 KB** on About; 134.1 KB on `/` and `404.html`. Loaded on demand: Dexie with the library code (32.8 KB), the playlist dialog, the Sheikh picker.
+
+---
+
+## 10. Accessibility
+
+Unchanged from the approved plan: semantic controls, visible focus, localized labels, polite live region, keyboard shortcuts (`Space`, `/`, `Alt+↑/↓`), axe on every route in both languages and themes.
+
+- *The Sheikh list (2026-12-15)* is a `listbox` with one Tab stop (roving `tabindex` on its `option`s): arrows, Page Up/Down, Home/End, a letter (the next name with it; the same letter again cycles), Enter or Space to choose. Its sections are named `group`s (their visible headers are hidden from screen readers, so no name is read twice). Changes the listener makes in Playback are announced in a polite status; nothing is announced unprompted.
+- *Focus inside sticky columns.* Chrome scrolls the document to a sticky element's unstuck position when something inside it is focused or scrolled into view. Focus moves in the panels and the toolbar use `focusInPlace` (`lib/focus.ts`): `focus({ preventScroll: true })`, then the panel's own scroller is moved, and the document only if the element is off screen.
+- *Guides* are `role="note"` with a labelled dismiss button; after one is dismissed, focus moves to the control it describes, or to the next one.
+
+---
+
+## 11. PWA and offline
+
+- Precache shell, fonts, messages; pages visited once work offline (verified with a hand-written worker).
+- Downloaded audio in `suhuf-audio-v1` Cache Storage, listed with sizes. Al-Baqarah alone is 120.6 MB as an original MP3, so whole-Surah downloads show their size first and warn above 100 MB.
+- Install prompt only after real use.
+
+---
+
+## 12. Deployment and content management
+
+- **Host:** Cloudflare Pages free plan, `*.pages.dev`. Build: `pnpm build` → `out/`.
+- **Windows build workaround:** `pnpm build` runs `next build`, then `scripts/fix-export-segments.mjs`. On Windows, Next 16.5.1 writes segment-prefetch files under a folder (`__next.$d$locale\__PAGE__.txt`) instead of the flat name the browser requests (`__next.$d$locale.__PAGE__.txt`): it builds the name from an OS path and only replaces `/`. The requests 404 (navigation still works). The script renames them; on Linux and macOS it finds nothing to change. Remove it once Next fixes the bug.
+- **CI:** GitHub Actions: lint, type-check, content validation, unit tests, build, Playwright. *Deferred:* until the owner turns GitHub on, the same checks run locally (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:e2e`).
+- **Repository:** GitHub, deferred by the owner on 2026-12-13. Git is set aside entirely for now (no commits, no remote); the project folder has an empty repository from the scaffold. `.gitignore` excludes build output, dependencies, environment files, audio files and spike folders. No secrets exist in v1.
+- **No admin dashboard in v1.** Content is JSON in Git, edited in GitHub's web editor; a broken entry fails the build. Git-based CMS (Decap or Sveltia) is a v2 option.
+
+### Dawah content model
+
+Every Dawah entry is approved by the owner. Scripts may *suggest*, never publish.
+
+```jsonc
+// content/dawah/speakers.json
+[{
+  "id": "amgad-samir",
+  "name": { "ar": "أمجد سمير", "en": "Amgad Samir" },
+  "bio": { "ar": null, "en": null },          // written by the owner; hidden while null
+  "photo": null,
+  "channels": [{ "platform": "youtube", "channelId": "UC_FFy2YxiElNMba-t-6VwTA", "handle": "@amgad_samir" }],
+  "featured": true,
+  "order": 1
+}]
+
+// content/dawah/categories.json
+[{ "id": "lectures", "name": { "ar": "دروس ومواعظ", "en": "Lectures and reminders" } },
+ { "id": "reflections", "name": { "ar": "تدبر القرآن", "en": "Quran reflections" } }]
+
+// content/dawah/series.json
+[{
+  "id": "manzilat-al-tafakkur",
+  "speaker": "amgad-samir",
+  "category": "lectures",
+  "title": { "ar": "منزلة التفكر", "en": null },
+  "youtubePlaylistId": null,                  // optional link to the channel's own playlist
+  "videos": ["X35X4a2E1-M", "-uTVAQc_Exg"]    // order shown on Suhuf
+}]
+
+// content/dawah/videos.json
+[{
+  "youtubeId": "c-ATANwS30A",
+  "speaker": "amgad-samir",
+  "category": "reflections",
+  "series": null,
+  "title": { "ar": "تدبر الفاتحة (الآيات من ١ إلى ٣)", "en": null },  // creator's title; English only if the owner writes one
+  "description": { "ar": null, "en": null },
+  "format": "video",                          // or "short" (vertical)
+  "published": "2026-11-27",
+  "relatedSurahs": [1],
+  "featured": false,
+  "addedAt": "2026-12-13"
+}]
+```
+
+The JSON above illustrates the shape with real entries from the channel. Which videos appear on Suhuf is the owner's choice: `dawah-candidates.mjs` writes the channel's latest videos to `content/dawah/candidates/amgad-samir.json` (not rendered), and the owner copies the ones to publish into `videos.json`. Adding a Sheikh, channel, series or video is a JSON edit only.
+
+---
+
+## 13. Errors and observability
+
+No telemetry in v1. Error boundaries per route; explicit loading, empty, error and offline states; source fallback with a visible note; polite update notice.
+
+---
+
+## 14. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| A free API changes or disappears | One adapter per source; bundled catalog snapshots; cached responses; mp3quran v3 as fallback. |
+| Unclear audio licensing (EveryAyah, mp3quran publish no terms) | Non-commercial; attribution on About page; takedown honored. No footer contact address for now (owner, 2026-12-13); how takedown requests reach Suhuf is to be decided before launch. |
+| Timing gaps or errors | Timings validated before use; honest "not available" state; automatic word timings labeled as such (if used later). |
+| Seeks in VBR files are approximate (§6) | Recordings probed by `snapshot-reciters` (three files each) and marked `vbr`: followed from a file's start only, "lost" state after a move. A VBR file in a recording whose probed files were constant bitrate would still be followed after a seek: the probe is a sample, not every file. |
+| iOS background playback | Whole-Surah mode (the default) avoids file switching while locked; per-Ayah mode preloads the next file; Media Session sets lock-screen title, controls and position. Not yet verified on real phones (needs the owner's iPhone and an Android phone). |
+| Storage quota | Sizes shown first; warning above 100 MB; one-click clear. |
+| YouTube | Embeds can be disabled by a channel at any time: the build warns, and the page falls back to "Watch on YouTube". The iframe must keep the default referrer policy (YouTube rejects embeds without a referrer, error 153). |
+| Font licensing | OFL fonts only (Amiri Quran 1.003, Scheherazade New 4.500, DigitalKhatt New Madina 0.1 (portable web build), IBM Plex Sans 2.0.0 and Plex Sans Arabic 1.1.0), used unmodified ("Plex" is a Reserved Font Name), license files kept beside them in `src/fonts/`. The Amiri Quran file is byte-identical to the official 1.003 release (checked 2026-12-13). KFGQPC Uthmanic Script Hafs was considered and declined (2026-12-13): not open source, no modification allowed, and built for a different text encoding than Tanzil's (design system §3.1). DigitalKhatt New Madina (added 2026-12-13): `DigitalKhattNewMadina-VF.woff2` from DigitalKhatt's `typesetting` release `fonts-v0.1.0` (154,028 bytes, SHA-256 `55a95c5c…943b32`; built from `madinafont` revision 76fec9e), OFL 1.1 with no Reserved Font Name, copyright Amine Anane and Tarteel Inc.; license in `src/fonts/OFL-DigitalKhatt.txt`. me_quran (personal use only) and Kitab (a Naskh for another text) were considered and not used. |
+| Tafsir licensing | Only owner-confirmed sources (§3). |
+
+---
+
+## 15. Owner decisions (2026-12-13) and open questions
+
+**Decided at plan approval:** host on a free `pages.dev` subdomain for now; Saheeh International as the default English translation (switchable); Mishary Rashid Alafasy as the default reciter; Tafsir only from well-known verifiable sources once access and licensing are confirmed, never AI-generated; first Dawah speaker Sheikh Amgad Samir (`@amgad_samir`); repository on GitHub with no secrets or disallowed assets.
+
+**Decided at the end of Phase 1:**
+- Default playback: whole-Surah files with v4 timings; per-Ayah EveryAyah files for repeat-Ayah and memorization, and when a recording has no timings (§6). (Repeat-Ayah changed after Phase 5, below.)
+- JavaScript budget ≤ 200 KB gzip (§9).
+- Tafsir for v1: Al-Muyassar only.
+- Dawah content in centralized data files, starting with Sheikh Amgad Samir, so speakers, series and videos can be added by editing JSON (§12).
+- No contact email in the footer for now (this replaces the earlier plan for one). No custom domain yet.
+- Phone tests deferred to the phases that depend on them (roadmap, Phase 1).
+- Project folder moved out of OneDrive to `E:\Suhuf`.
+
+**Decided during Phase 2:**
+- English is the fallback when the browser's languages include neither Arabic nor English (§8).
+- Build and preview locally first: Git (commits included), GitHub, CI and Cloudflare deployment all wait until the owner turns them on (§12).
+- Three Ayah display modes in the reader: per line, Mushaf flow, one Ayah (spec §4.2, §7 below).
+
+**Decided after Phase 4:**
+- Scheherazade New is the default Quran face; Amiri Quran stays selectable in the reading settings and remains the wordmark's face (design system §3.1, §7 above).
+- The reader keeps all 117 translations in `content/translations.json` for now.
+
+**Decided after Phase 5:**
+- Repeat-Ayah uses the timings in the whole-Surah file, as built (§6); this replaces "per-Ayah files for repeat-Ayah" from Phase 1.
+- The 25 recordings with VBR files stay in the reader, followed from a file's start only, with the notice after a move (§6).
+- The wordmark stays in Amiri (no image for now); revisit if the font weight needs trimming.
+
+**Asked for after Phase 5 and built (2026-12-13):** an authentic Uthmani face (DigitalKhatt New Madina, selectable, not the default, with 0.28em of extra word spacing because its own space is 0.1em: design system §3.1), playback of Ayah ranges and of Juz', Hizb, Half Hizb, quarter and page with "when it ends" choices (§6), and a calmer Surah index with grouping by Hizb (design system §5).
+
+**Open:**
+1. The deferred phone checks: Quran text and the reader in Safari on a real iPhone (Phase 4, not possible on this machine), locked-screen playback, media controls and repeat-Ayah overshoot while locked (Phase 5), offline playback (Phase 10).
+2. How visitors reach Suhuf for corrections and takedown requests, before launch (§14).
+3. Whether DigitalKhatt New Madina should become the default Quran face although two marks of Tanzil's text (U+06EA in 11:41, U+06EB in 12:11) have no glyph in it and are drawn by Scheherazade New, and its words need 0.28em of extra spacing to stop touching (design system §3.1).
+4. Quarter 106 (rub' of Hizb 27): Tanzil's metadata says 15:50, its text's rub el hizb sign is on 15:49; the player follows the text (§3). To confirm.
+5. The featured reciters (Phase 6, `content/featured.json`): proposed as Alafasy, Abdulbasit Abdulsamad, Al-Husary, Al-Minshawi, Saad Al-Ghamdi, Maher Al-Muaiqly, Al-Sudais, Al-Shuraim (complete recordings with timings). To confirm, reorder or replace.
+6. Reciters found only on EveryAyah (Phase 6): of its 79 folders, the Arabic recitations outside its Warsh and translation folders (EveryAyah does not name the riwayah; each would be checked) that are not already offered through mp3quran are Ahmed Neana, Aziz Alili, Karim Mansoori, Parhizgar, and Al-Husary's teaching (Muallim) recording. Offering them needs the player to play a recording made only of per-Ayah files (today those files only stand in for a whole-Surah recording), and a Bismillah for folders without their own `bismillah.mp3` (CLAUDE.md asks for the folder's own). Not built; for the owner to decide whether five recordings are worth it.
+7. Reciter names are shown exactly as mp3quran.net writes them, in both languages, including spellings such as "Slaah Bukhatir" and "Abdulrahman Alsudaes". Correcting them would mean a reviewed list of overrides in `content/`; not done without the owner.
+
+
+---
+
+## Appendix A — Phase 1 findings (2026-12-13)
+
+| Spike | Result | Evidence |
+|---|---|---|
+| S1 Text and fonts | **Pass** (Chromium, Firefox). Safari pending (phone). | Tanzil counts and numbering verified; JSON round-trip identical; both fonts cover all 33 marks used plus the end-of-Ayah sign and Arabic-Indic digits; 20 hard samples render correctly in Edge 159 and Firefox 162. |
+| S2 Per-Ayah playback | **Desktop pass.** Phone pending. | URL pattern confirmed; Bismillah separate; file switch 18–83 ms. |
+| S3 mp3quran.net | **Pass.** v4 chosen. | Units are ms; Surah 1/112/2 timings match file durations; Alafasy `mishary-alafasy/r1` has ayah, word, letter, phoneme timings; v4 audio URL redirects to the identical file. |
+| S4 quran-align | **Pass, now optional.** | One 2016 release, 12 reciters, CC BY 4.0. |
+| S5 CORS | **Pass** for both APIs, EveryAyah and mp3quran audio (including Range requests and redirects) in Edge, Firefox and WebKit. **Fail** for cdn.islamic.network (stream-only). Phone offline playback pending. | Header probes + in-browser `fetch` from another origin. |
+| S6 Toolchain | **Pass with three adjustments**: `trailingSlash: true`, audio engine outside React, revised JS budget. Cloudflare Pages upload pending (needs the owner's account). | 233 pages in 15 s; player survives Surah navigation; `lang`/`dir` update on language switch; 404 for unknown Surah; offline reload of a visited page. |
+| S7 Tafsir (added) | **Partial.** | Al-Muyassar available (Arabic). No verified free source for Ibn Kathir or English Tafsir without registration. |
+| S8 YouTube (added) | **Pass.** | Channel `UC_FFy2YxiElNMba-t-6VwTA`; 15/15 recent videos embeddable; 3/3 played via `youtube-nocookie.com`; RSS needs build-time fetching; YouTube descriptions mostly empty. |

@@ -1,0 +1,35 @@
+# dependencies and build output
+node_modules/
+.pnpm-store/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# tests
+test-results/
+playwright-report/
+coverage/
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# media is streamed from its sources, never committed
+*.mp3
+*.opus
+*.m4a
+*.wav
+*.mp4
+
+# throwaway spike work
+spikes/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json

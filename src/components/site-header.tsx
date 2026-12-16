@@ -1,0 +1,33 @@
+import { getTranslations } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
+import { LanguageSwitch } from './language-switch';
+import { NavLink } from './nav-link';
+import { ThemeToggle } from './theme-toggle';
+import { Wordmark } from './wordmark';
+
+export async function SiteHeader() {
+  const t = await getTranslations('Header');
+  const brand = await getTranslations('Brand');
+
+  return (
+    <header className="border-b border-rule">
+      <div className="mx-auto flex max-w-content items-center justify-between gap-4 px-4 py-2 sm:px-6">
+        <div className="flex items-center gap-2 sm:gap-6">
+          <Link href="/" className="rounded-control">
+            <Wordmark arabic={brand('arabic')} latin={brand('latin')} />
+            <span className="sr-only">{t('home')}</span>
+          </Link>
+          <nav aria-label={t('nav')} className="hidden items-center sm:flex">
+            <NavLink href="/quran">{t('quran')}</NavLink>
+            <NavLink href="/reciters">{t('reciters')}</NavLink>
+            <NavLink href="/library">{t('library')}</NavLink>
+          </nav>
+        </div>
+        <div className="flex items-center gap-1">
+          <LanguageSwitch />
+          <ThemeToggle label={t('darkTheme')} />
+        </div>
+      </div>
+    </header>
+  );
+}

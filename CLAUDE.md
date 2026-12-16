@@ -1,0 +1,77 @@
+# CLAUDE.md — Suhuf permanent instructions
+
+This file is loaded into every Claude Code session for this project. Read it before writing code or making a plan.
+
+## What Suhuf is
+
+Suhuf (صُحُف) is a free Islamic media platform for Quran recitations and Dawah content. Arabic (RTL) is the primary experience; English (LTR) is a complete second experience; the architecture must allow more languages later.
+
+Suhuf stays **non-commercial** (no ads, no paid tiers). This is not only a value but a licensing requirement: several content sources allow recitations only for personal and educational use.
+
+## Non-negotiable constraints
+
+1. **Zero recurring cost.** No paid APIs, auth, databases, hosting, or mandatory premium libraries. Free tiers are acceptable only when their limits are documented in `docs/TECHNICAL_ARCHITECTURE.md` and a fallback exists. Never introduce a paid dependency without the owner's explicit approval.
+2. **Quran text is never generated or altered.** No AI-generated, paraphrased, "corrected", or normalized Quranic text, Surah names, Ayah numbering, verse boundaries, translations, or Tafsir. Arabic text comes from Tanzil (CC BY 3.0) and is stored byte-for-byte; converting the file format is allowed, changing the text is not.
+3. **No fake features.** No button that does nothing, no sync that isn't synced, no download that doesn't download, no placeholder content presented as real. If something can't be done reliably on the free stack, say so in the UI and in the docs.
+4. **No ads, trackers, or third-party analytics** without the owner's approval. The only third-party embed in v1 is YouTube on Dawah pages, loaded on click.
+
+## Content sources (canonical list — keep it in sync with the architecture doc)
+
+| Data | Source |
+|---|---|
+| Arabic Uthmani text | Tanzil download, converted to JSON at build time, checksummed, **with Tanzil's copyright block embedded** (their terms require it in every derived file). Attribution + link to tanzil.net on every reading page. |
+| Juz', Hizb, quarter and page divisions | Tanzil's metadata file (`quran-data.xml`), checked at build time against the text's own ۞ marks; written to `content/quran-divisions.json`. Where the two disagree (one place: quarter 106), the text's mark wins and the build names the exception; any other difference fails the build. Never invent a division. |
+| Translations, Arabic Tafsir | Al-Quran Cloud API (`api.alquran.cloud/v1`, no key, CORS OK). Credit the translator by name. Cache responses. |
+| Reciter catalog, whole-Surah audio, Ayah timings | mp3quran.net **API v4** (`api.mp3quran.net/v4`, CORS OK, 600 req/min per IP). Store reciter/recitation *codes*, not ids. v3 is the fallback. Seeks in VBR files are approximate: follow those only from a file's start (architecture §6). |
+| Per-Ayah audio | EveryAyah `everyayah.com/data/{folder}/{SSSAAA}.mp3` (CORS OK on audio; its catalog file has no CORS, so read it at build time). Ayah-1 files exclude the Bismillah; play the folder's `bismillah.mp3` first. |
+| Dawah videos | YouTube IFrame Player API on `youtube-nocookie.com`, click-to-play; channel RSS read at build time (no CORS); owner-approved JSON only. |
+
+`cdn.islamic.network` sends no CORS headers: stream-only, not used in v1. Verified details for every source are in the architecture doc's §3 and appendix A.
+
+If a source changes terms, goes down, or would need replacing, stop and raise it before switching.
+
+## Tech stack (frozen until the owner agrees otherwise)
+
+- Node.js 26 LTS; pnpm (installed with npm, since Corepack no longer ships with Node).
+- Next.js 16.5 App Router with `output: 'export'` and `trailingSlash: true` (static site, no server).
+- React 19.3 + TypeScript 7 (`strict`).
+- Tailwind CSS v4 with CSS variables for themes; RTL through `dir` and logical properties (`ms-`, `pe-`, `start-`), never a mechanical mirror.
+- shadcn/ui components copied into the repo.
+- Zustand (client state), TanStack Query (network cache), Dexie (IndexedDB).
+- Native `HTMLAudioElement` + Media Session API for audio (no audio library). The element lives in a module-level engine **outside the React tree**: a language switch re-mounts the `[locale]` layout and would stop any `<audio>` React renders.
+- `next-intl` for i18n.
+- Zod for content validation **at build/test time only** — it must not ship to the browser.
+- Cloudflare Pages for hosting.
+- Biome for lint and format (ESLint's TypeScript tooling doesn't support TypeScript 7).
+
+Rationale and rejected alternatives: `docs/TECHNICAL_ARCHITECTURE.md`. Docs for the installed Next.js version ship in `node_modules/next/dist/docs/`: check them rather than relying on memory, since Next 16 changed many APIs.
+
+## Working rules
+
+- **Approval gates.** Architecture changes, new external sources, new dependencies, and destructive operations need the owner's approval first. Update the relevant doc in the same change.
+- **Content lives in data, not components.** Reciters, Sheikhs, videos, featured lists, and Surah metadata live in typed JSON under `content/`. A grep for a reciter name, Sheikh name, or YouTube ID inside `src/components/` must return nothing.
+- **Ayah sync is honest.** Highlight only from exact sources: per-Ayah files (the file *is* the Ayah) or published timing data. Never estimate timings. If no data exists, show the "not available" state described in the spec.
+- **Bismillah.** Show it as a heading by splitting the first four words off *that Surah's own* Ayah 1 text. Never substitute a shared Bismillah string: Surahs 95 and 97 begin with "بِّسْمِ" (with shadda).
+- **Dawah curation.** Scripts may write suggestions to `content/dawah/candidates/`; only the owner moves entries into the published files. Never machine-write descriptions or English titles.
+- **Typography.** Quran text is always set in the Quran face (`Scheherazade New` by default; `DigitalKhatt New Madina` and `Amiri Quran` are the reader's alternatives, and Amiri Quran is the wordmark's face). UI text uses `IBM Plex Sans Arabic` / `IBM Plex Sans`. Never set Quran text in the UI face.
+- **Player persistence.** The player lives in the locale root layout and must never unmount on navigation.
+- **Accessibility.** Real buttons and links, visible focus, labels in the active language, WCAG 2.2 AA contrast, `prefers-reduced-motion` respected.
+- **Verification.** Vitest for logic, Playwright for the golden journeys in the spec. Run them, and check the feature in a browser, before calling it done. If something can't be tested here, say so.
+- **Progress.** Update `docs/DEVELOPMENT_ROADMAP.md` (status table + progress log) when a phase or significant task completes.
+
+## Don't
+
+- Don't bypass YouTube terms (no downloading or scraping videos).
+- Don't strip or replace diacritics, or "modernize" the Arabic text.
+- Don't add a backend. If one seems necessary, raise it first.
+- Don't add emoji to the UI or code unless the owner asks.
+- Don't commit secrets or `.env` files.
+
+## Docs
+
+- `docs/PROJECT_SPECIFICATION.md`: what we're building and why.
+- `docs/TECHNICAL_ARCHITECTURE.md`: stack, sources, data flow, risks.
+- `docs/DESIGN_SYSTEM.md`: visual identity, tokens, components, RTL rules.
+- `docs/DEVELOPMENT_ROADMAP.md`: phases, status, progress log, open questions.
+
+If code and docs disagree, fix one of them in the same change.
