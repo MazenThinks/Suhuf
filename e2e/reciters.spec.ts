@@ -189,6 +189,8 @@ test.describe('reciter page', () => {
     context,
   }) => {
     await mockSources(context);
+    // Wide enough for the Reciters column beside the text (1440px).
+    await page.setViewportSize({ width: 1440, height: 720 });
     const basit = reciter('abdulbasit-abdulsamad');
     await page.goto('/en/reciters/abdulbasit-abdulsamad/');
     await hydrated(page, PAGE_READY);

@@ -26,7 +26,7 @@ import { mockSources } from './mock-sources';
  * reached with the seek bar, not by waiting.
  */
 
-/** The Reciters column's "Your reciter" (beside the text from 1200px, once the column is open). */
+/** The Reciters column's "Your reciter" (beside the text from 1440px, once the column is open). */
 const yourReciter = (page: Page) =>
   page.locator('#reciters-panel').getByRole('region', { name: 'Your reciter' });
 const currentId = (page: Page) =>
@@ -42,6 +42,9 @@ const forgetHighlights = (page: Page) =>
 /** Waits until the page has highlighted these Ayahs, in this order, first. */
 const expectHighlights = (page: Page, ids: string[], timeout = 10_000) =>
   expect.poll(async () => (await highlights(page)).slice(0, ids.length), { timeout }).toEqual(ids);
+
+// Wide enough for the columns beside the text (1440px), where the reader opens the Reciters panel.
+test.use({ viewport: { width: 1440, height: 720 } });
 
 for (const locale of ['en', 'ar'] as const) {
   test(`journey 1 (${locale}): play a Surah with the Ayah highlighted, keep playing across pages, go on to the next Surah`, async ({
@@ -385,6 +388,79 @@ test('the page follows the recitation until the reader scrolls away, then offers
   await expect(back).toBeHidden();
   await expect(page.locator('main [aria-current="true"]')).toBeInViewport();
 });
+
+for (const display of ['lines', 'flow'] as const) {
+  test(`(${display}) the Ayah being recited slides to the middle; a scroll by hand stops it at once`, async ({
+    page,
+    context,
+  }) => {
+    await mockSources(context);
+    await savePreferences(context, { translation: null, ayahDisplay: display });
+    await page.goto('/en/quran/2/');
+    await hydrated(page);
+    await playSurah(page, 2);
+    await expect
+      .poll(async () => (await highlights(page)).includes('ayah-2-8'), { timeout: 15_000 })
+      .toBe(true);
+    // How far the recited Ayah's middle is from the middle of the reading area (between the
+    // toolbar and the floating player), and the calm zone around it where nothing moves.
+    const reading = () =>
+      page.evaluate(() => {
+        const toolbar = document.querySelector(
+          'section[aria-label="Reading controls"]',
+        ) as HTMLElement;
+        const top = toolbar.getBoundingClientRect().bottom;
+        const player = document.querySelector('[data-player-docked]') as HTMLElement;
+        const bottom = player.getBoundingClientRect().top;
+        const ayah = document.querySelector('main [aria-current="true"]') as HTMLElement;
+        const box = ayah.getBoundingClientRect();
+        return {
+          offset: Math.abs(box.top + box.height / 2 - (top + bottom) / 2),
+          calm: Math.max(48, (bottom - top) * 0.12),
+        };
+      });
+    await expect
+      .poll(async () => {
+        const { offset, calm } = await reading();
+        return offset <= calm + 4;
+      })
+      .toBe(true);
+
+    // A turn of the wheel: the page stops sliding at once, and offers the way back.
+    await page.mouse.move(720, 400);
+    await page.mouse.wheel(0, -240);
+    const back = page.getByRole('button', { name: 'Return to the current Ayah' });
+    await expect(back).toBeVisible();
+    // Once the wheel's own scroll has ended (and the page above, if it joined, is in), the text
+    // stays where the reader left it while the recitation goes on. (Measured on the text: a page
+    // joining above moves the scroll offset, not the text.)
+    const text = page.locator('#ayah-2-6');
+    let last = Number.NaN;
+    await expect
+      .poll(
+        async () => {
+          const y = (await text.boundingBox())?.y ?? 0;
+          const same = Math.abs(y - last) < 1;
+          last = y;
+          return same;
+        },
+        { intervals: [300] },
+      )
+      .toBe(true);
+    await forgetHighlights(page);
+    await expect.poll(async () => (await highlights(page)).length).toBeGreaterThan(1);
+    expect(Math.abs(((await text.boundingBox())?.y ?? 0) - last)).toBeLessThan(1);
+    // Back: the Ayah at the middle again, and the page follows once more.
+    await back.click();
+    await expect(back).toBeHidden();
+    await expect
+      .poll(async () => {
+        const { offset, calm } = await reading();
+        return offset <= calm + 4;
+      })
+      .toBe(true);
+  });
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the player bar and full player in ${colorScheme}: no axe violations`, async ({

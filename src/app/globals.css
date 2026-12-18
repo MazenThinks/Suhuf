@@ -84,11 +84,13 @@
   --text-translation: 1.0625rem;
   --text-translation--line-height: 1.7;
 
-  /* Breakpoints: 640 (large phone), 900 (tablet), 1200 (desktop) */
+  /* Breakpoints: 640 (large phone), 900 (tablet), 1200 (desktop), 1440 (room for the Quran
+     workspace's columns beside the centered text) */
   --breakpoint-*: initial;
   --breakpoint-sm: 40rem;
   --breakpoint-md: 56.25rem;
   --breakpoint-lg: 75rem;
+  --breakpoint-xl: 90rem;
 
   --container-content: 70rem; /* 1120px, index pages */
   --container-reading: 42.5rem; /* 680px, Quran reader */
@@ -117,6 +119,103 @@
  * over every Ayah in both faces: design system §3.1).
  * A component may scale the size with --quran-size (the one-Ayah mode does).
  */
+/*
+ * A page of the Mushaf in flow mode (components/quran/mushaf-view.tsx; design system §5, 2026-12-18):
+ * warm paper or dark vellum with a faint warm edge, a thick-and-thin gilt double rule inside its
+ * edge, an eight-pointed star (khatam) at each corner of it, and one in the middle of the rule
+ * under the page's head. Drawn only with CSS: inset shadows for the rules, and two tiny inline SVGs
+ * used as masks, so they take the theme's colors. Nothing here takes room or covers the text: the
+ * ornaments sit in the frame's margin, and the text's own paragraph (with the current-Ayah band)
+ * paints between them.
+ */
+.mushaf-sheet {
+  --khatam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5h14v14H5zM12 2.1 21.9 12 12 21.9 2.1 12z' fill='none' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='2.1'/%3E%3C/svg%3E");
+  --khatam-ground: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5h14v14H5zM12 2.1 21.9 12 12 21.9 2.1 12z'/%3E%3C/svg%3E");
+  position: relative;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background-color: var(--sheet);
+  background-image: radial-gradient(
+    ellipse at center,
+    transparent 58%,
+    color-mix(in oklab, var(--gilt) 7%, transparent) 100%
+  );
+  /* The double rule: 2px, then 1px, 6px inside the page's edge. */
+  box-shadow:
+    inset 0 0 0 6px var(--sheet),
+    inset 0 0 0 8px var(--frame),
+    inset 0 0 0 10px transparent,
+    inset 0 0 0 11px var(--frame);
+}
+/*
+ * The corner stars, centred on the corners of the double rule: first the page's own color under
+ * them (so no rule runs through), then the star.
+ */
+.mushaf-sheet::before,
+.mushaf-sheet::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  mask-repeat: no-repeat;
+  mask-size: 26px 26px;
+  mask-position:
+    0 0,
+    100% 0,
+    0 100%,
+    100% 100%;
+}
+.mushaf-sheet::before {
+  background-color: var(--sheet);
+  mask-image:
+    var(--khatam-ground), var(--khatam-ground), var(--khatam-ground), var(--khatam-ground);
+}
+.mushaf-sheet::after {
+  background-color: var(--frame);
+  mask-image: var(--khatam), var(--khatam), var(--khatam), var(--khatam);
+}
+/* The head's rule, broken in its middle by a star. */
+.mushaf-head {
+  position: relative;
+}
+.mushaf-head::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    var(--frame) calc(50% - 15px),
+    transparent calc(50% - 15px) calc(50% + 15px),
+    var(--frame) calc(50% + 15px)
+  );
+}
+.mushaf-head::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  inset-inline-start: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  background-color: var(--frame);
+  mask: var(--khatam) center / contain no-repeat;
+}
+/* The page number at the foot, between two short rules. */
+.mushaf-folio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.mushaf-folio::before,
+.mushaf-folio::after {
+  content: '';
+  width: 1.5rem;
+  height: 1px;
+  background-color: var(--frame);
+}
+
 @utility quran-text {
   font-family: var(--quran-face, var(--font-face-scheherazade)), serif;
   font-feature-settings: var(--quran-features, 'cv78' 1);

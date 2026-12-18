@@ -65,7 +65,7 @@ function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'she
     );
   }
   return (
-    <div className="mx-4 flex flex-wrap items-baseline justify-between gap-x-3 border-b border-frame pb-2 text-sm">
+    <div className="mushaf-head mx-4 flex flex-wrap items-baseline justify-between gap-x-3 pb-3 text-sm">
       <h2 className="font-semibold">{title}</h2>
       <p className="text-ink-muted">{divisions}</p>
     </div>
@@ -160,10 +160,8 @@ export function MushafPageView({
       data-page={page?.page}
       className={cx(
         'scroll-mt-40',
-        // A Mushaf page: warm paper (dark vellum), and a gilt hairline frame just inside its edge,
-        // drawn as inset shadows, so it takes no room and sits under the text and its highlight.
-        page &&
-          'rounded-sheet border border-rule bg-sheet px-1.5 pt-4 pb-3 shadow-[inset_0_0_0_5px_var(--sheet),inset_0_0_0_6px_var(--frame)]',
+        // A Mushaf page: paper or vellum in a gilt double rule with corner stars (globals.css).
+        page && 'mushaf-sheet px-3 pt-6 pb-4 sm:px-5',
       )}
     >
       {page && <PageHead page={page} variant="sheet" />}
@@ -175,7 +173,7 @@ export function MushafPageView({
       ))}
       {page && (
         // The page number at its foot, as in a printed Mushaf (the heading above names it).
-        <p aria-hidden="true" className="mt-1 text-center text-sm text-ink-muted">
+        <p aria-hidden="true" className="mushaf-folio mt-2 text-sm text-ink-muted">
           {formatNumber(page.page, locale)}
         </p>
       )}

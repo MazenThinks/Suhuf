@@ -6,7 +6,8 @@ import { mockSources } from './mock-sources';
 
 /**
  * The Quran workspace (spec §4.2, design system §5): Surahs, the text, Reciters. Columns beside the
- * text from 1200px, each collapsible and remembered; drawers below that.
+ * text from 1440px, each collapsible and remembered, in equal outer tracks so the text never moves;
+ * drawers below that.
  */
 
 const APP_SCRIPTS = /\/_next\/static\/.+\.js(\?.*)?$/;
@@ -17,7 +18,7 @@ const settled = (drawer: Locator) =>
 const reciters = (page: Page) => page.locator('#reciters-panel');
 
 test.describe('wide screens', () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  test.use({ viewport: { width: 1440, height: 800 } });
 
   test('three columns: the Surahs, the text, the reciters; the open Surah marked', async ({
     page,
@@ -109,6 +110,40 @@ test.describe('wide screens', () => {
     await page.getByRole('button', { name: 'Focus on the text' }).click();
     await expect(surahs(page)).toBeVisible();
     await expect(reciters(page)).toBeVisible();
+  });
+
+  test('the text stays in the middle of the window while the columns open and close', async ({
+    page,
+  }) => {
+    await savePreferences(page.context(), { translation: null });
+    await page.goto('/en/quran/67/');
+    await hydrated(page);
+    const middle = async (selector: string) => {
+      const box = await page.locator(selector).first().boundingBox();
+      return Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2);
+    };
+    const surahsToggle = page.getByRole('button', { name: 'Surahs', exact: true });
+    const recitersToggle = page.getByRole('button', { name: 'Reciters', exact: true });
+    // The Mushaf page, then the Ayahs one per line: at the window's middle with the Surahs column
+    // only, both columns, the Reciters only, and none.
+    for (const [mode, selector] of [
+      ['Mushaf flow', '[data-page]'],
+      ['Ayah per line', '#ayah-67-1'],
+    ] as const) {
+      await page.getByRole('radio', { name: mode }).check({ force: true });
+      await expect(surahs(page)).toBeVisible();
+      expect(await middle(selector), `${mode}, the Surahs`).toBe(720);
+      await recitersToggle.click();
+      await expect(reciters(page)).toBeVisible();
+      expect(await middle(selector), `${mode}, both`).toBe(720);
+      await surahsToggle.click();
+      await expect(surahs(page)).toBeHidden();
+      expect(await middle(selector), `${mode}, the Reciters`).toBe(720);
+      await recitersToggle.click();
+      await expect(reciters(page)).toBeHidden();
+      expect(await middle(selector), `${mode}, none`).toBe(720);
+      await surahsToggle.click();
+    }
   });
 
   test('the Surah index: the list fills the page, with the reciter beside it', async ({
@@ -228,6 +263,41 @@ test.describe('wide screens', () => {
       });
     }
   }
+});
+
+test.describe('laptops', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('below 1440px the panels open as drawers over the text, which stays where it is', async ({
+    page,
+  }) => {
+    await savePreferences(page.context(), { translation: null });
+    await page.goto('/en/quran/67/');
+    await hydrated(page);
+    const sheet = page.locator('[data-page]').first();
+    const middle = async () => {
+      const box = await sheet.boundingBox();
+      return Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2);
+    };
+    // No columns beside the text, and no "Focus on the text" (there is nothing to fold away).
+    await expect(surahs(page)).toBeHidden();
+    await expect(reciters(page)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Focus on the text' })).toBeHidden();
+    expect(await middle()).toBe(640);
+    for (const [name, title] of [
+      ['Surahs', 'Surahs'],
+      ['Reciters', 'Reciters'],
+    ] as const) {
+      await page.getByRole('button', { name, exact: true }).click();
+      const drawer = page.getByRole('dialog', { name: title });
+      await expect(drawer).toBeVisible();
+      await settled(drawer);
+      expect(await middle(), `with the ${name} drawer`).toBe(640);
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      expect(await middle()).toBe(640);
+    }
+  });
 });
 
 test.describe('phones and tablets', () => {

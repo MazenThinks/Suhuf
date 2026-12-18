@@ -28,7 +28,7 @@ const expectHighlights = (page: Page, ids: string[]) =>
     .toEqual(ids);
 
 test.describe('Mushaf pages', () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  test.use({ viewport: { width: 1440, height: 800 } });
 
   test('each display mode marks the Madina Mushaf pages', async ({ page, context }) => {
     const problems = watchConsole(page);
@@ -173,7 +173,7 @@ test.describe('Mushaf pages', () => {
 });
 
 test.describe('play to the end of…', () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  test.use({ viewport: { width: 1440, height: 800 } });
 
   test('from where the reader is to the end of the page: across two Surahs, followed, then it stops', async ({
     page,
@@ -283,7 +283,7 @@ test.describe('play to the end of…', () => {
 });
 
 test.describe("a range of the listener's choosing", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  test.use({ viewport: { width: 1440, height: 800 } });
 
   test('from one division to another: its bounds shown before it plays, then played once', async ({
     page,

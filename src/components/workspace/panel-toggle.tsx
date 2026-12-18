@@ -62,7 +62,7 @@ export function FocusToggle() {
   const on = !surahs && !reciters;
   const Icon = on ? Minimize2 : Maximize2;
   return (
-    <div className="hidden lg:block">
+    <div className="hidden xl:block">
       <IconButton
         size="sm"
         label={t('focusReading')}

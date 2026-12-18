@@ -16,8 +16,8 @@ export type Panel = 'surahs' | 'reciters';
 /** The ids of the columns (and, with "-drawer", of the drawers). */
 export const panelIds = { surahs: 'surahs-panel', reciters: 'reciters-panel' } as const;
 
-/** The design system's desktop breakpoint (lg, 1200px): side columns from here, drawers below. */
-export const WIDE_QUERY = '(width >= 75rem)';
+/** The workspace's breakpoint (xl, 1440px): side columns from here, drawers below (design system §5). */
+export const WIDE_QUERY = '(width >= 90rem)';
 
 const PREFERENCE = { surahs: 'surahsPanel', reciters: 'recitersPanel' } as const;
 

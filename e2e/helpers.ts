@@ -33,7 +33,7 @@ export const toolbar = (page: Page, locale: 'en' | 'ar' = 'en') =>
 
 /**
  * Opens the Reciters column from the reader's toolbar (it starts collapsed since 2026-12-18) and
- * returns it. Wide screens only; below them the same button opens a drawer.
+ * returns it. Wide screens (1440px and up) only; below them the same button opens a drawer.
  */
 export async function showReciters(page: Page, locale: 'en' | 'ar' = 'en') {
   const button = toolbar(page, locale).getByRole('button', {
@@ -53,7 +53,7 @@ export async function showReciters(page: Page, locale: 'en' | 'ar' = 'en') {
  * default) decides what follows; the Surah itself plays whole, as Listen played it.
  */
 export async function playSurah(page: Page, surah: number, locale: 'en' | 'ar' = 'en') {
-  const wide = await page.evaluate(() => window.matchMedia('(width >= 75rem)').matches);
+  const wide = await page.evaluate(() => window.matchMedia('(width >= 90rem)').matches);
   let panel: Locator;
   if (wide) panel = await showReciters(page, locale);
   else {

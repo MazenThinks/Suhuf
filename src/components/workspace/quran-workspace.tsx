@@ -3,7 +3,7 @@
 import { PanelLeftClose, PanelRightClose, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { IconButton } from '@/components/ui/button';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { usePathname } from '@/i18n/navigation';
@@ -85,38 +85,24 @@ export function QuranWorkspace({ children }: { children: ReactNode }) {
     if (wide) closeDrawer();
   }, [wide]);
 
-  // The floating player centers over the text, between the columns shown (player-bar.tsx): their
-  // widths, 0 while collapsed or below 1200px.
-  const hasSurahs = surah !== null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the Surahs column comes and goes with it.
-  useLayoutEffect(() => {
-    const html = document.documentElement;
-    const start = document.getElementById(panelIds.surahs);
-    const end = document.getElementById(panelIds.reciters);
-    const update = () => {
-      html.style.setProperty('--workspace-start', `${start?.offsetWidth ?? 0}px`);
-      html.style.setProperty('--workspace-end', `${end?.offsetWidth ?? 0}px`);
-    };
-    const observer = new ResizeObserver(update);
-    for (const column of [start, end]) if (column) observer.observe(column);
-    update();
-    return () => {
-      observer.disconnect();
-      html.style.removeProperty('--workspace-start');
-      html.style.removeProperty('--workspace-end');
-    };
-  }, [hasSurahs]);
-
   return (
-    // Full width at every size: the columns sit against the window's edges and the text has all the
-    // room between them.
-    <div className="w-full lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+    // Full width at every size, the columns against the window's edges. In the Mushaf the two outer
+    // tracks are equal and always there (2026-12-18), so the text stays centered in the window and
+    // never moves when a column opens or closes; from 1440px both columns fit in them beside it.
+    <div
+      className={cx(
+        'w-full xl:grid',
+        mushaf
+          ? 'xl:grid-cols-[23rem_minmax(0,1fr)_23rem]'
+          : 'xl:grid-cols-[auto_minmax(0,1fr)_auto]',
+      )}
+    >
       {surah !== null && (
         <Column panel="surahs" title={t('surahsTitle')} hideLabel={t('hideSurahs')}>
           {wide && hydrated && surahsShown && <SurahsPanel current={surah} />}
         </Column>
       )}
-      <div className="min-w-0 lg:col-start-2 lg:row-start-1">{children}</div>
+      <div className="min-w-0 xl:col-start-2 xl:row-start-1">{children}</div>
       <Column panel="reciters" title={t('recitersTitle')} hideLabel={t('hideReciters')}>
         {wide && hydrated && recitersShown && <RecitersPanel surah={surah} />}
       </Column>
@@ -139,7 +125,7 @@ export function QuranWorkspace({ children }: { children: ReactNode }) {
   );
 }
 
-/** A side column on wide screens; hidden below them, and when collapsed (globals.css). */
+/** A side column from 1440px; hidden below that, and when collapsed (globals.css). */
 function Column({
   panel,
   title,
@@ -158,13 +144,13 @@ function Column({
       id={panelIds[panel]}
       aria-labelledby={`${panelIds[panel]}-title`}
       className={cx(
-        // Docked to the window's edge, below the pinned header and above the docked player bar.
-        'workspace-column hidden border-rule bg-paper lg:sticky lg:top-(--header-height) lg:row-start-1 lg:flex lg:h-[calc(100dvh-var(--header-height)-var(--player-height,0px))] lg:flex-col',
-        // Room for the controls and names: 304px and 336px, then 320px and 368px from 1440px,
-        // where the text keeps its full column beside both (2026-12-18).
+        // Docked to the window's edge, below the pinned header, down to the bottom: the floating
+        // player, centered and at most 640px wide, never reaches the outer tracks.
+        'workspace-column hidden border-rule bg-paper xl:sticky xl:top-(--header-height) xl:row-start-1 xl:flex xl:h-[calc(100dvh-var(--header-height))] xl:flex-col',
+        // 320px and 368px: room for the controls and names (2026-12-18).
         start
-          ? 'lg:col-start-1 lg:w-76 lg:border-e min-[90rem]:w-80'
-          : 'lg:col-start-3 lg:w-84 lg:border-s min-[90rem]:w-92',
+          ? 'xl:col-start-1 xl:w-80 xl:justify-self-start xl:border-e'
+          : 'xl:col-start-3 xl:w-92 xl:justify-self-end xl:border-s',
       )}
       data-panel={panel}
     >
@@ -221,7 +207,7 @@ function Drawer({
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
       className={cx(
-        'workspace-drawer fixed inset-y-0 m-0 h-dvh max-h-dvh w-[min(22rem,calc(100vw-3rem))] max-w-none border-rule bg-paper p-0 text-ink shadow-float backdrop:bg-ink/40',
+        'workspace-drawer fixed inset-y-0 m-0 h-dvh max-h-dvh w-[min(23rem,calc(100vw-3rem))] max-w-none border-rule bg-paper p-0 text-ink shadow-float backdrop:bg-ink/25',
         start ? 'start-0 end-auto border-e' : 'end-0 start-auto border-s',
       )}
     >

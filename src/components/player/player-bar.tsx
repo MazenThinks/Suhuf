@@ -15,8 +15,8 @@ const fades =
 /**
  * Collapsed player (design system §5): title, the volume (from 900px), play/pause, next Surah, and
  * a thin progress line along its lower edge. Docked, it floats as a pill above the bottom edge (or
- * the phone's section bar), centered over the text (between the Quran workspace's open columns)
- * and no wider than a Mushaf page (owner, 2026-12-18). Pressing the title opens the full player. Media
+ * the phone's section bar), centered in the window like the Mushaf, and no wider than a Mushaf page
+ * (owner, 2026-12-18). Pressing the title opens the full player. Media
  * controls keep their left-to-right order in both languages (§8).
  *
  * Quiet (owner, 2026-12-18): while a recitation plays, the bar recedes into a plain strip (the
@@ -79,9 +79,9 @@ export function PlayerBar({
         'quiet:max-w-80 quiet:border-rule/60 quiet:bg-paper/90 quiet:shadow-none',
         'motion-safe:transition-[background-color,border-color,box-shadow,max-width] motion-safe:duration-300',
         // One position utility only: with both, Tailwind's order (not ours) decides which wins.
-        // Centered over the text, between the Quran workspace's open columns where there are any.
+        // Centered in the window, as the Mushaf is (the workspace's columns sit outside it).
         docked
-          ? 'fixed start-[calc(var(--workspace-start,0px)+0.5rem)] end-[calc(var(--workspace-end,0px)+0.5rem)] bottom-[calc(var(--tabbar-height)+var(--player-gap))] z-40 sm:start-[calc(var(--workspace-start,0px)+1rem)] sm:end-[calc(var(--workspace-end,0px)+1rem)]'
+          ? 'fixed inset-x-2 bottom-[calc(var(--tabbar-height)+var(--player-gap))] z-40 sm:inset-x-4'
           : 'relative',
       )}
     >

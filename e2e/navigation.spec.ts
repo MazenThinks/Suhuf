@@ -175,7 +175,7 @@ test.describe('wide screens', () => {
 
   test('the toolbar keeps its size and place in every display mode', async ({ page, context }) => {
     await savePreferences(context, { translation: null });
-    for (const width of [1920, 1280, 768, 390]) {
+    for (const width of [1920, 1440, 1280, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/en/quran/67/');
       await hydrated(page);
@@ -198,7 +198,7 @@ test.describe('wide screens', () => {
 });
 
 test.describe('One Ayah', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  test.use({ viewport: { width: 1440, height: 900 } });
 
   for (const locale of ['en', 'ar'] as const) {
     test(`(${locale}) the arrow keys step like the buttons, never while a field or a switch has focus`, async ({
@@ -340,7 +340,7 @@ test.describe('One Ayah', () => {
 });
 
 test.describe('the toolbar’s Play', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  test.use({ viewport: { width: 1440, height: 900 } });
 
   test('plays from where the reader is, pauses, resumes; somewhere else, it starts there', async ({
     page,

@@ -158,6 +158,24 @@ const nameOf = (surah: number, locale: Locale) => {
 };
 
 /**
+ * How far to scroll to bring an element to the middle of the reading area: below `top` (the
+ * toolbar's bottom edge) and above the floating player. One taller than most of the area goes to
+ * its beginning instead. `settled`: it is already within the dead zone around the middle (12%
+ * of the area, at least 48px) and wholly on screen, so following leaves it be.
+ */
+function toCenter(element: HTMLElement, top: number) {
+  const player = document.querySelector('[data-player-docked]');
+  const bottom = player ? player.getBoundingClientRect().top : window.innerHeight;
+  const area = Math.max(1, bottom - top);
+  const box = element.getBoundingClientRect();
+  const target = box.height > area * 0.8 ? top + 16 : top + (area - box.height) / 2;
+  const delta = box.top - target;
+  const settled =
+    box.top >= top && box.bottom <= bottom && Math.abs(delta) < Math.max(48, area * 0.12);
+  return { delta, settled };
+}
+
+/**
  * The Quran reader (spec §4.2): the whole Mushaf, page after page, in three display modes. It opens
  * with the pages the route rendered (a Surah's pages, or the first pages of the Mushaf) and adds
  * pages from the chunk files as the reader scrolls either way, keeping at most WINDOW pages on
@@ -425,10 +443,15 @@ export function MushafReader({
     const view = viewRef.current;
     if (!view) return;
     holding.current = true;
-    let started = false;
+    // Compared with the size the jump was made at: the observer's first report comes a frame
+    // later and can already hold a change (a web font swapped in on a far jump moved 2:255 by
+    // thousands of pixels), so it must not be skipped as a mere first report.
+    let size = view.offsetHeight;
     const observer = new ResizeObserver(() => {
-      if (started) bring(false);
-      started = true;
+      const now = view.offsetHeight;
+      if (now === size) return;
+      size = now;
+      bring(false);
     });
     observer.observe(view);
     const interactions = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
@@ -597,7 +620,18 @@ export function MushafReader({
       : current.ayah === 0
         ? bismillahId(current.surah)
         : ayahId(current.surah, current.ayah);
-  // Following: scroll only as far as needed; an Ayah beyond the window brings its page first.
+  // Following (2026-12-18, the owner's request): the recited Ayah slides toward the middle of the
+  // reading area, between the toolbar and the floating player, as each Ayah begins. A dead zone
+  // around the middle keeps Mushaf flow calm: Ayahs that begin on the same line or the next one
+  // move nothing, and the page slides once the recitation has gone further. An Ayah taller than
+  // most of the area shows from its beginning instead. An Ayah beyond the window brings its page.
+  const centerOn = useCallback(
+    (element: HTMLElement, behavior: ScrollBehavior) => {
+      const { delta, settled } = toCenter(element, below());
+      if (!settled) window.scrollBy({ top: delta, behavior });
+    },
+    [below],
+  );
   const followed = useRef<string | null>(null);
   useEffect(() => {
     if (!hydrated || mode === 'focus' || !current || !currentId) return;
@@ -609,13 +643,13 @@ export function MushafReader({
     }
     if (!following || reduceMotion) return;
     const element = document.getElementById(currentId);
-    if (element) element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (element) centerOn(element, 'smooth');
     else
       goTo(
         { kind: 'ayah', surah: current.surah, ayah: Math.max(1, current.ayah) },
         { smooth: true, block: 'center' },
       );
-  }, [hydrated, mode, current, currentId, following, reduceMotion, goTo]);
+  }, [hydrated, mode, current, currentId, following, reduceMotion, goTo, centerOn]);
 
   const [currentInView, setCurrentInView] = useState(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new mode or window renders new elements.
@@ -642,16 +676,21 @@ export function MushafReader({
     if (playingNow) setDetached(false);
   }, [playingNow]);
 
+  // The way back: in One Ayah once stepped away; elsewhere as soon as the reader has scrolled by
+  // hand (the page then stops sliding), or, with reduced motion (it never slides), once the Ayah is
+  // off screen.
   const showReturn =
     reciting &&
     currentId !== null &&
-    (mode === 'focus' ? detached : !currentInView && (!following || reduceMotion));
+    (mode === 'focus' ? detached : reduceMotion ? !currentInView : !following);
   const returnToCurrent = () => {
     if (mode === 'focus') return setDetached(false);
     const element = currentId ? document.getElementById(currentId) : null;
-    if (element)
-      element.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
-    else if (current) {
+    if (element) {
+      // Centered exactly (no dead zone): the reader asked for it.
+      const { delta } = toCenter(element, below());
+      window.scrollBy({ top: delta, behavior: reduceMotion ? 'instant' : 'smooth' });
+    } else if (current) {
       goTo(
         { kind: 'ayah', surah: current.surah, ayah: Math.max(1, current.ayah) },
         { block: 'center' },
@@ -1178,7 +1217,7 @@ function SurahTitle({ surah }: { surah: number }): ReactNode {
   return (
     <header
       id={surahId(surah)}
-      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-frame bg-paper-sunken px-12 py-3 text-center"
+      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-frame bg-paper-sunken px-12 py-3 text-center shadow-[inset_0_0_0_3px_var(--paper-sunken),inset_0_0_0_4px_var(--frame)]"
     >
       <h2
         className={locale === 'ar' ? 'font-quran text-2xl leading-normal' : 'text-xl font-semibold'}
