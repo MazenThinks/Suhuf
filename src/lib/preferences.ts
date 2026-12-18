@@ -7,8 +7,11 @@
 export const AYAH_DISPLAY_MODES = ['lines', 'flow', 'focus'] as const;
 export type AyahDisplayMode = (typeof AYAH_DISPLAY_MODES)[number];
 
-/** Scheherazade New is the default (owner, 2026-12-13); Amiri Quran is the alternative. */
-export const QURAN_FONTS = ['scheherazade', 'madina', 'amiri'] as const;
+/**
+ * DigitalKhatt New Madina, the Madinah Mushaf's Naskh, is the default (owner's sixth pass,
+ * 2026-12-18; design system §3.1); Scheherazade New and Amiri Quran are the alternatives.
+ */
+export const QURAN_FONTS = ['madina', 'scheherazade', 'amiri'] as const;
 export type QuranFont = (typeof QURAN_FONTS)[number];
 
 export const INDEX_VIEWS = ['list', 'grid'] as const;
@@ -17,16 +20,9 @@ export type IndexView = (typeof INDEX_VIEWS)[number];
 export const INDEX_GROUPS = ['surah', 'juz', 'hizb'] as const;
 export type IndexGroup = (typeof INDEX_GROUPS)[number];
 
-/**
- * "Play to the end of…" (spec §4.4): where playing from the reader's place stops. The page, Juz',
- * Hizb and half Hizb are Tanzil's; "quran" plays on, Surah after Surah.
- */
-export const PLAY_SCOPES = ['page', 'juz', 'hizb', 'half', 'surah', 'quran'] as const;
-
 /** The short guides shown to a first-time reader until dismissed (components/ui/hint.tsx). */
-export const HINTS = ['mushaf', 'range'] as const;
+export const HINTS = ['mushaf'] as const;
 export type HintId = (typeof HINTS)[number];
-export type PlayScope = (typeof PLAY_SCOPES)[number];
 
 /** Quran text size the reader can choose, in CSS pixels (design system §3.2). */
 export const QURAN_SIZE = { min: 20, max: 44, step: 2 } as const;
@@ -48,8 +44,6 @@ export type Preferences = {
    */
   surahsPanel: boolean;
   recitersPanel: boolean;
-  /** Where playing from the reader's place stops ("Play to the end of…"). */
-  playScope: PlayScope;
   /** The translation under the Ayahs (per line, one Ayah); hidden keeps the chosen one. */
   showTranslation: boolean;
   /** Guides the reader has dismissed. */
@@ -62,15 +56,13 @@ export const DEFAULT_PREFERENCES: Preferences = {
   // The Mushaf, page after page (owner, 2026-12-15).
   ayahDisplay: 'flow',
   translation: DEFAULT_TRANSLATION,
-  quranFont: 'scheherazade',
+  quranFont: 'madina',
   quranSize: null,
   indexView: 'list',
   indexGroup: 'surah',
   recitation: null,
   surahsPanel: true,
   recitersPanel: false,
-  // On from Ayah to Surah to the end, as playback went before the choice existed.
-  playScope: 'quran',
   showTranslation: true,
   hints: [],
 };
@@ -83,8 +75,10 @@ export const PREFERENCES_STORAGE_KEY = 'suhuf.preferences';
  * default) for everyone who changed any setting, so that value is not carried over either.
  * 4: the Reciters column starts collapsed. Version 3 saved `recitersPanel: true` (the old default)
  * for everyone who changed any setting, so only a collapse (false) is carried over.
+ * 5: DigitalKhatt New Madina became the default face. Version 4 saved `quranFont: 'scheherazade'`
+ * (the old default) for everyone who changed any setting, so that value is not carried over.
  */
-export const PREFERENCES_VERSION = 4;
+export const PREFERENCES_VERSION = 5;
 
 const EDITION_ID = /^[a-z]{2,3}\.[a-z0-9-]+$/;
 const RECITATION_CODE = /^[a-z0-9-]+\/r\d+$/;
@@ -126,7 +120,6 @@ export function sanitizePreferences(stored: unknown): Preferences {
       typeof s.recitation === 'string' && RECITATION_CODE.test(s.recitation) ? s.recitation : null,
     surahsPanel: typeof s.surahsPanel === 'boolean' ? s.surahsPanel : d.surahsPanel,
     recitersPanel: typeof s.recitersPanel === 'boolean' ? s.recitersPanel : d.recitersPanel,
-    playScope: oneOf(PLAY_SCOPES, s.playScope, d.playScope),
     showTranslation: typeof s.showTranslation === 'boolean' ? s.showTranslation : d.showTranslation,
     hints: Array.isArray(s.hints)
       ? HINTS.filter((hint) => (s.hints as unknown[]).includes(hint))
@@ -143,6 +136,7 @@ export function migratePreferences(stored: unknown, version: number): Preference
   if (version < 2 && s.quranFont === 'amiri') delete s.quranFont;
   if (version < 3 && s.ayahDisplay === 'lines') delete s.ayahDisplay;
   if (version < 4 && s.recitersPanel === true) delete s.recitersPanel;
+  if (version < 5 && s.quranFont === 'scheherazade') delete s.quranFont;
   return sanitizePreferences(s);
 }
 
@@ -153,7 +147,7 @@ export function migratePreferences(stored: unknown, version: number): Preference
  * each against its default). It reads the same storage as the store (Zustand's persist format:
  * { state, version }). Keep it in step with `applyPreferencesToDocument` below.
  */
-export const preferencesInitScript = `(function(){try{var r=localStorage.getItem(${JSON.stringify(PREFERENCES_STORAGE_KEY)});if(!r)return;var p=JSON.parse(r)||{},s=p.state||{},h=document.documentElement;if(p.version>=${PREFERENCES_VERSION}&&(s.quranFont==="amiri"||s.quranFont==="madina"))h.dataset.quranFont=s.quranFont;var z=s.quranSize;if(typeof z==="number"&&z%1===0&&z>=${QURAN_SIZE.min}&&z<=${QURAN_SIZE.max})h.style.setProperty("--quran-user-size",z+"px");if((s.ayahDisplay==="lines"&&p.version>=3)||s.ayahDisplay==="focus")h.dataset.ayahDisplay=s.ayahDisplay;if(s.indexView==="grid")h.dataset.indexView="grid";if(s.indexGroup==="juz"||s.indexGroup==="hizb")h.dataset.indexGroup=s.indexGroup;if(s.surahsPanel===false)h.dataset.surahsPanel="closed";if(s.recitersPanel===true&&p.version>=4)h.dataset.recitersPanel="open"}catch(e){}})()`;
+export const preferencesInitScript = `(function(){try{var r=localStorage.getItem(${JSON.stringify(PREFERENCES_STORAGE_KEY)});if(!r)return;var p=JSON.parse(r)||{},s=p.state||{},h=document.documentElement;if((s.quranFont==="amiri"&&p.version>=2)||(s.quranFont==="scheherazade"&&p.version>=5))h.dataset.quranFont=s.quranFont;var z=s.quranSize;if(typeof z==="number"&&z%1===0&&z>=${QURAN_SIZE.min}&&z<=${QURAN_SIZE.max})h.style.setProperty("--quran-user-size",z+"px");if((s.ayahDisplay==="lines"&&p.version>=3)||s.ayahDisplay==="focus")h.dataset.ayahDisplay=s.ayahDisplay;if(s.indexView==="grid")h.dataset.indexView="grid";if(s.indexGroup==="juz"||s.indexGroup==="hizb")h.dataset.indexGroup=s.indexGroup;if(s.surahsPanel===false)h.dataset.surahsPanel="closed";if(s.recitersPanel===true&&p.version>=4)h.dataset.recitersPanel="open"}catch(e){}})()`;
 
 /**
  * Applies the Quran face, size, display mode, index layout and collapsed workspace columns to

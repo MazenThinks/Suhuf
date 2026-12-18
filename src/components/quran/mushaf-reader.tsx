@@ -46,7 +46,6 @@ import {
 } from '@/lib/mushaf';
 import { addPages, getPage, loadPage, useMushafPages } from '@/lib/mushaf-store';
 import { DEFAULT_TRANSLATION } from '@/lib/preferences';
-import { canFindAyah, type Recitation } from '@/lib/reciters';
 import { surahs } from '@/lib/surah-list';
 import { useLibrary } from '@/stores/library';
 import { currentItem, loadEngine, playerStore, usePlayer, withEngine } from '@/stores/player';
@@ -195,21 +194,18 @@ export function MushafReader({
 }) {
   const t = useTranslations('Reader');
   const tPlayer = useTranslations('Player');
-  const tChooser = useTranslations('PlayChooser');
   const tStates = useTranslations('States');
   const tHints = useTranslations('Hints');
   const locale = useLocale() as Locale;
   const id = useId();
   const routeSurah = 'surah' in start ? start.surah : null;
 
-  const { hydrated, mode, saved, showTranslation, savedRecitation, scope, update } = usePreferences(
+  const { hydrated, mode, saved, showTranslation, update } = usePreferences(
     useShallow((s) => ({
       hydrated: s.hydrated,
       mode: s.ayahDisplay,
       saved: s.translation,
       showTranslation: s.showTranslation,
-      savedRecitation: s.recitation,
-      scope: s.playScope,
       update: s.update,
     })),
   );
@@ -236,9 +232,6 @@ export function MushafReader({
       live = false;
     };
   }, []);
-  // A recording that doesn't cover a Surah: the default reciter recites it.
-  const recitationFor = (surah: number): Recitation | null =>
-    catalog ? catalog.recitationFor(savedRecitation, surah) : null;
 
   const player = usePlayer(
     useShallow((s) => ({
@@ -846,10 +839,7 @@ export function MushafReader({
 
   const libraryStatus = useLibraryStatus();
   const offered = libraryStatus === 'unavailable' ? WITHOUT_LIBRARY : ACTIONS;
-  const actionsFor = (surah: number): AyahAction[] => {
-    const recitation = recitationFor(surah);
-    return recitation && canFindAyah(recitation, surah) ? ['play', ...offered] : offered;
-  };
+  const actionsFor = (): AyahAction[] => offered;
   const bookmarks = useLibrary((s) => s.bookmarks);
   const toggleBookmark = useToggleBookmark();
   const bookmarked = (surah: number, ayah: number) =>
@@ -895,37 +885,9 @@ export function MushafReader({
     }
   };
 
-  // From a place to the end of the listener's choice ("Play to the end of…", Reciters panel): an
-  // Ayah's "Play from here" and the toolbar's Play. False before the catalog has loaded.
-  const playFrom = (surah: number, ayah: number) => {
-    const recitation = recitationFor(surah);
-    if (!recitation) return false;
-    setFollowing(true);
-    withEngine((engine) => {
-      const used = engine.playScope(
-        recitation,
-        scope,
-        [surah, ayah],
-        catalog?.recitationForSelection,
-      );
-      if (!used) say(tChooser('noRecording'));
-      else if (used !== recitation) say(t('scopeOther', { reciter: used.reciter[locale] }));
-    });
-    return true;
-  };
-  // The toolbar's Play pressed before the catalog arrived: it plays as soon as it does.
-  const [playPending, setPlayPending] = useState<Place | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: plays once the catalog is here.
-  useEffect(() => {
-    if (!playPending || !catalog) return;
-    setPlayPending(null);
-    playFrom(...playPending);
-  }, [playPending, catalog]);
-
   const [tafsir, setTafsir] = useState<Place | null>(null);
   const onAction = (action: AyahAction, surah: number, ayah: number) => {
-    if (action === 'play') playFrom(surah, ayah);
-    else if (action === 'copy') void copyAyah(surah, ayah);
+    if (action === 'copy') void copyAyah(surah, ayah);
     else if (action === 'share') void shareAyah(surah, ayah);
     else if (action === 'tafsir') setTafsir([surah, ayah]);
     else if (action === 'bookmark') toggleBookmark({ kind: 'ayah', surah, ayah });
@@ -1033,9 +995,8 @@ export function MushafReader({
                   !(mode === 'focus' && detached)
                 }
                 fallback={position}
-                onPlay={(place) => {
-                  if (!playFrom(...place)) setPlayPending(place);
-                }}
+                catalog={catalog}
+                onStart={() => setFollowing(true)}
                 onPause={() => withEngine((engine) => engine.pause())}
                 onResume={() => {
                   setFollowing(true);
@@ -1131,7 +1092,7 @@ export function MushafReader({
               next: nextPlace(focusPlace) !== null,
             }}
             onStep={step}
-            actions={actionsFor(focusPlace[0])}
+            actions={offered}
             onAction={(action) => onAction(action, ...focusPlace)}
             bookmarked={bookmarked(...focusPlace)}
           />
@@ -1215,8 +1176,8 @@ function EdgeError({ onRetry }: { onRetry: () => void }) {
 /**
  * Where a Surah begins in the Mushaf: its name (as a heading, in the interface language only) and
  * what kind of Surah it is and how long, kept quiet (owner, 2026-12-18: no Listen strip; a Surah
- * plays from an Ayah's "Play from here" or the Reciters panel). The Surah's bookmark sits in the
- * corner.
+ * plays from the player's range, which starts where the reader is). The Surah's bookmark sits in
+ * the corner.
  */
 function SurahTitle({ surah }: { surah: number }): ReactNode {
   const t = useTranslations('Reader');

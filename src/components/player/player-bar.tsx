@@ -47,8 +47,13 @@ const HOVER_CLOSE_MS = 400;
  * moves. Faded controls stay in the accessibility tree, and the reciter line stays for screen
  * readers.
  *
+ * Idle (the owner's sixth pass, 2026-12-18): on a reading page before anything has played, the bar
+ * is already there, quiet, so the range (RangeEditor) is one hover away; its play button plays the
+ * range, and it has no next button and no progress line.
+ *
  * Without handlers it is a static specimen (the design review page); PlayerDock connects it to the
- * audio engine and docks it at the bottom of every page once something has been played.
+ * audio engine and docks it at the bottom of every page once something has been played, and of
+ * every reading page.
  */
 export function PlayerBar({
   title,
@@ -59,6 +64,8 @@ export function PlayerBar({
   docked = false,
   canNext = true,
   quiet = false,
+  idle = false,
+  playLabel,
   volume,
   more,
   open = false,
@@ -77,6 +84,10 @@ export function PlayerBar({
   canNext?: boolean;
   /** Playing, and settled: the calm strip (above). */
   quiet?: boolean;
+  /** Nothing loaded yet: play plays the range (above). */
+  idle?: boolean;
+  /** The play button's name, when it says what it plays. */
+  playLabel?: string;
   /** The volume control, shown from 900px. */
   volume?: ReactNode;
   /** The further controls (PlayerControls), revealed when the bar expands. */
@@ -195,16 +206,18 @@ export function PlayerBar({
       {/* The bar's own row: first for the keyboard and screen readers, drawn at the bottom. */}
       <div data-player-main className="relative flex h-15 shrink-0 items-center gap-2 ps-5 pe-2">
         {/* Along the pill's lower edge, inside its curve. */}
-        <div
-          dir="ltr"
-          aria-hidden="true"
-          className="absolute inset-x-7 bottom-1 h-0.5 overflow-hidden rounded-full bg-rule quiet:bg-rule/60"
-        >
+        {!idle && (
           <div
-            className="h-full bg-accent"
-            style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 10}%` }}
-          />
-        </div>
+            dir="ltr"
+            aria-hidden="true"
+            className="absolute inset-x-7 bottom-1 h-0.5 overflow-hidden rounded-full bg-rule quiet:bg-rule/60"
+          >
+            <div
+              className="h-full bg-accent"
+              style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 10}%` }}
+            />
+          </div>
+        )}
         <button
           ref={titleRef}
           type="button"
@@ -231,7 +244,7 @@ export function PlayerBar({
         <div dir="ltr" className="flex items-center gap-1">
           <IconButton
             variant="primary"
-            label={playing ? t('pause') : t('play')}
+            label={playing ? t('pause') : (playLabel ?? t('play'))}
             onClick={onToggle}
             className="quiet:bg-transparent quiet:text-accent"
             icon={
@@ -248,13 +261,15 @@ export function PlayerBar({
               )
             }
           />
-          <IconButton
-            label={t('nextSurah')}
-            onClick={onNext}
-            disabled={!canNext}
-            className={fades}
-            icon={<SkipForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
-          />
+          {!idle && (
+            <IconButton
+              label={t('nextSurah')}
+              onClick={onNext}
+              disabled={!canNext}
+              className={fades}
+              icon={<SkipForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
+            />
+          )}
         </div>
       </div>
       {more && (

@@ -537,25 +537,11 @@ test.describe('reader', () => {
     const firstFamily = (list = '') => list.split(',')[0]?.replace(/["']/g, '').trim();
     await hydrated(page, READER_READY);
 
-    // Scheherazade New is the default: <html> carries no font mark for it.
+    // DigitalKhatt New Madina is the default: <html> carries no font mark for it. Scheherazade New
+    // stands behind it for the two marks it has no glyph for (U+06EA and U+06EB, one word each),
+    // with no Scheherazade feature setting. Polled: the reader re-mounts its Ayahs once saved
+    // preferences are read, and a detached element has no computed style.
     await expect(page.locator('html')).not.toHaveAttribute('data-quran-font', /./);
-    // Polled: the reader re-mounts its Ayahs once saved preferences are read, and a detached
-    // element has no computed style.
-    await expect
-      .poll(async () => {
-        const [family, scheherazade] = await faces('scheherazade');
-        return Boolean(scheherazade) && firstFamily(family) === firstFamily(scheherazade);
-      })
-      .toBe(true);
-    // Scheherazade draws the sukun as the Madani jazm, unlike the "not pronounced" sign.
-    await expect(ayah).toHaveCSS('font-feature-settings', /^"cv78"( 1)?$/);
-    await page.getByRole('button', { name: 'Reading settings' }).click();
-    await expect(page.getByRole('radio', { name: 'Scheherazade New', exact: true })).toBeChecked();
-
-    // DigitalKhatt New Madina, with Scheherazade New behind it for the two marks it has no glyph
-    // for (U+06EA and U+06EB, one word each), and no Scheherazade feature setting.
-    await option(page, 'DigitalKhatt Madina').click();
-    await expect(page.locator('html')).toHaveAttribute('data-quran-font', 'madina');
     await expect
       .poll(async () => {
         const [family, madina] = await faces('madina');
@@ -569,6 +555,27 @@ test.describe('reader', () => {
       })
       .toBe(true);
     await expect(ayah).toHaveCSS('font-feature-settings', 'normal');
+    // The face is loaded before the text is drawn: font-display block, never a fallback first.
+    expect(
+      await page.evaluate(() =>
+        [...document.fonts].filter((f) => f.display !== 'block' && /madina/i.test(f.family)),
+      ),
+    ).toEqual([]);
+    await page.getByRole('button', { name: 'Reading settings' }).click();
+    await expect(
+      page.getByRole('radio', { name: 'DigitalKhatt Madina', exact: true }),
+    ).toBeChecked();
+
+    // Scheherazade New draws the sukun as the Madani jazm, unlike the "not pronounced" sign.
+    await option(page, 'Scheherazade New').click();
+    await expect(page.locator('html')).toHaveAttribute('data-quran-font', 'scheherazade');
+    await expect
+      .poll(async () => {
+        const [family, scheherazade] = await faces('scheherazade');
+        return Boolean(scheherazade) && firstFamily(family) === firstFamily(scheherazade);
+      })
+      .toBe(true);
+    await expect(ayah).toHaveCSS('font-feature-settings', /^"cv78"( 1)?$/);
 
     await option(page, 'Amiri Quran').click();
     await page.getByLabel('Text size').fill('40');

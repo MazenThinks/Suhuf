@@ -1,18 +1,28 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
-import { bar, hydrated, mediaState, message, openPlayer, savePreferences } from './helpers';
+import {
+  bar,
+  hydrated,
+  mediaState,
+  message,
+  openPlayer,
+  rangeEnd,
+  rangePlay,
+  rangeSection,
+  savePreferences,
+  span,
+} from './helpers';
 import { mockSources } from './mock-sources';
 
 /**
- * The Quran as Mushaf pages (spec §4.2) and "Play to the end of…" (spec §4.4). Page, Juz' and Hizb
+ * The Quran as Mushaf pages (spec §4.2) and the player's range across them (spec §4.4). Page, Juz' and Hizb
  * boundaries are Tanzil's (content/quran-divisions.json): page 42 is Al-Baqarah 253–256, page 554
  * Al-Jumu'ah 9 to Al-Munafiqun 4, page 602 Quraysh, Al-Ma'un and Al-Kawthar. Audio and timings are
  * mocked (e2e/mock-sources.ts: Ayah n at n seconds).
  */
 
 const surahs = (page: Page) => page.locator('#surahs-panel');
-const reciters = (page: Page) => page.locator('#reciters-panel');
 
 type Recorded = { __highlights: string[] };
 const expectHighlights = (page: Page, ids: string[]) =>
@@ -174,13 +184,12 @@ test.describe('Mushaf pages', () => {
       await expect(surahs(page).locator('[aria-current="location"]')).toHaveAccessibleName(
         /^النصف الثاني من الحزب ٦٠/,
       );
-      await expect(reciters(page).getByRole('region', { name: 'التشغيل' })).toBeVisible();
       await expectNoAxeViolations(page);
     });
   }
 });
 
-test.describe('play to the end of…', () => {
+test.describe('a range across Surahs and divisions', () => {
   test.use({ viewport: { width: 1440, height: 800 } });
 
   test('from where the reader is to the end of the page: across two Surahs, followed, then it stops', async ({
@@ -189,34 +198,31 @@ test.describe('play to the end of…', () => {
   }) => {
     const problems = watchConsole(page);
     await mockSources(context);
-    await savePreferences(context, { translation: null, recitersPanel: true });
+    await savePreferences(context, { translation: null });
     await page.goto('/en/quran/62/#ayah-9');
     await hydrated(page);
     await expect(page.locator('#ayah-62-9')).toBeInViewport();
-    const playback = reciters(page).getByRole('region', { name: 'Playback' });
-    await playback.getByRole('radio', { name: 'Page' }).check({ force: true });
-    await expect(playback).toContainText(
-      "Page 554: From Al-Jumu'a, Ayah 9, to Al-Munaafiqoon, Ayah 4",
-    );
-    await playback.getByRole('button', { name: 'Play from Ayah 9' }).click();
+    // Until it is changed, the range runs from the reader's Ayah to the end of its Surah.
+    await expect(rangePlay(page)).toHaveAccessibleName(span([62, 9], [62, 11], 'en', 'playSpan'));
+    await openPlayer(page);
+    await rangeEnd(page, 'to').getByLabel('Kind').selectOption('page');
+    await expect(rangeSection(page)).toContainText(`${span([62, 9], [63, 4])} · 7 Ayahs`);
+    await expect(rangeSection(page).getByRole('radio', { name: 'Stop' })).toBeChecked();
+    await rangeSection(page).getByRole('button', { name: 'Play range', exact: true }).click();
     await expectHighlights(page, ['ayah-62-9', 'ayah-62-10']);
 
     // Al-Jumu'ah's last Ayah plays to the end of its file; then Al-Munafiqun opens with it.
     const player = await openPlayer(page);
-    await player.getByRole('radio', { name: 'Stop' }).waitFor({ state: 'attached' });
-    await expect(player.getByRole('radio', { name: 'Stop' })).toBeChecked();
     const seek = player.getByRole('slider', { name: 'Position' });
     await expect(seek).toBeEnabled();
     await seek.press('End');
-    await expect(bar(page)).toContainText('Page 554 · Ayahs 1–4', { timeout: 10_000 });
+    await expect(bar(page)).toContainText('Your range · Ayahs 1–4', { timeout: 10_000 });
     // Followed into the next Surah on the same page, without leaving it.
     await expect
       .poll(
         () =>
           page.evaluate(() => (window as unknown as Recorded).__highlights.includes('ayah-63-1')),
-        {
-          timeout: 15_000,
-        },
+        { timeout: 15_000 },
       )
       .toBe(true);
     await expect(page).toHaveURL(/\/en\/quran\/62\/#ayah-9$/);
@@ -228,170 +234,120 @@ test.describe('play to the end of…', () => {
     expect(problems).toEqual([]);
   });
 
-  test('"Play from here" goes to the end of the choice; the Quran plays on, the Surah stops', async ({
-    page,
-    context,
-  }) => {
-    await mockSources(context);
-    await savePreferences(context, {
-      translation: null,
-      ayahDisplay: 'lines',
-      recitersPanel: true,
-    });
-    await page.goto('/en/quran/67/');
-    await hydrated(page);
-    const playback = reciters(page).getByRole('region', { name: 'Playback' });
-    // The default: on to the end of the Quran, Surah after Surah.
-    await expect(playback.getByRole('radio', { name: 'Quran' })).toBeChecked();
-    await expect(playback).toContainText('From Al-Mulk, Ayah 1, to the end of the Quran');
-    await page.locator('#ayah-67-3').hover();
-    await page.locator('#ayah-67-3').getByRole('button', { name: 'Play from here' }).click();
-    await expectHighlights(page, ['ayah-67-3']);
-    let player = await openPlayer(page);
-    await expect(player.getByRole('radio', { name: 'Play what follows' })).toBeChecked();
-    await page.keyboard.press('Escape');
-
-    // The Surah: it stops at its end. The choice is remembered.
-    await playback.getByRole('radio', { name: 'Surah' }).check({ force: true });
-    await expect(playback).toContainText('From Al-Mulk, Ayah 3, to Al-Mulk, Ayah 30');
-    await page.locator('#ayah-67-5').hover();
-    await page.locator('#ayah-67-5').getByRole('button', { name: 'Play from here' }).click();
-    await expect(page.locator('#ayah-67-5')).toHaveAttribute('aria-current', 'true');
-    player = await openPlayer(page);
-    await expect(player.getByRole('radio', { name: 'Stop' })).toBeChecked();
-    await page.keyboard.press('Escape');
-    // Saved on this device (a reload here would rerun the test's own saved preferences).
-    expect(
-      await page.evaluate(
-        () => JSON.parse(localStorage.getItem('suhuf.preferences') ?? '{}').state?.playScope,
-      ),
-    ).toBe('surah');
-  });
-
-  test("a recording that can't stop at the page's end: the panel says which one recites instead", async ({
-    page,
-    context,
-  }) => {
-    await mockSources(context);
-    await savePreferences(context, {
-      translation: null,
-      recitation: 'muhammad-minshawi/r3',
-      recitersPanel: true,
-    });
-    await page.goto('/en/quran/2/');
-    await hydrated(page);
-    const playback = reciters(page).getByRole('region', { name: 'Playback' });
-    await playback.getByRole('radio', { name: 'Page' }).check({ force: true });
-    await expect(playback).toContainText('Page 2: From Al-Baqara, Ayah 1, to Al-Baqara, Ayah 5');
-    await expect(playback).toContainText(
-      "This recording (Mohammed Siddiq Al-Minshawi, Teaching (Muallim)) can't start or stop at an Ayah of Surah Al-Baqara, so this selection plays with Mohammed Siddiq Al-Minshawi, Murattal.",
-    );
-    await expect(playback.getByRole('button', { name: 'Play from Ayah 1' })).toBeEnabled();
-  });
-});
-
-test.describe("a range of the listener's choosing", () => {
-  test.use({ viewport: { width: 1440, height: 800 } });
-
-  test('from one division to another: its bounds shown before it plays, then played once', async ({
+  test('each end of its own kind: shown before it plays, refused when wrong, then played once', async ({
     page,
     context,
   }) => {
     const problems = watchConsole(page);
     await mockSources(context);
-    await savePreferences(context, { translation: null, recitersPanel: true });
+    await savePreferences(context, { translation: null });
     await page.goto('/en/quran/');
     await hydrated(page);
-    const playback = reciters(page).getByRole('region', { name: 'Playback' });
-    await playback.getByRole('radio', { name: 'Range' }).check({ force: true });
-
-    // The first time, a short guide; dismissed, it stays gone and focus moves to the range's start.
-    const tip = playback.getByRole('note');
-    await expect(tip).toContainText(message('en', 'Hints.range'));
-    await tip.getByRole('button', { name: 'Dismiss tip' }).click();
-    await expect(tip).toHaveCount(0);
-    // One kind of division for both ends, chosen first.
-    const kind = playback.getByRole('combobox', { name: 'Division' });
-    const from = (role: 'textbox' | 'combobox' = 'textbox') =>
-      playback.getByRole(role, { name: 'From', exact: true });
-    const to = (role: 'textbox' | 'combobox' = 'textbox') =>
-      playback.getByRole(role, { name: 'To', exact: true });
-    await expect(kind).toBeFocused();
-    await expect(kind.getByRole('option')).toHaveText([
+    await openPlayer(page);
+    const section = rangeSection(page);
+    const from = rangeEnd(page, 'from');
+    const to = rangeEnd(page, 'to');
+    // It opens on the reader's place: its Ayah to the end of its Surah.
+    await expect(from.getByLabel('Kind').getByRole('option')).toHaveText([
+      'Ayah',
+      'Surah',
       'Page',
       "Juz'",
       'Hizb',
       'Half Hizb',
-      'Surah',
     ]);
+    await expect(from.getByLabel('Kind')).toHaveValue('ayah');
+    await expect(to.getByLabel('Kind')).toHaveValue('surah');
+    await expect(section).toContainText(`${span([1, 1], [1, 7])} · 7 Ayahs`);
+    await expect(from.getByLabel('Ayah', { exact: true })).toHaveAccessibleDescription('1 to 7');
 
-    // It opens on the reader's page.
-    await expect(kind).toHaveValue('page');
-    await expect(playback).toContainText(
-      'From Al-Faatiha, Ayah 1, to Al-Faatiha, Ayah 7 · 7 Ayahs',
-    );
-    await expect(from()).toHaveAccessibleDescription('Page, 1 to 604');
-    // Another kind starts and ends on the reader's own: Juz' 1, Al-Faatiha 1 to Al-Baqara 141,
+    // Another kind starts (or ends) where the end was: Juz' 1, Al-Faatiha 1 to Al-Baqara 141,
     // said for screen readers too.
-    await kind.selectOption('juz');
-    await expect(from()).toHaveValue('1');
-    await expect(to()).toHaveValue('1');
-    await expect(from()).toHaveAccessibleDescription("Juz', 1 to 30");
-    const span = 'From Al-Faatiha, Ayah 1, to Al-Baqara, Ayah 141 · 148 Ayahs';
-    await expect(playback).toContainText(span);
-    await expect(playback.getByRole('status')).toHaveText(span);
-    await expect(
-      playback.getByRole('button', { name: 'Play this range' }),
-    ).toHaveAccessibleDescription(span);
+    await from.getByLabel('Kind').selectOption('juz');
+    await to.getByLabel('Kind').selectOption('juz');
+    await expect(from.getByLabel("Juz'")).toHaveValue('1');
+    await expect(to.getByLabel("Juz'")).toHaveValue('1');
+    const juz = `${span([1, 1], [2, 141])} · 148 Ayahs`;
+    await expect(section).toContainText(juz);
+    await expect(section.getByRole('status')).toHaveText(juz);
+    const play = section.getByRole('button', { name: 'Play range', exact: true });
+    await expect(play).toHaveAccessibleDescription(juz);
+    // The ends need not be of one kind: from an Ayah to the end of a Juz'.
+    await from.getByLabel('Kind').selectOption('ayah');
+    await from.getByLabel('Surah').selectOption('2');
+    await expect(section).toContainText(`${span([2, 1], [2, 141])} · 141 Ayahs`);
+
     // An end before its start, or a number out of range, is refused and said so.
-    await kind.selectOption('page');
-    await from().fill('2');
-    await to().fill('1');
-    await expect(playback).toContainText(message('en', 'Workspace.rangeOrder'));
-    await expect(to()).toHaveAttribute('aria-invalid', 'true');
-    await expect(playback.getByRole('button', { name: 'Play this range' })).toBeDisabled();
-    await to().fill('605');
-    await expect(playback).toContainText('Enter a number from 1 to 604.');
+    await from.getByLabel('Kind').selectOption('page');
+    await from.getByLabel('Page').fill('2');
+    await to.getByLabel('Kind').selectOption('page');
+    await to.getByLabel('Page').fill('1');
+    await expect(section).toContainText(message('en', 'Range.order'));
+    await expect(to.getByLabel('Page')).toHaveAttribute('aria-invalid', 'true');
+    await expect(play).toBeDisabled();
+    await to.getByLabel('Page').fill('605');
+    await expect(section).toContainText('Enter a number from 1 to 604.');
+    await expect(to.getByLabel('Page')).toHaveAccessibleDescription(
+      '1 to 604 Enter a number from 1 to 604.',
+    );
     // Half Hizb: each named by its Hizb.
-    await kind.selectOption('half');
-    await to('combobox').selectOption({ label: 'Second half of Hizb 1' });
-    await expect(playback).toContainText('From Al-Faatiha, Ayah 1, to Al-Baqara, Ayah 74');
+    await to.getByLabel('Kind').selectOption('half');
+    await to.getByLabel('Half Hizb').selectOption({ label: 'Second half of Hizb 1' });
+    await expect(section).toContainText(span([2, 1], [2, 74]));
+    await expect(play).toBeEnabled();
+
+    // Back to where the reader is, in one press.
+    await section.getByRole('button', { name: "Start from where I'm reading" }).click();
+    await expect(section).toContainText(`${span([1, 1], [1, 7])} · 7 Ayahs`);
+    await expect(section.getByRole('button', { name: "Start from where I'm reading" })).toHaveCount(
+      0,
+    );
 
     // Surah to Surah: Al-Ikhlas to An-Nas, three items, followed, then it stops.
-    await kind.selectOption('surah');
-    await from('combobox').selectOption('112');
-    await to('combobox').selectOption('114');
-    await expect(playback).toContainText('From Al-Ikhlaas, Ayah 1, to An-Naas, Ayah 6 · 15 Ayahs');
-    await playback.getByRole('button', { name: 'Play this range' }).click();
+    await from.getByLabel('Kind').selectOption('surah');
+    await from.getByLabel('Surah').selectOption('112');
+    await to.getByLabel('Surah').selectOption('114');
+    await expect(section).toContainText(`${span([112, 1], [114, 6])} · 15 Ayahs`);
+    await play.click();
     await expect(bar(page)).toContainText('Surah Al-Ikhlaas');
     await expect(bar(page)).toContainText('Your range');
     await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
     const player = await openPlayer(page);
-    await player.getByRole('radio', { name: 'Stop' }).waitFor({ state: 'attached' });
-    await expect(player.getByRole('radio', { name: 'Stop' })).toBeChecked();
+    await expect(section.getByRole('radio', { name: 'Stop' })).toBeChecked();
+    // One place says what follows the range: the queue's own setting waits until it is more.
+    await expect(player.getByText('When the queue ends')).toHaveCount(0);
     await player.getByRole('button', { name: 'Queue', exact: true }).click();
     await expect(player.getByRole('listitem')).toHaveCount(3);
+    // While it plays, what happens after it is the player's: chosen here, the player follows.
+    await section.getByText('Repeat it', { exact: true }).click();
+    await expect(player.getByRole('button', { name: 'Repeat: this selection' })).toBeVisible();
+    await player.getByRole('button', { name: 'Repeat: this selection' }).click();
+    await expect(section.getByRole('radio', { name: 'Stop' })).toBeChecked();
+    // Added again, after what is queued.
+    await section.getByRole('button', { name: 'Add to queue' }).click();
+    await expect(player.getByRole('listitem')).toHaveCount(6);
+    await expect(player.getByText('When the queue ends')).toBeVisible();
     expect(problems).toEqual([]);
   });
 
-  test('in Arabic, dark: the range and the guides, no axe violations', async ({
-    page,
-    context,
-  }) => {
+  test('in Arabic, dark: the range, no axe violations', async ({ page, context }) => {
     await mockSources(context);
-    await savePreferences(context, { translation: null, theme: 'dark', recitersPanel: true });
+    await savePreferences(context, { translation: null, theme: 'dark' });
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/ar/quran/');
     await hydrated(page);
-    const playback = reciters(page).getByRole('region', {
-      name: message('ar', 'Workspace.playback'),
-    });
-    await playback
-      .getByRole('radio', { name: message('ar', 'Workspace.playbackModes.range') })
-      .check({ force: true });
-    await expect(playback.getByRole('note')).toBeVisible();
+    await expect(rangePlay(page, 'ar')).toHaveAccessibleName(
+      span([1, 1], [1, 7], 'ar', 'playSpan'),
+    );
+    await openPlayer(page, 'ar');
+    const to = rangeEnd(page, 'to', 'ar');
+    await to.getByLabel(message('ar', 'Range.kindLabel')).selectOption('half');
+    await expect(rangeSection(page, 'ar')).toContainText(span([1, 1], [2, 43], 'ar'));
     await expect(
-      playback.getByRole('button', { name: message('ar', 'Workspace.playRange') }),
+      rangeSection(page, 'ar').getByRole('button', {
+        name: message('ar', 'Range.play'),
+        exact: true,
+      }),
     ).toBeEnabled();
     await expectNoAxeViolations(page);
   });

@@ -10,9 +10,9 @@ import {
 } from '@/lib/preferences';
 
 describe('defaults', () => {
-  it('set the Quran in Scheherazade New, with DigitalKhatt New Madina and Amiri Quran as alternatives', () => {
-    expect(DEFAULT_PREFERENCES.quranFont).toBe('scheherazade');
-    expect(sanitizePreferences({ quranFont: 'madina' }).quranFont).toBe('madina');
+  it('set the Quran in DigitalKhatt New Madina, with Scheherazade New and Amiri Quran as alternatives', () => {
+    expect(DEFAULT_PREFERENCES.quranFont).toBe('madina');
+    expect(sanitizePreferences({ quranFont: 'scheherazade' }).quranFont).toBe('scheherazade');
     expect(sanitizePreferences({ quranFont: 'amiri' }).quranFont).toBe('amiri');
   });
 });
@@ -26,11 +26,17 @@ describe('migratePreferences', () => {
       quranSize: 32,
       translation: null,
     });
-    expect(migratePreferences({ quranFont: 'scheherazade' }, 1).quranFont).toBe('scheherazade');
+    expect(migratePreferences({ quranFont: 'scheherazade' }, 5).quranFont).toBe('scheherazade');
   });
 
   it('keeps Amiri Quran when it was chosen under version 2', () => {
     expect(migratePreferences({ quranFont: 'amiri' }, 2).quranFont).toBe('amiri');
+  });
+
+  it('drops the Scheherazade New that version 4 saved as its default, and keeps a later choice', () => {
+    expect(migratePreferences({ quranFont: 'scheherazade' }, 4).quranFont).toBe('madina');
+    expect(migratePreferences({ quranFont: 'scheherazade' }, 5).quranFont).toBe('scheherazade');
+    expect(migratePreferences({ quranFont: 'amiri' }, 4).quranFont).toBe('amiri');
   });
 
   it('never throws', () => {
@@ -57,14 +63,12 @@ describe('sanitizePreferences', () => {
       recitation: 'mahmoud-husary/r1',
       surahsPanel: false,
       recitersPanel: true,
-      playScope: 'half',
       showTranslation: false,
       hints: ['mushaf'],
     };
     expect(sanitizePreferences(valid)).toEqual(valid);
-    for (const playScope of ['page', 'juz', 'hizb', 'half', 'surah', 'quran'] as const) {
-      expect(sanitizePreferences({ playScope }).playScope).toBe(playScope);
-    }
+    // "Play to the end of…" (playScope) gave way to the player's range: a saved one is dropped.
+    expect(sanitizePreferences({ playScope: 'juz' })).toEqual(DEFAULT_PREFERENCES);
     expect(sanitizePreferences({ surahsPanel: 'no', recitersPanel: 0 })).toEqual(
       DEFAULT_PREFERENCES,
     );
@@ -72,9 +76,8 @@ describe('sanitizePreferences', () => {
   });
 
   it('keeps only the guides it knows, once each, and a yes-or-no translation switch', () => {
-    expect(sanitizePreferences({ hints: ['range', 'x', 'mushaf', 'range'] }).hints).toEqual([
+    expect(sanitizePreferences({ hints: ['range', 'x', 'mushaf', 'mushaf'] }).hints).toEqual([
       'mushaf',
-      'range',
     ]);
     expect(sanitizePreferences({ hints: 'mushaf' }).hints).toEqual([]);
     expect(sanitizePreferences({ showTranslation: 'no' }).showTranslation).toBe(true);
@@ -88,7 +91,6 @@ describe('sanitizePreferences', () => {
       quranFont: 'comic',
       quranSize: 100,
       indexView: 'grid',
-      playScope: 'quarter',
       extra: true,
     });
     expect(result).toEqual({ ...DEFAULT_PREFERENCES, indexView: 'grid' });
@@ -139,6 +141,7 @@ describe('the first-paint script', () => {
     { ayahDisplay: 'lines' },
     { ayahDisplay: 'focus', quranFont: 'amiri', quranSize: 40 },
     { quranFont: 'madina' },
+    { quranFont: 'scheherazade' },
     { indexView: 'grid', indexGroup: 'juz', quranSize: 20 },
     { surahsPanel: false },
     { recitersPanel: false, ayahDisplay: 'focus' },
@@ -173,6 +176,23 @@ describe('the first-paint script', () => {
     expect(runInitScript(JSON.stringify({ state, version: 3 })).dataset).toEqual({
       ayahDisplay: 'lines',
     });
+  });
+
+  it('sets the Quran in DigitalKhatt New Madina, except for a reader who chose another face', () => {
+    // Version 4 saved the old default (Scheherazade New) for everyone who changed any setting.
+    const state = { ...DEFAULT_PREFERENCES, quranFont: 'scheherazade' as const };
+    expect(runInitScript(JSON.stringify({ state, version: 4 }))).toEqual(
+      runApply(migratePreferences(state, 4)),
+    );
+    expect(runInitScript(JSON.stringify({ state, version: 4 })).dataset).toEqual({});
+    expect(runInitScript(JSON.stringify({ state, version: 5 })).dataset).toEqual({
+      quranFont: 'scheherazade',
+    });
+    // Amiri Quran chosen under versions 2 to 4 stays chosen from the first paint.
+    const amiri = { ...DEFAULT_PREFERENCES, quranFont: 'amiri' as const };
+    expect(runInitScript(JSON.stringify({ state: amiri, version: 3 }))).toEqual(
+      runApply(migratePreferences(amiri, 3)),
+    );
   });
 
   it('starts the Reciters column collapsed, except for a reader who opened it since version 4', () => {

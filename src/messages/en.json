@@ -40,7 +40,6 @@
     "ayahNumber": "Ayah {number}",
     "actionsLabel": "Ayah actions",
     "actions": {
-      "play": "Play from here",
       "bookmark": "Bookmark",
       "copy": "Copy",
       "share": "Share link",
@@ -129,7 +128,6 @@
     "scopeLegend": "When the queue ends",
     "scopeStop": "Stop",
     "scopeContinue": "Play what follows",
-    "choose": "Choose what to play",
     "ayahRange": "{count, plural, one {Ayah {from}} other {Ayahs {from}–{to}}}",
     "units": {
       "page": "Page {number}",
@@ -279,9 +277,7 @@
     "followExact": "Followed verse by verse.",
     "followStart": "Followed verse by verse while it plays from the start; not after moving within it.",
     "followNone": "Not followed verse by verse in this Surah: it plays without highlighting.",
-    "scopeOther": "Recited by {reciter}: your recording can't play this exactly.",
     "stepPaused": "The recitation is paused. Play in the toolbar starts from this Ayah.",
-    "playFromPlace": "Play from {surah}, Ayah {ayah}",
     "pauseRecitation": "Pause the recitation",
     "resumeRecitation": "Resume the recitation",
     "showTranslation": "Show the translation",
@@ -296,45 +292,48 @@
     "error": "The Tafsir couldn't be loaded.",
     "close": "Close"
   },
-  "PlayChooser": {
-    "heading": "Choose what to play",
-    "kindLabel": "Play",
+  "Range": {
+    "heading": "Range",
+    "from": "From",
+    "to": "To",
+    "kindLabel": "Kind",
     "kinds": {
-      "surah": "This Surah",
-      "ayahs": "Ayahs of this Surah",
-      "page": "A page of the Mushaf",
-      "juz": "A Juz'",
-      "hizb": "A Hizb",
-      "half": "Half a Hizb",
-      "quarter": "A quarter of a Hizb"
-    },
-    "fromLabel": "From Ayah",
-    "toLabel": "To Ayah",
-    "ayahsHint": "1 to {count}",
-    "ayahsInvalid": "Enter two Ayah numbers from 1 to {count}, the first not after the second.",
-    "unitLabels": {
+      "ayah": "Ayah",
+      "surah": "Surah",
       "page": "Page",
       "juz": "Juz'",
       "hizb": "Hizb",
-      "half": "Half Hizb",
-      "quarter": "Quarter"
+      "half": "Half Hizb"
     },
-    "unitHint": "1 to {count}",
-    "unitInvalid": "Enter a number from 1 to {count}.",
+    "surahLabel": "Surah",
+    "ayahLabel": "Ayah",
+    "numberLabels": {
+      "page": "Page",
+      "juz": "Juz'",
+      "hizb": "Hizb",
+      "half": "Half Hizb"
+    },
+    "limits": "1 to {max}",
+    "numberInvalid": "Enter a number from 1 to {max}.",
+    "order": "The end comes before the start.",
     "span": "From {startSurah}, Ayah {startAyah}, to {endSurah}, Ayah {endAyah}",
-    "surahCount": "{count, plural, one {One Surah} other {{formatted} Surahs}}",
-    "recitedBy": "Recited by {reciter}",
-    "notCovered": "This recording ({reciter}) doesn't include Surah {surah}, so this selection plays with {other}.",
-    "notExact": "This recording ({reciter}) can't start or stop at an Ayah of Surah {surah}, so this selection plays with {other}.",
-    "noRecording": "No recording here can play this selection exactly.",
+    "playSpan": "Play from {startSurah}, Ayah {startAyah}, to {endSurah}, Ayah {endAyah}",
+    "onward": "Ayah {from} to {surah}, Ayah {to}",
+    "endingLegend": "After the range",
+    "endings": {
+      "stop": "Stop",
+      "repeat": "Repeat it",
+      "continue": "Play what follows"
+    },
+    "notCovered": "This recording ({reciter}) doesn't include Surah {surah}, so this range plays with {other}.",
+    "notExact": "This recording ({reciter}) can't start or stop at an Ayah of Surah {surah}, so this range plays with {other}.",
+    "noRecording": "No recording here can play this range exactly.",
     "loading": "Loading the reciters…",
-    "play": "Play",
+    "other": "Recited by {reciter}: your recording can't play this range exactly.",
+    "play": "Play range",
     "addToQueue": "Add to queue",
     "added": "Added to the queue",
-    "thenLegend": "When it ends",
-    "thenStop": "Stop",
-    "thenRepeat": "Repeat it",
-    "thenContinue": "Play what follows"
+    "here": "Start from where I'm reading"
   },
   "Reciters": {
     "metaTitle": "Reciters",
@@ -472,20 +471,6 @@
     "reciterPage": "Reciter's page",
     "changeReciter": "Change reciter",
     "allReciters": "All reciters",
-    "playback": "Playback",
-    "scopeLegend": "Play to the end of",
-    "scopes": {
-      "page": "Page",
-      "juz": "Juz'",
-      "hizb": "Hizb",
-      "half": "Half Hizb",
-      "surah": "Surah",
-      "quran": "Quran"
-    },
-    "playFrom": "Play from Ayah {ayah}",
-    "toQuranEnd": "From {surah}, Ayah {ayah}, to the end of the Quran",
-    "skipped": "{count, plural, one {It skips the one Surah this recording doesn't have.} other {It skips the {formatted} Surahs this recording doesn't have.}}",
-    "scopeHere": "From where you are reading, or the Ayah being recited.",
     "tabsLegend": "Find by",
     "tabs": {
       "surahs": "Surahs",
@@ -506,31 +491,11 @@
     "pageShort": "p. {number}",
     "beginsAt": ", begins at {surah}, Ayah {ayah}",
     "onPage": ", page {page}",
-    "playbackMode": "What to play",
-    "playbackModes": {
-      "scope": "From here",
-      "range": "Range"
-    },
-    "rangeStart": "From",
-    "rangeEnd": "To",
-    "rangeKind": "Division",
-    "rangeKinds": {
-      "page": "Page",
-      "juz": "Juz'",
-      "hizb": "Hizb",
-      "half": "Half Hizb",
-      "surah": "Surah"
-    },
-    "rangeLimits": "{kind}, 1 to {max}",
-    "rangeNumberInvalid": "Enter a number from 1 to {max}.",
-    "rangeOrder": "The end comes before the start.",
-    "playRange": "Play this range",
     "surahIndex": "All Surahs, with their meanings"
   },
   "Hints": {
     "label": "Tip:",
     "dismiss": "Dismiss tip",
-    "mushaf": "This is the whole Mushaf, page after page: keep scrolling, or open Surahs to jump to any Surah, Juz', Hizb or page. Change the display above: Mushaf pages, one Ayah per line with its translation, or one Ayah at a time.",
-    "range": "Choose what the range is made of (pages, Juz', Hizb, half Hizb or Surahs), then where it starts and where it stops. The exact Ayahs are shown before anything plays."
+    "mushaf": "This is the whole Mushaf, page after page: keep scrolling, or open Surahs to jump to any Surah, Juz', Hizb or page. Change the display above: Mushaf pages, one Ayah per line with its translation, or one Ayah at a time."
   }
 }

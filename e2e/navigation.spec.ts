@@ -277,7 +277,9 @@ test.describe('One Ayah', () => {
     await page.goto('/en/quran/67/');
     await hydrated(page);
     const position = (n: number) => `Ayah ${n} of 30`;
-    await toolbar(page).getByRole('button', { name: 'Play from Al-Mulk, Ayah 1' }).click();
+    await toolbar(page)
+      .getByRole('button', { name: 'Play from Al-Mulk, Ayah 1, to Al-Mulk, Ayah 30' })
+      .click();
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('ArrowRight');
@@ -313,7 +315,9 @@ test.describe('One Ayah', () => {
     await page.goto('/en/quran/112/');
     await hydrated(page);
     const position = (n: number) => `Ayah ${n} of 4`;
-    await toolbar(page).getByRole('button', { name: 'Play from Al-Ikhlaas, Ayah 1' }).click();
+    await toolbar(page)
+      .getByRole('button', { name: 'Play from Al-Ikhlaas, Ayah 1, to Al-Ikhlaas, Ayah 4' })
+      .click();
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
     // Into Ayah 1 (mocked at one second), so there is a place to come back to.
     await page.waitForTimeout(1300);
@@ -332,7 +336,9 @@ test.describe('One Ayah', () => {
     await page.waitForTimeout(1000);
     await expect(page.locator('main').getByText(position(3))).toBeVisible();
     await expect(
-      toolbar(page).getByRole('button', { name: 'Play from Al-Ikhlaas, Ayah 3' }),
+      toolbar(page).getByRole('button', {
+        name: 'Play from Al-Ikhlaas, Ayah 3, to Al-Ikhlaas, Ayah 4',
+      }),
     ).toBeVisible();
     // The way back to the recitation, where it paused.
     await page.getByRole('button', { name: 'Return to the current Ayah' }).click();
@@ -357,8 +363,10 @@ test.describe('the toolbar’s Play', () => {
     await page.goto('/en/quran/67/');
     await hydrated(page);
     // In Mushaf flow, whose Ayahs have no buttons: one press, from the reader's place.
-    const play = toolbar(page).getByRole('button', { name: 'Play from Al-Mulk, Ayah 1' });
-    await expect(play).toHaveAttribute('title', 'Play from Al-Mulk, Ayah 1');
+    const play = toolbar(page).getByRole('button', {
+      name: 'Play from Al-Mulk, Ayah 1, to Al-Mulk, Ayah 30',
+    });
+    await expect(play).toHaveAttribute('title', 'Play from Al-Mulk, Ayah 1, to Al-Mulk, Ayah 30');
     await play.click();
     await expect(bar(page)).toContainText('Al-Mulk');
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
@@ -384,7 +392,9 @@ test.describe('the toolbar’s Play', () => {
     const back = page.getByRole('button', { name: 'Return to the current Ayah' });
     await expect(page.locator('#surah-76')).toBeInViewport();
     await expect(back).toBeVisible();
-    await toolbar(page).getByRole('button', { name: 'Play from Al-Insaan, Ayah 1' }).click();
+    await toolbar(page)
+      .getByRole('button', { name: 'Play from Al-Insaan, Ayah 1, to Al-Insaan, Ayah 31' })
+      .click();
     await expect(bar(page)).toContainText('Al-Insaan');
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
     await expect(back).toBeHidden();

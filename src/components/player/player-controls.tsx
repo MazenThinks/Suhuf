@@ -3,7 +3,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  BookAudio,
   Gauge,
   Info,
   ListChecks,
@@ -47,9 +46,9 @@ const icon = 'size-5';
  * row when it expands (PlayerBar; owner, 2026-12-18: no side panel). Top to bottom: why playback
  * stopped or failed (with Try again), the seek bar and times with "Ayah 3 of 30", the controls
  * (previous Surah, previous/next Ayah when the recording can be followed, speed, repeat, the queue,
- * "Choose what to play", the bookmark, stop), the queue or the chooser under their buttons, then
- * what happens when the queue ends and the sync status, said plainly. Play, pause, next Surah and
- * the volume stay in the bar's own row.
+ * the bookmark, stop), the queue under its button, the range (RangeEditor: from where to where the
+ * next recitation plays), then what happens when the queue ends and the sync status, said plainly.
+ * Play, pause, next Surah and the volume stay in the bar's own row.
  *
  * Without handlers it is a static specimen (the design review page).
  */
@@ -62,7 +61,7 @@ export function PlayerControls({
   ranged = false,
   partOfSelection = false,
   notice,
-  chooser,
+  range,
   speed = 1,
   repeat = 'off',
   autoAdvance,
@@ -102,8 +101,8 @@ export function PlayerControls({
   partOfSelection?: boolean;
   /** Why playback stopped, when it stopped by itself. */
   notice?: string;
-  /** "Choose what to play" (PlayChooser), shown on request. */
-  chooser?: ReactNode;
+  /** The range (RangeEditor), under the controls. */
+  range?: ReactNode;
   speed?: number;
   repeat?: RepeatMode;
   /** When the queue ends: play what follows (true) or stop. Omitted: the setting is not shown. */
@@ -138,7 +137,6 @@ export function PlayerControls({
   const locale = useLocale();
   const id = useId();
   const [queueOpen, setQueueOpen] = useState(false);
-  const [chooserOpen, setChooserOpen] = useState(false);
   const canStepAyah = sync === 'available' || sync === 'per-ayah';
   const positionLabel = formatDuration(position, locale);
   const durationLabel = formatDuration(duration, locale);
@@ -258,25 +256,9 @@ export function PlayerControls({
               label={t('queue')}
               aria-expanded={queueOpen}
               aria-controls={`${id}-queue`}
-              onClick={() => {
-                setQueueOpen((open) => !open);
-                setChooserOpen(false);
-              }}
+              onClick={() => setQueueOpen((open) => !open)}
               className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
               icon={<ListMusic aria-hidden="true" strokeWidth={1.5} className={icon} />}
-            />
-          )}
-          {chooser && (
-            <IconButton
-              label={t('choose')}
-              aria-expanded={chooserOpen}
-              aria-controls={`${id}-chooser`}
-              onClick={() => {
-                setChooserOpen((open) => !open);
-                setQueueOpen(false);
-              }}
-              className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
-              icon={<BookAudio aria-hidden="true" strokeWidth={1.5} className={icon} />}
             />
           )}
           {bookmark}
@@ -289,12 +271,6 @@ export function PlayerControls({
           )}
         </div>
       </div>
-
-      {chooser && chooserOpen && (
-        <div id={`${id}-chooser`} className="border-t border-rule pt-3">
-          {chooser}
-        </div>
-      )}
 
       {queue && queueOpen && (
         <div id={`${id}-queue`} className="border-t border-rule pt-3">
@@ -360,6 +336,8 @@ export function PlayerControls({
           </ol>
         </div>
       )}
+
+      {range && <div className="border-t border-rule pt-3">{range}</div>}
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule pt-3 text-sm text-ink-muted">
         {autoAdvance !== undefined && (

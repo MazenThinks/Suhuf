@@ -123,9 +123,9 @@
 }
 
 @utility quran-text {
-  font-family: var(--quran-face, var(--font-face-scheherazade)), serif;
-  font-feature-settings: var(--quran-features, 'cv78' 1);
-  word-spacing: var(--quran-word-spacing, normal);
+  font-family: var(--quran-face), serif;
+  font-feature-settings: var(--quran-features);
+  word-spacing: var(--quran-word-spacing);
   font-size: var(--quran-size, var(--quran-user-size, 1.625rem));
   line-height: 2.2;
   font-weight: 400;
@@ -136,27 +136,38 @@
 }
 
 /*
- * The reader's font setting: Scheherazade New by default, Amiri Quran or DigitalKhatt New Madina
- * when chosen. Quran text and Surah names (font-quran) follow it; the wordmark (font-wordmark) is
- * always Amiri Quran.
+ * The reader's font setting: DigitalKhatt New Madina by default (the owner's sixth pass,
+ * 2026-12-18), Scheherazade New or Amiri Quran when chosen. Quran text and Surah names (font-quran)
+ * follow it; the wordmark (font-wordmark) is always Amiri Quran.
  *
- * Scheherazade's 'cv78' 1 draws the sukun as the Madani jazm: Tanzil writes the sukun as U+0652
- * and the "not pronounced" sign as U+06DF, and by default Scheherazade draws both as the same
- * circle (design system §3.1). The other two faces tell them apart on their own.
+ * DigitalKhatt New Madina draws Tanzil's text in the Madinah Mushaf's Naskh: the sukun (U+0652) as
+ * the jazm, the "not pronounced" sign (U+06DF) as a small circle, and ۝ with its digits as one
+ * numbered medallion. It has no glyphs for U+06EA and U+06EB (one word each, 11:41 and 12:11): the
+ * browser draws those two marks in Scheherazade New, next in the stack (design system §3.1).
  *
  * DigitalKhatt's space is 0.1em wide (Scheherazade's 0.27em, Amiri's 0.29em): the font expects its
  * own justification engine to widen it. With the browser's plain spacing, the kaf's long stroke
  * and other overhangs touched the next word in 73–143 word pairs; 0.28em more leaves 1–3 per
  * setting, as few as the other faces (measured over all 114 Surahs, design system §3.1).
+ *
+ * Scheherazade's 'cv78' 1 draws the sukun as the Madani jazm: Tanzil writes the sukun as U+0652
+ * and the "not pronounced" sign as U+06DF, and by default Scheherazade draws both as the same
+ * circle (design system §3.1). Amiri Quran tells them apart on its own.
  */
-html[data-quran-font='amiri'] {
-  --quran-face: var(--font-face-amiri);
-  --quran-features: normal;
-}
-html[data-quran-font='madina'] {
+:root {
   --quran-face: var(--font-face-madina), var(--font-face-scheherazade);
   --quran-features: normal;
   --quran-word-spacing: 0.28em;
+}
+html[data-quran-font='scheherazade'] {
+  --quran-face: var(--font-face-scheherazade);
+  --quran-features: 'cv78' 1;
+  --quran-word-spacing: normal;
+}
+html[data-quran-font='amiri'] {
+  --quran-face: var(--font-face-amiri);
+  --quran-features: normal;
+  --quran-word-spacing: normal;
 }
 /*
  * The Quran workspace (components/workspace): a column stays as the reader left it from the first
@@ -205,7 +216,7 @@ html:not([data-reciters-panel='open']) .workspace-column[data-panel='reciters'] 
 
 /* Surah names in the Quran face (font-quran) get the same word spacing as the text. */
 .font-quran {
-  word-spacing: var(--quran-word-spacing, normal);
+  word-spacing: var(--quran-word-spacing);
 }
 
 /*
@@ -246,7 +257,7 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   --color-danger: var(--danger);
 
   /* Quran text and Surah names, in the reader's Quran face. Never for UI text. */
-  --font-quran: var(--quran-face, var(--font-face-scheherazade)), serif;
+  --font-quran: var(--quran-face), serif;
   /* The wordmark: always Amiri Quran, whatever the reader's Quran face. */
   --font-wordmark: var(--font-face-amiri), serif;
 }

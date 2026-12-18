@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
+import { type BrowserContext, expect, type Page } from '@playwright/test';
 
 /** Helpers shared by the player and library tests. */
 
@@ -23,7 +23,7 @@ export const surahTitle = (locale: 'en' | 'ar', surah: number) => {
 
 export async function savePreferences(context: BrowserContext, state: Record<string, unknown>) {
   await context.addInitScript((saved) => {
-    localStorage.setItem('suhuf.preferences', JSON.stringify({ state: saved, version: 4 }));
+    localStorage.setItem('suhuf.preferences', JSON.stringify({ state: saved, version: 5 }));
   }, state);
 }
 
@@ -45,32 +45,63 @@ export async function showReciters(page: Page, locale: 'en' | 'ar' = 'en') {
   return column;
 }
 
+/** A number as the site writes it: Eastern Arabic digits in Arabic. */
+export const digits = (n: number, locale: 'en' | 'ar' = 'en') =>
+  new Intl.NumberFormat(locale === 'ar' ? 'ar-u-nu-arab' : 'en-u-nu-latn').format(n);
+
+const surahNameIn = (locale: 'en' | 'ar', surah: number) => {
+  const meta = surahs[surah - 1] as SurahMeta;
+  return locale === 'ar' ? meta.name : meta.transliteration;
+};
+
+/** "From Al-Mulk, Ayah 3, to Al-Mulk, Ayah 30", as the range says it (Range.span). */
+export function span(
+  [startSurah, startAyah]: [number, number],
+  [endSurah, endAyah]: [number, number],
+  locale: 'en' | 'ar' = 'en',
+  key: 'span' | 'playSpan' = 'span',
+) {
+  return message(locale, `Range.${key}`, {
+    startSurah: surahNameIn(locale, startSurah),
+    startAyah: digits(startAyah, locale),
+    endSurah: surahNameIn(locale, endSurah),
+    endAyah: digits(endAyah, locale),
+  });
+}
+
 /**
- * Plays a Surah from its first Ayah, as a reader does in the default Mushaf flow (whose Ayahs have
- * no actions, and whose Surah titles have no Listen button since 2026-12-18): the Reciters panel's
- * "Play from Ayah 1", in its column on wide screens or its drawer below them (which it closes). The
- * reader must be at the Surah's start (its route opens there). The playback scope (the Quran by
- * default) decides what follows; the Surah itself plays whole, as Listen played it.
+ * The bar's own play button before anything has played (idle, on a reading page): it plays the
+ * range, and its name says which Ayahs (Range.playSpan).
+ */
+export const rangePlay = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  bar(page)
+    .locator('[data-player-main]')
+    .getByRole('button', {
+      name: new RegExp(`^${message(locale, 'Range.playSpan', { startSurah: '{' }).split('{')[0]}`),
+    });
+
+/**
+ * Plays a Surah whole, as a reader does at its start: the reader's place is its first Ayah, so the
+ * player's range (until the listener sets one) is the Surah, and the idle bar's play button plays
+ * it. The reader must be at the Surah's start (its route opens there). What follows it is as the
+ * player is set (on to the next Surah by default), until the listener chooses otherwise.
  */
 export async function playSurah(page: Page, surah: number, locale: 'en' | 'ar' = 'en') {
-  const wide = await page.evaluate(() => window.matchMedia('(width >= 90rem)').matches);
-  let panel: Locator;
-  if (wide) panel = await showReciters(page, locale);
-  else {
-    await toolbar(page, locale)
-      .getByRole('button', { name: message(locale, 'Workspace.recitersTitle') })
-      .click();
-    panel = page.getByRole('dialog', { name: message(locale, 'Workspace.recitersTitle') });
-  }
-  const meta = surahs[surah - 1] as SurahMeta;
-  const playback = panel.getByRole('region', { name: message(locale, 'Workspace.playback') });
-  await expect(playback).toContainText(locale === 'ar' ? meta.name : meta.transliteration);
-  await playback
-    .getByRole('button', {
-      name: message(locale, 'Workspace.playFrom', { ayah: locale === 'ar' ? '١' : '1' }),
-    })
-    .click();
+  const count = (surahs[surah - 1] as SurahMeta).ayahCount;
+  const button = rangePlay(page, locale);
+  await expect(button).toHaveAccessibleName(span([surah, 1], [surah, count], locale, 'playSpan'));
+  await button.click();
+  // A pointer resting on the bar expands it: leave it folded, as after a press anywhere else.
+  await page.mouse.move(5, 5);
 }
+
+/** The range in the expanded bar (Range.heading). */
+export const rangeSection = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  bar(page).getByRole('region', { name: message(locale, 'Range.heading') });
+
+/** One end of the range: "From" or "To". */
+export const rangeEnd = (page: Page, side: 'from' | 'to', locale: 'en' | 'ar' = 'en') =>
+  rangeSection(page, locale).getByRole('group', { name: message(locale, `Range.${side}`) });
 
 export const READER_READY = 'button[aria-controls$="-settings"]';
 
@@ -111,16 +142,6 @@ export async function openPlayer(page: Page, locale: 'en' | 'ar' = 'en') {
   const panel = moreControls(page, locale);
   await expect(panel).toBeVisible();
   return panel;
-}
-
-/**
- * Waits for the recordings catalog: "Play from here" has joined the Ayah's actions (they won't move
- * under the pointer after this). The default recording, timed, can start at every Ayah.
- */
-export async function catalogReady(page: Page, surah: number, ayah: number) {
-  await expect(
-    page.locator(`#ayah-${surah}-${ayah}`).getByRole('button', { name: 'Play from here' }),
-  ).toBeAttached();
 }
 
 /** Goes to a reciter's page within the site (no reload, so the player plays on). */

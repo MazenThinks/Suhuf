@@ -8,8 +8,6 @@ import {
   itemRange,
   neighborItems,
   partIndexes,
-  scopeItems,
-  scopeRecording,
 } from '@/lib/audio/scope';
 import { type PlayerSession, sanitizeSession, serializeSession } from '@/lib/audio/session';
 import {
@@ -21,8 +19,6 @@ import {
   timingOf,
   validateTimings,
 } from '@/lib/audio/sync';
-import type { Place, Segment } from '@/lib/divisions';
-import type { PlayScope } from '@/lib/preferences';
 import {
   ayahTimingsUrl,
   everyAyahUrl,
@@ -686,8 +682,14 @@ export function enqueue(item: QueueItem) {
   save();
 }
 
-/** What happens when a selection played from the chooser ends. */
+/** What happens when a selection ends: stop, repeat it, or play what follows. */
 export type WhenEnded = 'stop' | 'repeat' | 'continue';
+
+/** What happens when the queue ends, as the player is set now (repeat, "When the queue ends"). */
+export function whenEnded(): WhenEnded {
+  const { repeat, autoAdvance } = get();
+  return repeat === 'surah' ? 'repeat' : autoAdvance ? 'continue' : 'stop';
+}
 
 /**
  * Plays a selection now (Ayahs, a page, a Juz'…), replacing the queue: its items are from
@@ -707,49 +709,6 @@ export function playItems(items: QueueItem[], then: WhenEnded = 'stop') {
   });
   load(first, { autoplay: true });
   save();
-}
-
-/**
- * "Play to the end of…" (spec §4.4): plays from an Ayah to the end of its page, Juz', Hizb or half
- * Hizb, or of its Surah, then stops; or to the end of the Quran, going on Surah after Surah. The
- * queue becomes exactly that; repeat stays as the listener set it. The recording is the listener's
- * if it can play it exactly, else what `alternative` finds (reciters-catalog's
- * recitationForSelection). Returns the recording that plays, or null if none can (nothing plays).
- */
-export function playScope(
-  chosen: Recitation,
-  scope: PlayScope,
-  start: Place,
-  alternative?: (chosen: Recitation, segments: readonly Segment[]) => Recitation | null,
-): Recitation | null {
-  const recitation = scopeRecording(chosen, scope, start, alternative);
-  if (!recitation) return null;
-  const { items, fromAyah } = scopeItems(recitation, scope, start);
-  const first = items[0];
-  if (!first) return null;
-  const state = get();
-  const playing = currentItem(state);
-  set({ autoAdvance: scope === 'quran' });
-  // This whole Surah is already in the player: go to the Ayah without loading the file again.
-  if (
-    fromAyah !== undefined &&
-    items.length === 1 &&
-    playing &&
-    !isPartial(playing) &&
-    playing.surah === first.surah &&
-    playing.recitation.code === recitation.code &&
-    !restored &&
-    state.status !== 'error'
-  ) {
-    set({ queue: [playing], index: 0 });
-    playFromAyah(fromAyah);
-    save();
-    return recitation;
-  }
-  set({ queue: items, index: 0 });
-  load(first, { autoplay: true, fromAyah });
-  save();
-  return recitation;
 }
 
 /** Adds a selection's items to the end of the queue (plays them if nothing is queued). */

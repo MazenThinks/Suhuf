@@ -4,7 +4,6 @@ import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
   bar,
-  catalogReady,
   hydrated,
   message,
   openPlayer,
@@ -54,9 +53,6 @@ test('journey 3: an Ayah bookmarked, the tab closed and opened again: still book
   await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
   await page.goto('/en/quran/67/');
   await hydrated(page);
-  // The recordings catalog has arrived, so "Play from here" has joined each Ayah's actions and the
-  // bookmark won't move under the pointer.
-  await catalogReady(page, 67, 3);
   const ayah = page.locator('#ayah-67-3');
   await ayah.hover();
   const bookmark = ayah.getByRole('button', { name: 'Bookmark' });
@@ -179,7 +175,7 @@ test('the queue saved as a playlist, and a recording bookmarked from the player'
     'aria-pressed',
     'true',
   );
-  await panel.getByRole('button', { name: 'Queue' }).click();
+  await panel.getByRole('button', { name: 'Queue', exact: true }).click();
   await panel.getByRole('button', { name: 'Save as a playlist' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save the queue as a playlist' });
   await dialog.getByLabel('New playlist').fill('Twice');
@@ -238,9 +234,6 @@ test('a backup: saved, loaded again; a file that is not one is refused and chang
   await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
   await page.goto('/en/quran/1/');
   await hydrated(page);
-  // The recordings catalog has arrived, so "Play from here" has joined each Ayah's actions and the
-  // bookmark won't move under the pointer.
-  await catalogReady(page, 1, 5);
   await page.locator('#ayah-1-5').hover();
   await page.locator('#ayah-1-5').getByRole('button', { name: 'Bookmark' }).click();
   await expect(page.locator('#ayah-1-5').getByRole('button', { name: 'Bookmark' })).toHaveAttribute(

@@ -95,8 +95,8 @@ export function ReaderSettings({
         value={quranFont}
         onChange={(value) => update({ quranFont: value })}
         options={[
-          { value: 'scheherazade', label: 'Scheherazade New' },
           { value: 'madina', label: 'DigitalKhatt Madina' },
+          { value: 'scheherazade', label: 'Scheherazade New' },
           { value: 'amiri', label: 'Amiri Quran' },
         ]}
       />

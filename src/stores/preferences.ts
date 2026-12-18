@@ -28,7 +28,6 @@ function pick(state: Preferences): Preferences {
     recitation,
     surahsPanel,
     recitersPanel,
-    playScope,
     showTranslation,
     hints,
   } = state;
@@ -42,7 +41,6 @@ function pick(state: Preferences): Preferences {
     recitation,
     surahsPanel,
     recitersPanel,
-    playScope,
     showTranslation,
     hints,
   };

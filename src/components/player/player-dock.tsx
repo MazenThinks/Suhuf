@@ -9,12 +9,14 @@ import { BookmarkButton } from '@/components/library/bookmark-button';
 import { useLibraryStatus } from '@/components/library/use-library';
 import { canStep, isPartial, itemRange } from '@/lib/audio/scope';
 import { formatNumber, surahName } from '@/lib/format';
-import type { Recitation } from '@/lib/reciters';
+import { useCatalog } from '@/lib/use-catalog';
 import { currentItem, loadEngine, type QueueItem, usePlayer, withEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
-import { PlayChooser } from './play-chooser';
+import { useWorkspace } from '@/stores/workspace';
 import { PlayerBar } from './player-bar';
 import { PlayerControls, type SyncStatus } from './player-controls';
+import { RangeEditor } from './range-editor';
+import { useRangeActions, useRangePlan } from './use-range-plan';
 import { VolumeControl } from './volume-control';
 
 const PlaylistDialog = dynamic(() => import('@/components/library/playlist-dialog'), {
@@ -37,12 +39,14 @@ const SYNC: Record<string, SyncStatus> = {
 
 /**
  * The persistent player (spec §4.4): the floating bar docked at the bottom of every page, which
- * expands in place to show every control (PlayerBar, PlayerControls). Lives in the locale layout,
- * so it never unmounts on navigation; the audio itself lives in the engine module and keeps playing
- * even while a language switch re-mounts this.
+ * expands in place to show every control (PlayerBar, PlayerControls) and the range (RangeEditor).
+ * On a reading page it is there before anything plays, idle, so the range is too. Lives in the
+ * locale layout, so it never unmounts on navigation; the audio itself lives in the engine module
+ * and keeps playing even while a language switch re-mounts this.
  */
 export default function PlayerDock() {
   const t = useTranslations('Player');
+  const tRange = useTranslations('Range');
   const tLibrary = useTranslations('Library');
   const locale = useLocale();
   const libraryStatus = useLibraryStatus();
@@ -71,21 +75,30 @@ export default function PlayerDock() {
   const updatePreferences = usePreferences((s) => s.update);
   const barRef = useRef<HTMLElement>(null);
 
-  // Spec §4.5: for a recording that can't be followed, one that can (the catalog loads only then).
-  const [alternative, setAlternative] = useState<Recitation | null>(null);
-  const unfollowed = state.sync === 'none' || state.sync === 'lost' ? state.item : null;
+  // The catalog, once there is something to play: a recitation, or a reading page (its range).
+  const reading = useWorkspace((s) => s.place !== null);
+  const catalog = useCatalog(Boolean(state.item) || reading);
+  const plan = useRangePlan(catalog);
+  const range = useRangeActions(plan);
+  // Played before the catalog arrived: it plays once it has.
+  const [pending, setPending] = useState(false);
   useEffect(() => {
-    setAlternative(null);
-    if (!unfollowed) return;
-    let live = true;
-    void import('@/lib/reciters-catalog').then((catalog) => {
-      if (live)
-        setAlternative(catalog.followableAlternative(unfollowed.recitation, unfollowed.surah));
-    });
-    return () => {
-      live = false;
-    };
-  }, [unfollowed]);
+    if (pending && plan.chosen) {
+      setPending(false);
+      range.play();
+    }
+  });
+  const playRange = () => {
+    if (!range.play()) setPending(true);
+  };
+  const rangeEditor = <RangeEditor plan={plan} onPlay={playRange} onQueue={range.queue} />;
+
+  // Spec §4.5: for a recording that can't be followed, one that can.
+  const unfollowed = state.sync === 'none' || state.sync === 'lost' ? state.item : null;
+  const alternative =
+    unfollowed && catalog
+      ? catalog.followableAlternative(unfollowed.recitation, unfollowed.surah)
+      : null;
 
   // The saved session, once per visit.
   useEffect(() => {
@@ -128,9 +141,12 @@ export default function PlayerDock() {
     );
   }, [item, title, reciter, t]);
 
+  // Nothing played yet, on a reading page: the bar waits there, idle, with the range.
+  const idle = !item && plan.here !== null;
+
   // Keep page content clear of the docked bar: its row's height, for the spacer and fixed elements.
   // Not its expanded height: expanded, it floats over the page for a moment, and nothing moves.
-  const shown = Boolean(item);
+  const shown = Boolean(item) || idle;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the bar exists only while an item does.
   useLayoutEffect(() => {
     const bar = barRef.current;
@@ -158,7 +174,62 @@ export default function PlayerDock() {
     return () => window.clearTimeout(timer);
   }, [steady]);
 
-  if (!item || !meta) return null;
+  const nameOf = (n: number) => {
+    const m = surahs[n - 1];
+    return m ? surahName(m, locale) : String(n);
+  };
+  if (!item || !meta) {
+    if (!idle) return null;
+    const first = plan.segments[0];
+    const last = plan.segments.at(-1);
+    const startSurah = first?.surah ?? plan.here?.[0] ?? 1;
+    // "Ayahs 3–30", or "Ayah 3 to An-Naba, Ayah 40"; nothing for a whole Surah.
+    const what =
+      !first || !last
+        ? ''
+        : first !== last
+          ? tRange('onward', {
+              from: formatNumber(first.from, locale),
+              surah: nameOf(last.surah),
+              to: formatNumber(last.to, locale),
+            })
+          : first.from > 1 || last.to < (surahs[first.surah - 1]?.ayahCount ?? 0)
+            ? t('ayahRange', {
+                count: last.to - first.from + 1,
+                from: formatNumber(first.from, locale),
+                to: formatNumber(last.to, locale),
+              })
+            : '';
+    const by = plan.using ? plan.using.reciter[locale] : '';
+    return (
+      <>
+        <div aria-hidden="true" style={{ height: 'var(--player-height, 4rem)' }} />
+        <PlayerBar
+          ref={barRef}
+          docked
+          idle
+          quiet
+          title={t('surahTitle', { name: nameOf(startSurah) })}
+          subtitle={[what, by].filter(Boolean).join(' · ')}
+          playing={pending}
+          busy={pending}
+          progress={0}
+          playLabel={
+            first && last
+              ? tRange('playSpan', {
+                  startSurah: nameOf(first.surah),
+                  startAyah: formatNumber(first.from, locale),
+                  endSurah: nameOf(last.surah),
+                  endAyah: formatNumber(last.to, locale),
+                })
+              : undefined
+          }
+          onToggle={() => (pending ? setPending(false) : playRange())}
+          more={rangeEditor}
+        />
+      </>
+    );
+  }
 
   const playing = state.status === 'playing' || state.status === 'loading';
   const busy = state.status === 'loading';
@@ -233,18 +304,11 @@ export default function PlayerDock() {
             ranged={isPartial(item)}
             partOfSelection={Boolean(item.part) || isPartial(item)}
             notice={state.notice === 'cannot-continue' ? t('cannotContinue') : undefined}
-            chooser={
-              <PlayChooser
-                surah={item.surah}
-                ayah={known && state.current !== null ? state.current : from}
-                recitation={item.recitation}
-                onPlay={(items, then) => withEngine((engine) => engine.playItems(items, then))}
-                onQueue={(items) => withEngine((engine) => engine.enqueueItems(items))}
-              />
-            }
+            range={rangeEditor}
             speed={state.speed}
             repeat={state.repeat}
-            autoAdvance={state.autoAdvance}
+            // While the range plays, what follows it is the range's own choice ("After the range").
+            autoAdvance={plan.current ? undefined : state.autoAdvance}
             error={error}
             queue={state.queue.map((q, i) => {
               const m = surahs[q.surah - 1];

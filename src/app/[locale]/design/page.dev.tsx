@@ -145,7 +145,7 @@ export default async function DesignPage({ params }: { params: Params }) {
           <h3 className="text-lg font-semibold">{t('faces')}</h3>
           <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
             <dt className="text-ink-muted">{t('quranFace')}</dt>
-            <dd lang="en">Scheherazade New · Amiri Quran</dd>
+            <dd lang="en">DigitalKhatt New Madina · Scheherazade New · Amiri Quran</dd>
             <dt className="text-ink-muted">{t('uiFace')}</dt>
             <dd lang="en">IBM Plex Sans Arabic · IBM Plex Sans</dd>
           </dl>

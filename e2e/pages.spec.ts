@@ -31,7 +31,7 @@ async function useQuranFace(page: Page, quranFont: string) {
   await page.addInitScript((font) => {
     localStorage.setItem(
       'suhuf.preferences',
-      JSON.stringify({ state: { quranFont: font }, version: 2 }),
+      JSON.stringify({ state: { quranFont: font }, version: 5 }),
     );
   }, quranFont);
 }

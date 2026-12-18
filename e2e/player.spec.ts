@@ -11,8 +11,12 @@ import {
   openReciterPage,
   playerTitle,
   playSurah,
+  rangeEnd,
+  rangePlay,
+  rangeSection,
   savePreferences,
   showReciters,
+  span,
   surahTitle,
 } from './helpers';
 import { mockSources } from './mock-sources';
@@ -45,6 +49,13 @@ const forgetHighlights = (page: Page) =>
 /** Waits until the page has highlighted these Ayahs, in this order, first. */
 const expectHighlights = (page: Page, ids: string[], timeout = 10_000) =>
   expect.poll(async () => (await highlights(page)).slice(0, ids.length), { timeout }).toEqual(ids);
+
+/** Expands the idle bar on a reading page (before anything plays) on its range; its two ends. */
+async function openRange(page: Page, locale: 'en' | 'ar' = 'en') {
+  await openPlayer(page, locale);
+  await expect(rangeSection(page, locale)).toBeVisible();
+  return { from: rangeEnd(page, 'from', locale), to: rangeEnd(page, 'to', locale) };
+}
 
 // Wide enough for the columns beside the text (1440px), where the reader opens the Reciters panel.
 test.use({ viewport: { width: 1440, height: 720 } });
@@ -89,41 +100,42 @@ for (const locale of ['en', 'ar'] as const) {
   });
 }
 
-test('play from here, then repeat that Ayah, step to the next Ayah', async ({ page, context }) => {
+test('a range from an Ayah, then repeat that Ayah, step to the next Ayah', async ({
+  page,
+  context,
+}) => {
   await mockSources(context);
   await savePreferences(context, { ayahDisplay: 'lines' });
   await page.goto('/en/quran/67/');
   await hydrated(page);
   await expect(page.locator('#ayah-67-3')).toContainText('[test]');
-  await page.locator('#ayah-67-3').hover();
-  await page.locator('#ayah-67-3').getByRole('button', { name: 'Play from here' }).click();
+  // Before anything plays, the bar holds the range: from where the reader is to the Surah's end.
+  const { from } = await openRange(page);
+  await from.getByLabel('Ayah', { exact: true }).fill('3');
+  await expect(rangeSection(page)).toContainText(span([67, 3], [67, 30]));
+  await rangeSection(page).getByRole('button', { name: 'Play range', exact: true }).click();
   // Straight to Ayah 3: nothing before it is highlighted, not even for a moment.
   await expectHighlights(page, ['ayah-67-3']);
 
   const panel = moreControls(page);
-  await openPlayer(page);
   await panel.getByRole('button', { name: 'Repeat: off' }).click();
   await panel.getByRole('button', { name: 'Repeat: this Ayah' }).waitFor();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-
-  // Ayah 5 runs 5.0–5.8 s: for 2.5 s the recitation must keep coming back to it.
-  await page.locator('#ayah-67-5').hover();
-  await page.locator('#ayah-67-5').getByRole('button', { name: 'Play from here' }).click();
-  await expect(page.locator('#ayah-67-5')).toHaveAttribute('aria-current', 'true');
+  // An Ayah runs 0.8 s (n.0–n.8 s): for 2.5 s the recitation must keep coming back to it.
+  const repeated = await currentId(page);
+  expect(repeated).toMatch(/^ayah-67-[34]$/);
   await forgetHighlights(page);
   await page.waitForTimeout(2500);
   expect(await highlights(page)).toEqual([]);
-  expect(await currentId(page)).toBe('ayah-67-5');
+  expect(await currentId(page)).toBe(repeated);
 
   // Next Ayah moves the repeat along with it.
-  await openPlayer(page);
+  const next = `ayah-67-${Number(repeated?.split('-')[2]) + 1}`;
   await panel.getByRole('button', { name: 'Next Ayah' }).click();
-  await expect(page.locator('#ayah-67-6')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator(`#${next}`)).toHaveAttribute('aria-current', 'true');
   await forgetHighlights(page);
   await page.waitForTimeout(2000);
   expect(await highlights(page)).toEqual([]);
-  expect(await currentId(page)).toBe('ayah-67-6');
+  expect(await currentId(page)).toBe(next);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 });
@@ -140,10 +152,6 @@ test('a VBR recording is followed from its start only, and says so when a move l
   await hydrated(page);
   await showReciters(page);
   await expect(yourReciter(page)).toContainText('Abdullah Al-Johany');
-  const first = page.locator('#ayah-112-1');
-  await first.hover();
-  await expect(first.getByRole('button', { name: 'Copy' })).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Play from here' })).toHaveCount(0);
 
   // The Reciters column says how this recording is followed; one recording, nothing to choose.
   const reciters = page.locator('#reciters-panel');
@@ -178,7 +186,7 @@ test('a VBR recording is followed from its start only, and says so when a move l
   expect(problems).toEqual([]);
 });
 
-test('a recording without timings says so, offers no play-from-here, and switches in one press', async ({
+test('a recording without timings says so, and switches in one press', async ({
   page,
   context,
 }) => {
@@ -190,13 +198,9 @@ test('a recording without timings says so, offers no play-from-here, and switche
   await hydrated(page);
   await showReciters(page);
   await expect(yourReciter(page)).toContainText('Mohammed Siddiq Al-Minshawi');
-  const first = page.locator('#ayah-112-1');
-  await first.hover();
-  await expect(first.getByRole('button', { name: 'Copy' })).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Play from here' })).toHaveCount(0);
 
   await playSurah(page, 112);
-  const notice = page.getByText(message('en', 'Player.syncUnavailable'));
+  const notice = page.locator('main').getByText(message('en', 'Player.syncUnavailable'));
   await expect(notice).toBeVisible();
   await page.waitForTimeout(2000);
   expect(await highlights(page)).toEqual([]);
@@ -349,7 +353,7 @@ test('the queue: add a Surah, reorder, remove', async ({ page, context }) => {
 
   await openPlayer(page);
   const panel = moreControls(page);
-  await panel.getByRole('button', { name: 'Queue' }).click();
+  await panel.getByRole('button', { name: 'Queue', exact: true }).click();
   const items = panel.getByRole('listitem');
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toHaveAttribute('aria-current', 'true');
@@ -461,6 +465,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/en/quran/112/');
     await hydrated(page);
+    // Idle, before anything plays: folded, then open on the range.
+    await expect(rangePlay(page)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await openRange(page);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
     await playSurah(page, 112);
     await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
     await bar(page).getByRole('button', { name: 'Pause' }).click();
@@ -468,10 +478,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
     await expectNoAxeViolations(page);
     await openPlayer(page);
-    await moreControls(page).getByRole('button', { name: 'Queue' }).click();
-    await expectNoAxeViolations(page);
-    await moreControls(page).getByRole('button', { name: 'Choose what to play' }).click();
-    await expect(moreControls(page).getByLabel('From Ayah')).toBeVisible();
+    await moreControls(page).getByRole('button', { name: 'Queue', exact: true }).click();
+    await expect(rangeEnd(page, 'from').getByLabel('Ayah', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 }
@@ -534,7 +542,7 @@ test('the bar expands in place on hover, on keyboard focus and on a press; Escap
   await page.mouse.move(5, 5);
   await page.waitForTimeout(600);
   await expect(title).toHaveAttribute('aria-expanded', 'true');
-  await more.getByRole('button', { name: 'Queue' }).click();
+  await more.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(more.getByRole('listitem')).toHaveCount(1);
   // (An empty stretch of the header.)
   await page.getByRole('banner').click({ position: { x: 900, y: 25 } });
@@ -581,34 +589,16 @@ test.describe('on a touch screen', () => {
 });
 
 /* ------------------------------------------------------------------------------------------ */
-/* Choosing what to play: Ayahs, divisions of the Quran, and what happens when they end        */
+/* The range: where playing starts and stops, and what happens when it ends                    */
 /* ------------------------------------------------------------------------------------------ */
 
-const chooser = (page: Page, locale: 'en' | 'ar' = 'en') =>
-  page.getByRole('form', { name: message(locale, 'PlayChooser.heading') });
-
-/**
- * The chooser lives in the full player (the reader has the Reciters column's range picker): start
- * the Surah, pause it, and open the chooser there. Nothing it highlighted so far is kept.
- */
-async function openChooser(page: Page, surah: number, locale: 'en' | 'ar' = 'en') {
-  await playSurah(page, surah, locale);
-  // (A recording without timings highlights nothing: wait for the bar instead.)
-  await expect(bar(page)).toContainText(surahTitle(locale, surah), { timeout: 10_000 });
-  await bar(page)
-    .getByRole('button', { name: message(locale, 'Player.pause') })
+const playRange = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  rangeSection(page, locale)
+    .getByRole('button', { name: message(locale, 'Range.play'), exact: true })
     .click();
-  await forgetHighlights(page);
-  await openPlayer(page, locale);
-  await moreControls(page, locale)
-    .getByRole('button', { name: message(locale, 'Player.choose') })
-    .click();
-  await expect(chooser(page, locale)).toBeVisible();
-  return chooser(page, locale);
-}
 
 for (const locale of ['en', 'ar'] as const) {
-  test(`(${locale}) Ayahs of a Surah play alone, from the first to the last, then stop`, async ({
+  test(`(${locale}) a range of Ayahs plays alone, from the first to the last, then stops`, async ({
     page,
     context,
   }) => {
@@ -616,29 +606,23 @@ for (const locale of ['en', 'ar'] as const) {
     await mockSources(context);
     await page.goto(`/${locale}/quran/67/`);
     await hydrated(page);
-    const form = await openChooser(page, 67, locale);
+    const { from, to } = await openRange(page, locale);
+    const ayah = message(locale, 'Range.ayahLabel');
     // Typed in either set of digits.
-    await form
-      .getByLabel(message(locale, 'PlayChooser.fromLabel'))
-      .fill(locale === 'ar' ? '٣' : '3');
-    await form.getByLabel(message(locale, 'PlayChooser.toLabel')).fill(locale === 'ar' ? '٥' : '5');
-    const name = locale === 'ar' ? 'الملك' : 'Al-Mulk';
-    const [three, five] = locale === 'ar' ? ['٣', '٥'] : ['3', '5'];
-    await expect(form).toContainText(
-      message(locale, 'PlayChooser.span', {
-        startSurah: name,
-        startAyah: three,
-        endSurah: name,
-        endAyah: five,
+    await from.getByLabel(ayah, { exact: true }).fill(locale === 'ar' ? '٣' : '3');
+    await to.getByLabel(message(locale, 'Range.kindLabel')).selectOption('ayah');
+    await to.getByLabel(ayah, { exact: true }).fill(locale === 'ar' ? '٥' : '5');
+    await expect(rangeSection(page, locale)).toContainText(span([67, 3], [67, 5], locale));
+    // Until the listener picks otherwise, a range they set stops at its end.
+    await expect(
+      rangeSection(page, locale).getByRole('radio', {
+        name: message(locale, 'Range.endings.stop'),
       }),
-    );
-    await form
-      .getByRole('button', { name: message(locale, 'PlayChooser.play'), exact: true })
-      .click();
+    ).toBeChecked();
+    await playRange(page, locale);
 
     await page.keyboard.press('Escape');
-    // Ayah 3 first (no Bismillah: it belongs to Ayah 1), then 4 and 5, then it stops: "Stop" is
-    // what the chooser does when a selection ends, unless the listener picks otherwise.
+    // Ayah 3 first (no Bismillah: it belongs to Ayah 1), then 4 and 5, then it stops.
     await expectHighlights(page, ['ayah-67-3', 'ayah-67-4', 'ayah-67-5']);
     await expect(bar(page)).toContainText(locale === 'ar' ? 'الآيات ٣–٥' : 'Ayahs 3–5');
     await expect
@@ -648,7 +632,7 @@ for (const locale of ['en', 'ar'] as const) {
     expect(await highlights(page)).toEqual(['ayah-67-3', 'ayah-67-4', 'ayah-67-5']);
     await expect(page.locator('main [aria-current="true"]')).toHaveCount(0);
 
-    // Play again: the selection starts over.
+    // Play again: the range starts over.
     await forgetHighlights(page);
     await bar(page)
       .getByRole('button', { name: message(locale, 'Player.play'), exact: true })
@@ -665,13 +649,14 @@ test('repeat: two Ayahs again and again; the seek bar covers only them', async (
   await mockSources(context);
   await page.goto('/en/quran/67/');
   await hydrated(page);
-  const form = await openChooser(page, 67);
-  await form.getByLabel('From Ayah').fill('3');
-  await form.getByLabel('To Ayah').fill('4');
-  await form.getByText('Repeat it', { exact: true }).click();
-  await form.getByRole('button', { name: 'Play', exact: true }).click();
+  const { from, to } = await openRange(page);
+  await from.getByLabel('Ayah', { exact: true }).fill('3');
+  await to.getByLabel('Kind').selectOption('ayah');
+  await to.getByLabel('Ayah', { exact: true }).fill('4');
+  await rangeSection(page).getByText('Repeat it', { exact: true }).click();
+  await playRange(page);
   await expectHighlights(page, ['ayah-67-3', 'ayah-67-4', 'ayah-67-3', 'ayah-67-4'], 15_000);
-  const panel = moreControls(page);
+  const panel = await openPlayer(page);
   await expect(panel.getByRole('button', { name: 'Repeat: this selection' })).toBeVisible();
   // Mocked timings: Ayah 3 starts at 3 s, Ayah 4 ends at 4.8 s.
   await expect(panel.getByRole('slider', { name: 'Position' })).toHaveAttribute('max', '1');
@@ -686,33 +671,34 @@ test('a page that spans two Surahs: queued one item per Surah, played in order, 
   await mockSources(context);
   await page.goto('/en/quran/62/');
   await hydrated(page);
-  const form = await openChooser(page, 62);
-  await form.getByLabel('Play', { exact: true }).selectOption('page');
+  const { from, to } = await openRange(page);
+  await from.getByLabel('Kind').selectOption('page');
   // Page 554 of the Madina Mushaf: Al-Jumu'a 9 to Al-Munaafiqoon 4 (Tanzil's metadata).
-  await form.getByLabel('Page').fill('554');
-  await expect(form).toContainText("From Al-Jumu'a, Ayah 9, to Al-Munaafiqoon, Ayah 4");
-  await expect(form).toContainText('2 Surahs');
-  await form.getByRole('button', { name: 'Play', exact: true }).click();
+  await from.getByLabel('Page').fill('554');
+  // The Surah's end, as a page: the page it ends on.
+  await to.getByLabel('Kind').selectOption('page');
+  await expect(to.getByLabel('Page')).toHaveValue('554');
+  await expect(rangeSection(page)).toContainText(`${span([62, 9], [63, 4])} · 7 Ayahs`);
+  await playRange(page);
   await expectHighlights(page, ['ayah-62-9', 'ayah-62-10', 'ayah-62-11']);
 
   // Ayah 11 is the Surah's last: this item plays to the end of its file (here, the mock's silence).
-  const panel = moreControls(page);
+  const panel = await openPlayer(page);
   await panel.getByRole('slider', { name: 'Position' }).press('End');
   // Then Al-Munaafiqoon from its start, Bismillah included, to Ayah 4, and no further.
   await expect(bar(page)).toContainText('Surah Al-Munaafiqoon', { timeout: 10_000 });
-  await expect(bar(page)).toContainText('Page 554 · Ayahs 1–4');
-  await panel.getByRole('button', { name: 'Choose what to play' }).click();
+  await expect(bar(page)).toContainText('Your range · Ayahs 1–4');
   await panel.getByRole('button', { name: 'Queue', exact: true }).click();
   const items = panel.getByRole('listitem');
   await expect(items).toHaveCount(2);
-  await expect(items.nth(0)).toContainText('Page 554 · Ayahs 9–11');
+  await expect(items.nth(0)).toContainText('Your range · Ayahs 9–11');
   await expect(panel.getByRole('button', { name: 'Repeat: off' })).toBeVisible();
   await expect.poll(async () => (await mediaState(page)).state, { timeout: 15_000 }).toBe('paused');
   await expect(items).toHaveCount(2);
   expect(problems).toEqual([]);
 });
 
-test('a recording that cannot start at an Ayah: the chooser says which one plays instead', async ({
+test('a recording that cannot start at an Ayah: the range says which one plays instead', async ({
   page,
   context,
 }) => {
@@ -721,22 +707,28 @@ test('a recording that cannot start at an Ayah: the chooser says which one plays
   await savePreferences(context, { recitation: 'muhammad-minshawi/r3' });
   await page.goto('/en/quran/67/');
   await hydrated(page);
-  const form = await openChooser(page, 67);
-  const status = form.getByRole('status');
-  await form.getByLabel('Play', { exact: true }).selectOption('surah');
-  await expect(status).toHaveText('Recited by Mohammed Siddiq Al-Minshawi');
-  await form.getByLabel('Play', { exact: true }).selectOption('ayahs');
-  await form.getByLabel('From Ayah').fill('3');
-  await form.getByLabel('To Ayah').fill('5');
-  await expect(status).toHaveText(
-    "This recording (Mohammed Siddiq Al-Minshawi, Teaching (Muallim)) can't start or stop at an Ayah of Surah Al-Mulk, so this selection plays with Mohammed Siddiq Al-Minshawi, Murattal.",
+  const { from, to } = await openRange(page);
+  const section = rangeSection(page);
+  // The whole Surah, which it has: nothing to say, and the bar names it.
+  await expect(section).toContainText(span([67, 1], [67, 30]));
+  await expect(section).not.toContainText('This recording');
+  await expect(bar(page)).toContainText('Mohammed Siddiq Al-Minshawi');
+  await from.getByLabel('Ayah', { exact: true }).fill('3');
+  await to.getByLabel('Kind').selectOption('ayah');
+  await to.getByLabel('Ayah', { exact: true }).fill('5');
+  await expect(section).toContainText(
+    message('en', 'Range.notExact', {
+      reciter: 'Mohammed Siddiq Al-Minshawi, Teaching (Muallim)',
+      surah: 'Al-Mulk',
+      other: 'Mohammed Siddiq Al-Minshawi, Murattal',
+    }),
   );
-  await form.getByRole('button', { name: 'Play', exact: true }).click();
+  await playRange(page);
   await expectHighlights(page, ['ayah-67-3']);
   await expect(bar(page)).toContainText('Ayahs 3–5 · Mohammed Siddiq Al-Minshawi');
 });
 
-test('a VBR recording plays Ayahs that start with its file, and no others', async ({
+test('a VBR recording plays a range that starts with its file, and stops, saying why, where it cannot play what follows', async ({
   page,
   context,
 }) => {
@@ -744,50 +736,31 @@ test('a VBR recording plays Ayahs that start with its file, and no others', asyn
   await savePreferences(context, { recitation: 'abdullah-juhani/r1' });
   await page.goto('/en/quran/67/');
   await hydrated(page);
-  const form = await openChooser(page, 67);
-  const status = form.getByRole('status');
-  await form.getByLabel('From Ayah').fill('1');
-  await form.getByLabel('To Ayah').fill('2');
-  await expect(status).toHaveText('Recited by Abdullah Al-Johany');
-  await form.getByLabel('To Ayah').fill('5');
-  await form.getByLabel('From Ayah').fill('3');
-  await expect(status).toHaveText(
-    /^This recording \(Abdullah Al-Johany\) can't start or stop at an Ayah/,
-  );
-  await form.getByLabel('From Ayah').fill('1');
-  await form.getByLabel('To Ayah').fill('2');
-  await form.getByRole('button', { name: 'Play', exact: true }).click();
+  const { from, to } = await openRange(page);
+  const section = rangeSection(page);
+  const inexact = /This recording \(Abdullah Al-Johany\) can't start or stop at an Ayah/;
+  await to.getByLabel('Kind').selectOption('ayah');
+  await to.getByLabel('Ayah', { exact: true }).fill('2');
+  await expect(section).toContainText(span([67, 1], [67, 2]));
+  await expect(section).not.toContainText(inexact);
+  await to.getByLabel('Ayah', { exact: true }).fill('5');
+  await from.getByLabel('Ayah', { exact: true }).fill('3');
+  await expect(section).toContainText(inexact);
+  await from.getByLabel('Ayah', { exact: true }).fill('1');
+  await to.getByLabel('Ayah', { exact: true }).fill('2');
+  await expect(section).not.toContainText(inexact);
+  await section.getByText('Play what follows', { exact: true }).click();
+  await playRange(page);
   // From the file's start: the Bismillah, Ayah 1, Ayah 2, and the end found from the timings.
   await expectHighlights(page, ['bismillah-67', 'ayah-67-1', 'ayah-67-2']);
-  await expect.poll(async () => (await mediaState(page)).state, { timeout: 10_000 }).toBe('paused');
-  expect(await highlights(page)).toEqual(['bismillah-67', 'ayah-67-1', 'ayah-67-2']);
-});
-
-test('continuous playback stops, and says why, where the recording cannot play what follows', async ({
-  page,
-  context,
-}) => {
-  await mockSources(context);
-  await savePreferences(context, { recitation: 'muhammad-minshawi/r3' });
-  await page.goto('/en/quran/1/');
-  await hydrated(page);
-  const form = await openChooser(page, 1);
-  await form.getByLabel('Play', { exact: true }).selectOption('page');
-  await form.getByLabel('Page').fill('1');
-  await expect(form.getByRole('status')).toHaveText('Recited by Mohammed Siddiq Al-Minshawi');
-  await form.getByText('Play what follows', { exact: true }).click();
-  await form.getByRole('button', { name: 'Play', exact: true }).click();
-  const panel = moreControls(page);
-  await panel.getByRole('button', { name: 'Choose what to play' }).click();
-  await expect(panel.getByRole('radio', { name: 'Play what follows' })).toBeChecked();
-  // Page 2 begins Al-Baqarah and ends at Ayah 5: this recording can't stop there.
-  const seek = panel.getByRole('slider', { name: 'Position' });
-  await expect(seek).toBeEnabled();
-  await seek.press('End');
-  await expect(
-    panel.getByText("Stopped: this recording can't play what follows exactly."),
-  ).toBeVisible({
-    timeout: 10_000,
-  });
+  // What follows (Ayah 3 onward) would start inside the file: it stops there, and says so.
+  await expect(bar(page)).toContainText(
+    "Stopped: this recording can't play what follows exactly.",
+    { timeout: 10_000 },
+  );
   expect((await mediaState(page)).state).toBe('paused');
+  expect(await highlights(page)).toEqual(['bismillah-67', 'ayah-67-1', 'ayah-67-2']);
+  // The range keeps what the listener chose to happen after it.
+  await openPlayer(page);
+  await expect(section.getByRole('radio', { name: 'Play what follows' })).toBeChecked();
 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   canPlaySegment,
   canStep,
+  endAt,
+  endPlace,
   followingSelection,
   inItem,
   isPartial,
@@ -11,13 +13,10 @@ import {
   precedingSelection,
   RANGE_KINDS,
   rangeCount,
+  rangeFrom,
   rangeSelection,
-  scopeItems,
-  scopeRecording,
-  scopeSelection,
   selectionItems,
   selectionSegments,
-  skippedSurahs,
   unplayableSegments,
 } from '@/lib/audio/scope';
 import { sanitizeSession, serializeSession } from '@/lib/audio/session';
@@ -190,72 +189,24 @@ describe('the saved session', () => {
   });
 });
 
-describe('play to the end of…', () => {
-  const segments = (scope: Parameters<typeof scopeSelection>[0], start: [number, number]) =>
-    selectionSegments(scopeSelection(scope, start));
-
-  it('a division: from the place to where Tanzil ends it, across Surahs when it goes on', () => {
-    // Page 42 is Al-Baqarah 253–256; page 554 is Al-Jumu'ah 9 to Al-Munafiqun 4.
-    expect(segments('page', [2, 254])).toEqual([{ surah: 2, from: 254, to: 256 }]);
-    expect(segments('page', [62, 10])).toEqual([
-      { surah: 62, from: 10, to: 11 },
-      { surah: 63, from: 1, to: 4 },
-    ]);
-    // Juz' 2 ends at Al-Baqarah 252; Hizb 5 and its first half begin at 253.
-    expect(segments('juz', [2, 250])).toEqual([{ surah: 2, from: 250, to: 252 }]);
-    const hizb5 = unitBounds('hizb', 5);
-    expect(segments('hizb', [2, 253])).toEqual(segmentsBetween([2, 253], hizb5?.end ?? [2, 253]));
-    expect(segments('half', [2, 253])).toEqual([{ surah: 2, from: 253, to: 271 }]);
-    expect(segments('surah', [2, 255])).toEqual([{ surah: 2, from: 255, to: 286 }]);
-    expect(segments('quran', [2, 255])).toEqual([{ surah: 2, from: 255, to: 286 }]);
-  });
-
-  it('the Surah and the Quran: the whole Surah from the Ayah; a division: one part, per Surah', () => {
-    expect(scopeItems(timed, 'surah', [2, 255])).toEqual({
-      items: [{ recitation: timed, surah: 2 }],
-      fromAyah: 255,
-    });
-    expect(scopeItems(timed, 'quran', [2, 1])).toEqual({
-      items: [{ recitation: timed, surah: 2 }],
-    });
-    const { items, fromAyah } = scopeItems(timed, 'page', [62, 10]);
-    expect(fromAyah).toBeUndefined();
-    expect(items.map(({ surah, from, to }) => ({ surah, from, to }))).toEqual([
-      { surah: 62, from: 10, to: 11 },
-      { surah: 63, from: 1, to: 4 },
-    ]);
-    expect(items[0]?.part).toMatchObject({ unit: 'page', n: 554 });
-    expect(items[1]?.part?.key).toBe(items[0]?.part?.key);
-  });
-
-  it("the listener's recording when it can play it exactly, else the alternative, else none", () => {
-    expect(scopeRecording(timed, 'page', [2, 254])).toBe(timed);
-    // Whole Surahs only: the Surah from its start, but no page.
-    expect(scopeRecording(plain, 'surah', [2, 1])).toBe(plain);
-    expect(scopeRecording(plain, 'page', [2, 1])).toBeNull();
-    expect(scopeRecording(plain, 'page', [2, 1], () => timed)).toBe(timed);
-    // VBR: from a file's start only.
-    expect(scopeRecording(vbr, 'page', [2, 1])).toBe(vbr);
-    expect(scopeRecording(vbr, 'quran', [2, 255], () => null)).toBeNull();
-    expect(scopeRecording(perAyah, 'juz', [2, 200])).toBe(perAyah);
-    // A Surah the recording doesn't have.
-    expect(scopeRecording(partialCollection, 'page', [62, 10], () => timed)).toBe(timed);
-  });
-
-  it('to the end of the Quran skips the Surahs the recording does not have, and says how many', () => {
-    expect(skippedSurahs(timed, 2)).toBe(0);
-    expect(skippedSurahs(partialCollection, 2)).toBe(75);
-    expect(skippedSurahs(partialCollection, 100)).toBe(0);
-  });
-});
-
-describe('a range the listener chooses', () => {
-  it('runs from where one division or Surah begins to where another ends', () => {
+describe('a range the listener sets', () => {
+  it("each end of its own kind: an Ayah, a Surah, a page, a Juz', a Hizb or a half Hizb", () => {
+    // From page 42 (Al-Baqarah 253) to the end of Juz' 3.
     const range = rangeSelection({ kind: 'page', n: 42 }, { kind: 'juz', n: 3 });
     expect(range).toEqual({ kind: 'range', from: [2, 253], to: unitBounds('juz', 3)?.end });
     expect(selectionSegments(range ?? { kind: 'surah', surah: 1 })).toEqual(
       segmentsBetween([2, 253], unitBounds('juz', 3)?.end ?? [2, 253]),
     );
+    // From the reader's page through two more Surahs: page 554 (Al-Jumu'ah 9) to Surah 64's end.
+    expect(rangeSelection({ kind: 'page', n: 554 }, { kind: 'surah', n: 64 })).toEqual({
+      kind: 'range',
+      from: [62, 9],
+      to: [64, 18],
+    });
+    // An Ayah to an Ayah, across Surahs.
+    expect(
+      rangeSelection({ kind: 'ayah', surah: 67, ayah: 3 }, { kind: 'ayah', surah: 68, ayah: 5 }),
+    ).toEqual({ kind: 'range', from: [67, 3], to: [68, 5] });
     expect(rangeSelection({ kind: 'surah', n: 112 }, { kind: 'surah', n: 114 })).toEqual({
       kind: 'range',
       from: [112, 1],
@@ -268,45 +219,96 @@ describe('a range the listener chooses', () => {
     });
   });
 
-  it("counts each kind the panel offers, half Hizb included, from Tanzil's divisions", () => {
-    expect(RANGE_KINDS.map(rangeCount)).toEqual([604, 30, 60, 120, 114]);
+  it("starts where its first division begins and stops where its last ends, from Tanzil's divisions", () => {
+    expect(endPlace({ kind: 'juz', n: 2 }, 'start')).toEqual([2, 142]);
+    expect(endPlace({ kind: 'juz', n: 2 }, 'end')).toEqual([2, 252]);
+    expect(endPlace({ kind: 'surah', n: 2 }, 'end')).toEqual([2, 286]);
+    expect(endPlace({ kind: 'ayah', surah: 2, ayah: 255 }, 'end')).toEqual([2, 255]);
     // Half Hizb 2 is quarters 3 and 4: Al-Baqarah 44 to 74 (Hizb 2 begins at 75).
     expect(rangeSelection({ kind: 'half', n: 1 }, { kind: 'half', n: 2 })).toEqual({
       kind: 'range',
       from: [1, 1],
       to: [2, 74],
     });
-    expect(rangeSelection({ kind: 'half', n: 120 }, { kind: 'half', n: 120 })).toEqual({
-      kind: 'range',
-      from: unitBounds('half', 120)?.start,
-      to: [114, 6],
-    });
-    expect(rangeSelection({ kind: 'half', n: 121 }, { kind: 'half', n: 121 })).toBeNull();
+    expect((['surah', 'page', 'juz', 'hizb', 'half'] as const).map(rangeCount)).toEqual([
+      114, 604, 30, 60, 120,
+    ]);
+    expect(RANGE_KINDS).toEqual(['ayah', 'surah', 'page', 'juz', 'hizb', 'half']);
   });
 
-  it('refuses an end before its start, or a division that does not exist', () => {
+  it('an end of another kind is the one that holds the same place', () => {
+    expect(endAt('page', [62, 9])).toEqual({ kind: 'page', n: 554 });
+    expect(endAt('juz', [2, 142])).toEqual({ kind: 'juz', n: 2 });
+    expect(endAt('surah', [62, 9])).toEqual({ kind: 'surah', n: 62 });
+    expect(endAt('ayah', [62, 9])).toEqual({ kind: 'ayah', surah: 62, ayah: 9 });
+  });
+
+  it('until the listener sets one, it runs from where they read to the end of that Surah', () => {
+    const { from, to } = rangeFrom([67, 3]);
+    expect(rangeSelection(from, to)).toEqual({ kind: 'range', from: [67, 3], to: [67, 30] });
+    // From Ayah 1: the whole Surah, one item as any Surah played whole.
+    const whole = rangeFrom([112, 1]);
+    const selection = rangeSelection(whole.from, whole.to);
+    if (!selection) throw new Error('no range');
+    expect(selectionItems(timed, selection)).toEqual([{ recitation: timed, surah: 112 }]);
+  });
+
+  it('refuses an end before its start, or one that does not exist', () => {
     expect(rangeSelection({ kind: 'juz', n: 3 }, { kind: 'page', n: 42 })).not.toBeNull();
     expect(rangeSelection({ kind: 'juz', n: 4 }, { kind: 'page', n: 42 })).toBeNull();
     expect(rangeSelection({ kind: 'page', n: 605 }, { kind: 'page', n: 605 })).toBeNull();
     expect(rangeSelection({ kind: 'surah', n: 0 }, { kind: 'surah', n: 2 })).toBeNull();
+    expect(rangeSelection({ kind: 'half', n: 121 }, { kind: 'half', n: 121 })).toBeNull();
+    expect(
+      rangeSelection({ kind: 'ayah', surah: 112, ayah: 5 }, { kind: 'surah', n: 114 }),
+    ).toBeNull();
   });
 
-  it('queues one item per Surah, as one selection with nothing before or after it', () => {
-    const range = rangeSelection({ kind: 'surah', n: 112 }, { kind: 'surah', n: 114 });
+  it('queues one item per Surah, as one selection; what follows plays on from its last Ayah', () => {
+    const range = rangeSelection(
+      { kind: 'ayah', surah: 112, ayah: 2 },
+      { kind: 'ayah', surah: 114, ayah: 3 },
+    );
     if (!range) throw new Error('no range');
     const items = selectionItems(timed, range);
-    expect(items.map((item) => item.surah)).toEqual([112, 113, 114]);
+    expect(items.map(({ surah, from, to }) => ({ surah, from, to }))).toEqual([
+      { surah: 112, from: 2, to: 4 },
+      { surah: 113, from: undefined, to: undefined },
+      { surah: 114, from: 1, to: 3 },
+    ]);
     expect(new Set(items.map((item) => item.part?.key)).size).toBe(1);
     expect(items[0]?.part).toMatchObject({ unit: 'range', n: 0 });
     expect(partIndexes(items, 1)).toEqual([0, 2]);
-    const last = items[2];
-    if (!last) throw new Error('no item');
-    expect(followingSelection(last)).toBeNull();
-    expect(precedingSelection(items[0] as QueueItem)).toBeNull();
+    // "When the queue ends: play what follows": the rest of An-Nas; before it, Al-Ikhlas' Surah.
+    expect(followingSelection(items[2] as QueueItem)).toEqual({
+      kind: 'ayahs',
+      surah: 114,
+      from: 4,
+      to: 6,
+    });
+    expect(precedingSelection(items[0] as QueueItem)).toEqual({ kind: 'surah', surah: 111 });
+    // In one Surah, a range is that Surah's Ayahs, as any other.
+    const one = rangeSelection({ kind: 'ayah', surah: 67, ayah: 3 }, { kind: 'surah', n: 67 });
+    if (!one) throw new Error('no range');
+    expect(selectionItems(timed, one)).toEqual([{ recitation: timed, surah: 67, from: 3, to: 30 }]);
     // The saved session keeps the range's part.
     const restored = sanitizeSession(
       JSON.parse(serializeSession({ queue: items, index: 1 } as never)),
     );
     expect(restored?.queue?.[1]?.part).toMatchObject({ unit: 'range', n: 0 });
+  });
+
+  it('which recordings can play it exactly', () => {
+    const page = selectionSegments(
+      rangeSelection({ kind: 'page', n: 42 }, { kind: 'page', n: 42 }) ?? {
+        kind: 'surah',
+        surah: 1,
+      },
+    );
+    expect(unplayableSegments(timed, page)).toEqual([]);
+    expect(unplayableSegments(perAyah, page)).toEqual([]);
+    // Whole Surahs only, or VBR from a file's start only: not from the middle of Al-Baqarah.
+    expect(unplayableSegments(plain, page)).toHaveLength(1);
+    expect(unplayableSegments(vbr, page)).toHaveLength(1);
   });
 });

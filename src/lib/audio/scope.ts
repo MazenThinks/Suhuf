@@ -10,7 +10,6 @@ import {
   unitOf,
   unitSegments,
 } from '@/lib/divisions';
-import type { PlayScope } from '@/lib/preferences';
 import {
   adjacentSurah,
   canFindAyah,
@@ -21,17 +20,18 @@ import {
 import type { Part, QueueItem } from '@/stores/player';
 
 /**
- * What the player plays (spec §4.4): a whole Surah, Ayahs of a Surah, or a division of the Quran
- * (a page, a Juz', a Hizb…), queued as one item per Surah. Pure functions; the engine applies them.
+ * What the player plays (spec §4.4): a whole Surah, Ayahs of a Surah, a division of the Quran (a
+ * page, a Juz', a Hizb…), or a range the listener sets from one place to another, queued as one item
+ * per Surah. Pure functions; the engine applies them.
  */
 
 /** Something to play, before it becomes queue items. */
 export type Selection =
   | { kind: 'surah'; surah: number }
   | { kind: 'ayahs'; surah: number; from: number; to: number }
-  /** A division; with `from`, only from that place in it to its end. */
-  | { kind: 'unit'; unit: Unit; n: number; from?: Place }
-  /** A range the listener chose: from the start of one division or Surah to the end of another. */
+  /** A division of the Quran. */
+  | { kind: 'unit'; unit: Unit; n: number }
+  /** A range the listener set (rangeSelection): from one Ayah to another, across Surahs. */
   | { kind: 'range'; from: Place; to: Place };
 
 /** The Ayahs of an item: `from`..`to` of a Surah of `count` Ayahs. */
@@ -72,11 +72,8 @@ export function selectionSegments(selection: Selection): Segment[] {
       return [{ surah: selection.surah, from: 1, to: ayahCountOf(selection.surah) }];
     case 'ayahs':
       return [{ surah: selection.surah, from: selection.from, to: selection.to }];
-    case 'unit': {
-      if (!selection.from) return unitSegments(selection.unit, selection.n);
-      const bounds = unitBounds(selection.unit, selection.n);
-      return bounds ? segmentsBetween(selection.from, bounds.end) : [];
-    }
+    case 'unit':
+      return unitSegments(selection.unit, selection.n);
     case 'range':
       return comesAfter(selection.from, selection.to)
         ? []
@@ -87,30 +84,70 @@ export function selectionSegments(selection: Selection): Segment[] {
 /** Whether place `a` comes after place `b` in the Mushaf. */
 const comesAfter = (a: Place, b: Place) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
 
-/** The kinds of division a range can start or end with ("From [Page 10] to [Juz' 3]"). */
-export const RANGE_KINDS = ['page', 'juz', 'hizb', 'half', 'surah'] as const;
+/**
+ * The kinds of place a range can start or end at (spec §4.4, the owner's sixth pass): an Ayah, a
+ * Surah, or one of Tanzil's divisions. Each end has its own kind: "from page 554 to the end of
+ * Surah 64", "from Al-Mulk 3 to the end of Juz' 29".
+ */
+export const RANGE_KINDS = ['ayah', 'surah', 'page', 'juz', 'hizb', 'half'] as const;
 export type RangeKind = (typeof RANGE_KINDS)[number];
-export type RangeEnd = { kind: RangeKind; n: number };
+/** The kinds that are numbered divisions (or Surahs), chosen by number. */
+export type NumberedKind = Exclude<RangeKind, 'ayah'>;
 
-/** How many of a kind there are: 604 pages, 30 Juz', 60 Hizb, 120 half Hizb, 114 Surahs. */
-export const rangeCount = (kind: RangeKind) => (kind === 'surah' ? 114 : unitCount(kind));
+/** One end of a range: an Ayah of a Surah, or a numbered Surah or division. */
+export type RangeEnd =
+  | { kind: 'ayah'; surah: number; ayah: number }
+  | { kind: NumberedKind; n: number };
+
+/** How many of a kind there are: 114 Surahs, 604 pages, 30 Juz', 60 Hizb, 120 half Hizb. */
+export const rangeCount = (kind: NumberedKind) => (kind === 'surah' ? 114 : unitCount(kind));
 
 /**
- * A range from where one division or Surah begins to where another ends, from Tanzil's divisions;
- * null if either end does not exist or the end comes before the start.
+ * Where an end of a range lies in the Mushaf, from Tanzil's divisions: a range starts where its
+ * first Surah or division begins and stops where its last one ends. null if there is no such place.
+ */
+export function endPlace(end: RangeEnd, side: 'start' | 'end'): Place | null {
+  if (end.kind === 'ayah') {
+    const count = ayahCountOf(end.surah);
+    return Number.isInteger(end.ayah) && end.ayah >= 1 && end.ayah <= count
+      ? [end.surah, end.ayah]
+      : null;
+  }
+  if (end.kind === 'surah') {
+    const count = ayahCountOf(end.n);
+    if (!Number.isInteger(end.n) || count === 0) return null;
+    return side === 'start' ? [end.n, 1] : [end.n, count];
+  }
+  const bounds = unitBounds(end.kind, end.n);
+  return bounds ? (side === 'start' ? bounds.start : bounds.end) : null;
+}
+
+/** The end of a kind that holds a place: its Ayah, its Surah, or the division it is in. */
+export function endAt(kind: RangeKind, [surah, ayah]: Place): RangeEnd {
+  if (kind === 'ayah') return { kind, surah, ayah };
+  if (kind === 'surah') return { kind, n: surah };
+  return { kind, n: unitOf(kind, surah, ayah) };
+}
+
+/**
+ * The range from one end to another, across Surahs; null if either end does not exist or the end
+ * comes before the start.
  */
 export function rangeSelection(from: RangeEnd, to: RangeEnd): Selection | null {
-  const start = boundsOf(from)?.start;
-  const end = boundsOf(to)?.end;
+  const start = endPlace(from, 'start');
+  const end = endPlace(to, 'end');
   if (!start || !end || comesAfter(start, end)) return null;
   return { kind: 'range', from: start, to: end };
 }
 
-function boundsOf({ kind, n }: RangeEnd): { start: Place; end: Place } | null {
-  if (kind !== 'surah') return unitBounds(kind, n);
-  const count = ayahCountOf(n);
-  return Number.isInteger(n) && count > 0 ? { start: [n, 1], end: [n, count] } : null;
-}
+/**
+ * The range a reader at a place starts with, until they set one: from that Ayah to the end of its
+ * Surah (what follows is the player's "When the queue ends").
+ */
+export const rangeFrom = (place: Place): { from: RangeEnd; to: RangeEnd } => ({
+  from: endAt('ayah', place),
+  to: endAt('surah', place),
+});
 
 /** The segments a recording can't play exactly (empty: it can play all of them). */
 export const unplayableSegments = (r: Recitation, segments: readonly Segment[]) =>
@@ -118,14 +155,15 @@ export const unplayableSegments = (r: Recitation, segments: readonly Segment[]) 
 
 let partKeys = 0;
 
-/** Queue items for a selection: one per Surah; a division's items share a part key. */
+/** Queue items for a selection: one per Surah; a division's or a range's items share a part key. */
 export function selectionItems(recitation: Recitation, selection: Selection): QueueItem[] {
   const segments = selectionSegments(selection);
   const key = `${Date.now().toString(36)}-${++partKeys}`;
+  // A range in one Surah is that Surah's Ayahs, as any other; across Surahs its items go together.
   const part: Part | undefined =
     selection.kind === 'unit'
       ? { unit: selection.unit, n: selection.n, key }
-      : selection.kind === 'range'
+      : selection.kind === 'range' && segments.length > 1
         ? { unit: 'range', n: 0, key }
         : undefined;
   return segments.map((segment) => ({
@@ -138,12 +176,11 @@ export function selectionItems(recitation: Recitation, selection: Selection): Qu
 
 /**
  * What comes after an item, in the Mushaf's order, for continuous playback: the next division of
- * the same kind; after some Ayahs, the rest of their Surah; after a Surah, the next one this
- * recording has. null at the end.
+ * the same kind; after some Ayahs (a range's last Surah too), the rest of their Surah; after a
+ * Surah, the next one this recording has. null at the end.
  */
 export function followingSelection(item: QueueItem): Selection | null {
-  if (item.part?.unit === 'range') return null;
-  if (item.part) {
+  if (item.part && item.part.unit !== 'range') {
     const n = item.part.n + 1;
     return n <= unitCount(item.part.unit) ? { kind: 'unit', unit: item.part.unit, n } : null;
   }
@@ -155,8 +192,7 @@ export function followingSelection(item: QueueItem): Selection | null {
 
 /** What comes before an item: the previous division of the same kind, or the previous Surah. */
 export function precedingSelection(item: QueueItem): Selection | null {
-  if (item.part?.unit === 'range') return null;
-  if (item.part) {
+  if (item.part && item.part.unit !== 'range') {
     const n = item.part.n - 1;
     return n >= 1 ? { kind: 'unit', unit: item.part.unit, n } : null;
   }
@@ -193,66 +229,4 @@ export function partIndexes(queue: readonly QueueItem[], index: number): [number
   while (queue[first - 1]?.part?.key === key) first--;
   while (queue[last + 1]?.part?.key === key) last++;
   return [first, last];
-}
-
-/* ------------------------------------------------------------------------------------------ */
-/* "Play to the end of…" (spec §4.4)                                                            */
-/* ------------------------------------------------------------------------------------------ */
-
-const SCOPE_UNITS: Partial<Record<PlayScope, Unit>> = {
-  page: 'page',
-  juz: 'juz',
-  hizb: 'hizb',
-  half: 'half',
-};
-
-/**
- * What playing from an Ayah to the end of a scope plays: for a division, the Ayahs from there to
- * where Tanzil ends it (across Surahs if it goes on); for the Surah, the rest of it; for the
- * Quran, the rest of the Surah, and `continues`: the player then goes on, Surah after Surah.
- */
-export function scopeSelection(scope: PlayScope, [surah, ayah]: Place): Selection {
-  const unit = SCOPE_UNITS[scope];
-  if (unit) return { kind: 'unit', unit, n: unitOf(unit, surah, ayah), from: [surah, ayah] };
-  return { kind: 'ayahs', surah, from: ayah, to: ayahCountOf(surah) };
-}
-
-/**
- * The recording to play a scope with: the listener's if it can play every part exactly, else what
- * `alternative` finds (reciters-catalog's recitationForSelection: the same Sheikh's other
- * recording, else the default); null if none can.
- */
-export function scopeRecording(
-  chosen: Recitation,
-  scope: PlayScope,
-  start: Place,
-  alternative?: (chosen: Recitation, segments: readonly Segment[]) => Recitation | null,
-): Recitation | null {
-  const segments = selectionSegments(scopeSelection(scope, start));
-  if (unplayableSegments(chosen, segments).length === 0) return chosen;
-  return alternative?.(chosen, segments) ?? null;
-}
-
-/**
- * The queue for a scope. The Surah and the Quran: the whole Surah, started at the Ayah (as "play
- * from here" always did, so the seek bar still covers the Surah). A division: one item per Surah,
- * from the Ayah to the division's end, sharing a part key.
- */
-export function scopeItems(
-  recitation: Recitation,
-  scope: PlayScope,
-  start: Place,
-): { items: QueueItem[]; fromAyah?: number } {
-  const [surah, ayah] = start;
-  if (scope === 'surah' || scope === 'quran') {
-    return { items: [{ recitation, surah }], ...(ayah > 1 ? { fromAyah: ayah } : {}) };
-  }
-  return { items: selectionItems(recitation, scopeSelection(scope, start)) };
-}
-
-/** The Surahs after this one that a recording doesn't have: playing on to the end skips them. */
-export function skippedSurahs(recitation: Recitation, surah: number): number {
-  let skipped = 0;
-  for (let n = surah + 1; n <= 114; n++) if (!coversSurah(recitation, n)) skipped++;
-  return skipped;
 }

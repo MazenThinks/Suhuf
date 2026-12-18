@@ -133,7 +133,7 @@ export function AyahDisplayPreview({ surahs }: { surahs: PreviewSurah[] }) {
           current={playing ? ayah : null}
           position={Math.max(1, ayah)}
           onNavigate={setAyah}
-          actions={['play', 'bookmark', 'copy', 'share', 'tafsir']}
+          actions={['bookmark', 'copy', 'share', 'tafsir']}
         />
       </div>
     </div>

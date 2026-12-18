@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, BookOpenText, Copy, Play, Share2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, BookOpenText, Copy, Share2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { AyahText } from '@/components/quran/ayah-text';
@@ -113,7 +113,6 @@ export function BismillahHeading({
 }
 
 const actionIcons = {
-  play: Play,
   bookmark: Bookmark,
   copy: Copy,
   share: Share2,

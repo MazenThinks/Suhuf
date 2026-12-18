@@ -147,7 +147,7 @@ test.describe('reciter page', () => {
     ).toBeVisible();
     await openPlayer(page);
     const panel = moreControls(page);
-    await panel.getByRole('button', { name: 'Queue' }).click();
+    await panel.getByRole('button', { name: 'Queue', exact: true }).click();
     await expect(panel.getByRole('listitem')).toHaveCount(2);
     // Escape folds the bar back to its row.
     await page.keyboard.press('Escape');
