@@ -535,7 +535,7 @@ export function MushafReader({
   }, [hydrated, mode, range, pagesVersion, edgeError, upward]);
 
   const changeMode = (next: AyahDisplayMode) => {
-    const place = mode === 'focus' ? position : readingPlace(viewRef.current, below());
+    const place = mode === 'focus' ? focusPlace : readingPlace(viewRef.current, below());
     if (place) {
       setPosition(place);
       update({ ayahDisplay: next });
@@ -631,9 +631,23 @@ export function MushafReader({
     observer.observe(element);
     return () => observer.disconnect();
   }, [currentId, mode, hydrated, range]);
+  // One Ayah shows the Ayah being recited, playing or paused, unless the reader stepped away from a
+  // recitation that can't go where they stepped (step, below); another item, playing again or
+  // another mode shows the recitation again.
+  const [detached, setDetached] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new item or mode shows the recitation.
+  useEffect(() => setDetached(false), [player.item, mode]);
+  const playingNow = player.status === 'playing';
+  useEffect(() => {
+    if (playingNow) setDetached(false);
+  }, [playingNow]);
+
   const showReturn =
-    reciting && currentId !== null && !currentInView && (!following || reduceMotion);
+    reciting &&
+    currentId !== null &&
+    (mode === 'focus' ? detached : !currentInView && (!following || reduceMotion));
   const returnToCurrent = () => {
+    if (mode === 'focus') return setDetached(false);
     const element = currentId ? document.getElementById(currentId) : null;
     if (element)
       element.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -648,7 +662,9 @@ export function MushafReader({
 
   // The one-Ayah mode shows the Ayah being recited, else the reader's place.
   const focusPlace: Place =
-    mode === 'focus' && current ? [current.surah, Math.max(1, current.ayah)] : position;
+    mode === 'focus' && current && !detached
+      ? [current.surah, Math.max(1, current.ayah)]
+      : position;
   const focusText = mode === 'focus' ? textOf(focusPlace[0], focusPlace[1]) : null;
   useEffect(() => {
     if (mode === 'focus' && !focusText)
@@ -679,11 +695,40 @@ export function MushafReader({
   useEffect(() => () => setPlace(null), []);
 
   // Moves the one-Ayah mode by hand, and the URL with it, so a reload or a shared link opens there.
+  // One Ayah's previous and next (its buttons and the arrow keys).
   const step = (direction: -1 | 1) => {
-    const next = direction === 1 ? nextPlace(focusPlace) : previousPlace(focusPlace);
+    // While the view shows a recitation, from where it is right now, read from the player, so two
+    // quick presses never step from an Ayah the page hasn't caught up with.
+    const live = playerStore.getState();
+    const item = currentItem(live);
+    // A recitation leads the view when it knows, or is about to know, its Ayah. Untimed, or lost
+    // after a seek in a VBR file, it pulls nothing, and the view steps by itself with no pause.
+    const leads = live.sync === 'timings' || live.sync === 'per-ayah' || live.sync === 'loading';
+    const shown = mode === 'focus' && !detached && item !== null && leads;
+    const from: Place =
+      shown && item && live.current !== null ? [item.surah, Math.max(1, live.current)] : focusPlace;
+    const next = direction === 1 ? nextPlace(from) : previousPlace(from);
     if (!next) return;
-    setPosition(next);
-    window.history.replaceState(null, '', `#${ayahId(next[0], next[1])}`);
+    const mark = () => window.history.replaceState(null, '', `#${ayahId(next[0], next[1])}`);
+    const alone = () => {
+      setPosition(next);
+      mark();
+    };
+    if (!shown || !item) return alone();
+    withEngine((engine) => {
+      // The recitation moves to that Ayah, playing or paused as it was, and the view, which shows
+      // the Ayah recited, goes with it: one place, so the two can't disagree.
+      if (next[0] === item.surah && engine.goToAyah(next[1])) return mark();
+      // It can't go there exactly (a VBR or untimed recording, or past what is playing): it pauses
+      // where it is, and the view steps on by itself until playing starts again.
+      const { status } = playerStore.getState();
+      if (status === 'playing' || status === 'loading') {
+        engine.pause();
+        say(t('stepPaused'));
+      }
+      setDetached(true);
+      alone();
+    });
   };
 
   // One Ayah: Left and Right step like its previous and next buttons, whose arrows follow the
@@ -939,7 +984,12 @@ export function MushafReader({
             <div className="flex items-center justify-end gap-1">
               <ToolbarPlay
                 active={player.status === 'playing' || player.status === 'loading'}
-                resume={player.status === 'paused' && currentId !== null && currentInView}
+                resume={
+                  player.status === 'paused' &&
+                  currentId !== null &&
+                  currentInView &&
+                  !(mode === 'focus' && detached)
+                }
                 fallback={position}
                 onPlay={(place) => {
                   if (!playFrom(...place)) setPlayPending(place);
@@ -1035,7 +1085,7 @@ export function MushafReader({
             bookmarked={bookmarked(...focusPlace)}
           />
         ) : (
-          <div className={mode === 'flow' ? 'space-y-6' : undefined}>
+          <div className={mode === 'flow' ? 'space-y-8' : undefined}>
             <div ref={topRef} aria-hidden="true" />
             {edgeError === -1 && <EdgeError onRetry={() => setEdgeError(null)} />}
             {pagesShown.map((page) => (
@@ -1128,7 +1178,7 @@ function SurahTitle({ surah }: { surah: number }): ReactNode {
   return (
     <header
       id={surahId(surah)}
-      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-12 py-3 text-center"
+      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-frame bg-paper-sunken px-12 py-3 text-center"
     >
       <h2
         className={locale === 'ar' ? 'font-quran text-2xl leading-normal' : 'text-xl font-semibold'}

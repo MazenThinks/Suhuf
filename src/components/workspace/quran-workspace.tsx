@@ -3,7 +3,7 @@
 import { PanelLeftClose, PanelRightClose, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { IconButton } from '@/components/ui/button';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { usePathname } from '@/i18n/navigation';
@@ -85,6 +85,28 @@ export function QuranWorkspace({ children }: { children: ReactNode }) {
     if (wide) closeDrawer();
   }, [wide]);
 
+  // The floating player centers over the text, between the columns shown (player-bar.tsx): their
+  // widths, 0 while collapsed or below 1200px.
+  const hasSurahs = surah !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the Surahs column comes and goes with it.
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const start = document.getElementById(panelIds.surahs);
+    const end = document.getElementById(panelIds.reciters);
+    const update = () => {
+      html.style.setProperty('--workspace-start', `${start?.offsetWidth ?? 0}px`);
+      html.style.setProperty('--workspace-end', `${end?.offsetWidth ?? 0}px`);
+    };
+    const observer = new ResizeObserver(update);
+    for (const column of [start, end]) if (column) observer.observe(column);
+    update();
+    return () => {
+      observer.disconnect();
+      html.style.removeProperty('--workspace-start');
+      html.style.removeProperty('--workspace-end');
+    };
+  }, [hasSurahs]);
+
   return (
     // Full width at every size: the columns sit against the window's edges and the text has all the
     // room between them.
@@ -138,8 +160,11 @@ function Column({
       className={cx(
         // Docked to the window's edge, below the pinned header and above the docked player bar.
         'workspace-column hidden border-rule bg-paper lg:sticky lg:top-(--header-height) lg:row-start-1 lg:flex lg:h-[calc(100dvh-var(--header-height)-var(--player-height,0px))] lg:flex-col',
-        // 288px and 320px: room for the controls without crowding the text (2026-12-18).
-        start ? 'lg:col-start-1 lg:w-72 lg:border-e' : 'lg:col-start-3 lg:w-80 lg:border-s',
+        // Room for the controls and names: 304px and 336px, then 320px and 368px from 1440px,
+        // where the text keeps its full column beside both (2026-12-18).
+        start
+          ? 'lg:col-start-1 lg:w-76 lg:border-e min-[90rem]:w-80'
+          : 'lg:col-start-3 lg:w-84 lg:border-s min-[90rem]:w-92',
       )}
       data-panel={panel}
     >

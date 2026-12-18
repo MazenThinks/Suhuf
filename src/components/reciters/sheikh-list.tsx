@@ -29,8 +29,8 @@ const featured: readonly string[] = (featuredFile as { reciters: string[] }).rec
 
 /**
  * Choosing a reciter (spec §4.3): Sheikhs by name only, never one entry per recording. A search
- * field, then the featured Sheikhs and every Sheikh in sections by first letter; a Sheikh with
- * several recordings says how many, and the choice between them comes once the Sheikh is chosen.
+ * field, then the featured Sheikhs and every Sheikh in sections by first letter, each by name alone
+ * (the choice between a Sheikh's recordings comes once the Sheikh is chosen).
  * The list scrolls inside its container; the search stays above it.
  */
 export function SheikhList({
@@ -148,7 +148,6 @@ export function SheikhList({
 
   const row = (sheikh: Sheikh, section: string) => {
     const isCurrent = sheikh.code === current;
-    const count = sheikh.recordings.length;
     const option = optionId(section, sheikh.code);
     const name = locale === 'ar' ? sheikh.ar : sheikh.en;
     return (
@@ -176,11 +175,6 @@ export function SheikhList({
         <span className="min-w-0 flex-1 group-aria-selected:font-semibold">
           {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
         </span>
-        {count > 1 && (
-          <span className="shrink-0 text-xs text-ink-muted">
-            {tReciters('recordingCount', { count, formatted: formatNumber(count, locale) })}
-          </span>
-        )}
         {isCurrent && (
           <Check aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 text-accent" />
         )}
@@ -221,7 +215,7 @@ export function SheikhList({
           />
         </div>
         {parsed && (
-          <p role="status" className="mt-2 text-sm text-ink-muted">
+          <p role="status" className="sr-only">
             {tReciters('count', {
               count: matches.length,
               formatted: formatNumber(matches.length, locale),

@@ -9,6 +9,8 @@ import {
   neighborItems,
   partIndexes,
   precedingSelection,
+  RANGE_KINDS,
+  rangeCount,
   rangeSelection,
   scopeItems,
   scopeRecording,
@@ -264,6 +266,22 @@ describe('a range the listener chooses', () => {
       from: unitBounds('hizb', 60)?.start,
       to: [114, 6],
     });
+  });
+
+  it("counts each kind the panel offers, half Hizb included, from Tanzil's divisions", () => {
+    expect(RANGE_KINDS.map(rangeCount)).toEqual([604, 30, 60, 120, 114]);
+    // Half Hizb 2 is quarters 3 and 4: Al-Baqarah 44 to 74 (Hizb 2 begins at 75).
+    expect(rangeSelection({ kind: 'half', n: 1 }, { kind: 'half', n: 2 })).toEqual({
+      kind: 'range',
+      from: [1, 1],
+      to: [2, 74],
+    });
+    expect(rangeSelection({ kind: 'half', n: 120 }, { kind: 'half', n: 120 })).toEqual({
+      kind: 'range',
+      from: unitBounds('half', 120)?.start,
+      to: [114, 6],
+    });
+    expect(rangeSelection({ kind: 'half', n: 121 }, { kind: 'half', n: 121 })).toBeNull();
   });
 
   it('refuses an end before its start, or a division that does not exist', () => {

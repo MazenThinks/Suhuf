@@ -139,6 +139,8 @@ test.describe('wide screens', () => {
     await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/en/quran/112/');
     await hydrated(page);
+    const change = reciters(page).getByRole('button', { name: 'Change reciter' });
+    await change.click();
     const list = reciters(page).getByRole('listbox', { name: 'Reciters by name' });
     await expect(list).toHaveAccessibleDescription(message('en', 'Reciters.listKeys'));
     // Its sections are groups, named by their headers.
@@ -175,6 +177,10 @@ test.describe('wide screens', () => {
     await expect(reciters(page).getByRole('region', { name: 'Your reciter' })).toContainText(
       'Saad Al-Ghamdi',
     );
+    // Chosen (one recording): the list closes, and focus is back on the button that opened it.
+    await expect(list).toHaveCount(0);
+    await expect(change).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(list.getByRole('option', { selected: true }).first()).toContainText(
       'Saad Al-Ghamdi',
     );
@@ -186,12 +192,16 @@ test.describe('wide screens', () => {
     await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/ar/quran/112/');
     await hydrated(page);
+    await reciters(page)
+      .getByRole('button', { name: message('ar', 'Workspace.changeReciter') })
+      .click();
     await expect(reciters(page).getByRole('listbox')).toContainText('مشاري العفاسي');
     await expect(reciters(page)).not.toContainText('Mishary');
     await expect(surahs(page).locator('[aria-current="page"]')).toHaveText(/الإخلاص/);
     await expect(surahs(page)).not.toContainText('Al-Ikhlaas');
     await page.goto('/en/quran/112/');
     await hydrated(page);
+    await reciters(page).getByRole('button', { name: 'Change reciter' }).click();
     await expect(reciters(page).getByRole('listbox')).toContainText('Mishary Alafasi');
     await expect(reciters(page)).not.toContainText('مشاري');
     await expect(surahs(page).locator('[aria-current="page"]')).toContainText('Al-Ikhlaas');
@@ -208,6 +218,10 @@ test.describe('wide screens', () => {
         await page.evaluate((theme) => {
           document.documentElement.dataset.theme = theme;
         }, colorScheme);
+        // The reciter list open too, so it is checked.
+        await reciters(page)
+          .getByRole('button', { name: message(locale, 'Workspace.changeReciter') })
+          .click();
         await expect(reciters(page).getByRole('searchbox')).toBeVisible();
         await expect(surahs(page).getByRole('searchbox')).toBeVisible();
         await expectNoAxeViolations(page);
@@ -274,6 +288,8 @@ test.describe('phones and tablets', () => {
     expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(390);
 
     // One recording: chosen, and the drawer closes.
+    const change = drawer.getByRole('button', { name: 'Change reciter' });
+    await change.click();
     await drawer.getByRole('searchbox').fill('saad');
     await drawer.getByRole('option', { name: /Saad Al-Ghamdi/ }).click();
     await expect(drawer).toBeHidden();
@@ -281,6 +297,7 @@ test.describe('phones and tablets', () => {
     // Several: the drawer stays, at the choice between them.
     await toggle.click();
     await expect(yourReciter).toContainText('Saad Al-Ghamdi');
+    await change.click();
     await drawer.getByRole('searchbox').fill('minshawi');
     await drawer.getByRole('option', { name: /Minshawi/ }).click();
     await expect(drawer).toBeVisible();

@@ -302,39 +302,57 @@ test.describe("a range of the listener's choosing", () => {
     await expect(tip).toContainText(message('en', 'Hints.range'));
     await tip.getByRole('button', { name: 'Dismiss tip' }).click();
     await expect(tip).toHaveCount(0);
-    const from = playback.getByRole('group', { name: 'From', exact: true });
-    const to = playback.getByRole('group', { name: 'To', exact: true });
-    const kind = (end: typeof from) => end.getByRole('combobox', { name: 'Division' });
-    await expect(kind(from)).toBeFocused();
+    // One kind of division for both ends, chosen first.
+    const kind = playback.getByRole('combobox', { name: 'Division' });
+    const from = (role: 'textbox' | 'combobox' = 'textbox') =>
+      playback.getByRole(role, { name: 'From', exact: true });
+    const to = (role: 'textbox' | 'combobox' = 'textbox') =>
+      playback.getByRole(role, { name: 'To', exact: true });
+    await expect(kind).toBeFocused();
+    await expect(kind.getByRole('option')).toHaveText([
+      'Page',
+      "Juz'",
+      'Hizb',
+      'Half Hizb',
+      'Surah',
+    ]);
 
     // It opens on the reader's page.
+    await expect(kind).toHaveValue('page');
     await expect(playback).toContainText(
       'From Al-Faatiha, Ayah 1, to Al-Faatiha, Ayah 7 · 7 Ayahs',
     );
-    // From page 2 to the end of Juz' 1: Al-Baqara 1 to 141, said for screen readers too.
-    await from.getByRole('textbox', { name: 'Page number, 1 to 604' }).fill('2');
-    await kind(to).selectOption('juz');
-    await to.getByRole('textbox', { name: "Juz' number, 1 to 30" }).fill('1');
-    const span = 'From Al-Baqara, Ayah 1, to Al-Baqara, Ayah 141 · 141 Ayahs';
+    await expect(from()).toHaveAccessibleDescription('Page, 1 to 604');
+    // Another kind starts and ends on the reader's own: Juz' 1, Al-Faatiha 1 to Al-Baqara 141,
+    // said for screen readers too.
+    await kind.selectOption('juz');
+    await expect(from()).toHaveValue('1');
+    await expect(to()).toHaveValue('1');
+    await expect(from()).toHaveAccessibleDescription("Juz', 1 to 30");
+    const span = 'From Al-Faatiha, Ayah 1, to Al-Baqara, Ayah 141 · 148 Ayahs';
     await expect(playback).toContainText(span);
     await expect(playback.getByRole('status')).toHaveText(span);
     await expect(
       playback.getByRole('button', { name: 'Play this range' }),
     ).toHaveAccessibleDescription(span);
     // An end before its start, or a number out of range, is refused and said so.
-    await kind(to).selectOption('page');
-    await to.getByRole('textbox').fill('1');
+    await kind.selectOption('page');
+    await from().fill('2');
+    await to().fill('1');
     await expect(playback).toContainText(message('en', 'Workspace.rangeOrder'));
-    await expect(to.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+    await expect(to()).toHaveAttribute('aria-invalid', 'true');
     await expect(playback.getByRole('button', { name: 'Play this range' })).toBeDisabled();
-    await to.getByRole('textbox').fill('605');
+    await to().fill('605');
     await expect(playback).toContainText('Enter a number from 1 to 604.');
+    // Half Hizb: each named by its Hizb.
+    await kind.selectOption('half');
+    await to('combobox').selectOption({ label: 'Second half of Hizb 1' });
+    await expect(playback).toContainText('From Al-Faatiha, Ayah 1, to Al-Baqara, Ayah 74');
 
     // Surah to Surah: Al-Ikhlas to An-Nas, three items, followed, then it stops.
-    await kind(from).selectOption('surah');
-    await from.getByRole('combobox', { name: 'Surah', exact: true }).selectOption('112');
-    await kind(to).selectOption('surah');
-    await to.getByRole('combobox', { name: 'Surah', exact: true }).selectOption('114');
+    await kind.selectOption('surah');
+    await from('combobox').selectOption('112');
+    await to('combobox').selectOption('114');
     await expect(playback).toContainText('From Al-Ikhlaas, Ayah 1, to An-Naas, Ayah 6 · 15 Ayahs');
     await playback.getByRole('button', { name: 'Play this range' }).click();
     await expect(bar(page)).toContainText('Surah Al-Ikhlaas');

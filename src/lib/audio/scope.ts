@@ -88,11 +88,11 @@ export function selectionSegments(selection: Selection): Segment[] {
 const comesAfter = (a: Place, b: Place) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
 
 /** The kinds of division a range can start or end with ("From [Page 10] to [Juz' 3]"). */
-export const RANGE_KINDS = ['page', 'juz', 'hizb', 'surah'] as const;
+export const RANGE_KINDS = ['page', 'juz', 'hizb', 'half', 'surah'] as const;
 export type RangeKind = (typeof RANGE_KINDS)[number];
 export type RangeEnd = { kind: RangeKind; n: number };
 
-/** How many of a kind there are: 604 pages, 30 Juz', 60 Hizb, 114 Surahs. */
+/** How many of a kind there are: 604 pages, 30 Juz', 60 Hizb, 120 half Hizb, 114 Surahs. */
 export const rangeCount = (kind: RangeKind) => (kind === 'surah' ? 114 : unitCount(kind));
 
 /**

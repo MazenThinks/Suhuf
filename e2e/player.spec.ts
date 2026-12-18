@@ -233,7 +233,12 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   );
   await expect(reciters.getByRole('group', { name: 'Recording' })).toHaveCount(0);
 
-  // The search, beside the text.
+  // The list waits behind "Change reciter", so the panel is the reciter and what to play.
+  const change = reciters.getByRole('button', { name: 'Change reciter' });
+  await expect(change).toHaveAttribute('aria-expanded', 'false');
+  await expect(reciters.getByRole('searchbox')).toHaveCount(0);
+  await change.click();
+  await expect(change).toHaveAttribute('aria-expanded', 'true');
   const search = reciters.getByRole('searchbox');
   // The list is one listbox; its sections are groups named by their visible headers.
   await expect(reciters.getByRole('listbox', { name: 'Reciters by name' })).toBeVisible();
@@ -251,9 +256,13 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   await expect(reciters.getByRole('status').filter({ hasText: /reciters?$/ })).toHaveText(
     '1 reciter',
   );
+  // A name alone: how many recordings a Sheikh has shows once they are chosen.
   const row = reciters.getByRole('option', { name: /Minshawi/ });
-  await expect(row).toContainText('4 recordings');
+  await expect(row).toHaveText('Mohammed Siddiq Al-Minshawi');
   await row.click();
+  // Chosen, the list closes again.
+  await expect(change).toHaveAttribute('aria-expanded', 'false');
+  await expect(reciters.getByRole('listbox')).toHaveCount(0);
 
   // Then the recording: the same style as before (Murattal), followed verse by verse.
   const recording = reciters.getByRole('group', { name: 'Recording' });

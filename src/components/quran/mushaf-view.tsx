@@ -65,7 +65,7 @@ function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'she
     );
   }
   return (
-    <div className="mx-4 flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule pb-2 text-sm">
+    <div className="mx-4 flex flex-wrap items-baseline justify-between gap-x-3 border-b border-frame pb-2 text-sm">
       <h2 className="font-semibold">{title}</h2>
       <p className="text-ink-muted">{divisions}</p>
     </div>
@@ -160,7 +160,10 @@ export function MushafPageView({
       data-page={page?.page}
       className={cx(
         'scroll-mt-40',
-        page && 'rounded-sheet border border-rule bg-paper-raised pt-3 pb-3',
+        // A Mushaf page: warm paper (dark vellum), and a gilt hairline frame just inside its edge,
+        // drawn as inset shadows, so it takes no room and sits under the text and its highlight.
+        page &&
+          'rounded-sheet border border-rule bg-sheet px-1.5 pt-4 pb-3 shadow-[inset_0_0_0_5px_var(--sheet),inset_0_0_0_6px_var(--frame)]',
       )}
     >
       {page && <PageHead page={page} variant="sheet" />}

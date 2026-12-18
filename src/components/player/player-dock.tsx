@@ -136,8 +136,9 @@ export default function PlayerDock() {
     const bar = barRef.current;
     const html = document.documentElement;
     if (!bar) return;
+    // The pill floats a gap above the bottom: the room kept below the page includes it.
     const observer = new ResizeObserver(() =>
-      html.style.setProperty('--player-height', `${bar.offsetHeight}px`),
+      html.style.setProperty('--player-height', `calc(${bar.offsetHeight}px + var(--player-gap))`),
     );
     observer.observe(bar);
     return () => {

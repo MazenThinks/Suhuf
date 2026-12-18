@@ -859,6 +859,33 @@ export function stepAyah(step: 1 | -1) {
   tick();
 }
 
+/**
+ * Moves to this Ayah of the item playing (One Ayah's stepping), playing or paused as before, when
+ * the recording can go straight to it: per-Ayah files, or timings in a file that seeks exactly.
+ * False, changing nothing, otherwise (a VBR file, no timings, an Ayah outside the item), so the
+ * caller can leave the recitation where it is. `current` is set before this returns.
+ */
+export function goToAyah(ayah: number): boolean {
+  const item = currentItem(get());
+  if (!item || ayah < 1 || !inItem(item, ayah)) return false;
+  const { sync } = get();
+  if (sync === 'per-ayah' && sequence) {
+    const index = sequence.indexOf(ayah);
+    if (index < 0) return false;
+    playSequence(index, !element().paused);
+    return true;
+  }
+  if (sync !== 'timings' || !timings || seeksApproximately()) return false;
+  const target = timingOf(timings, ayah);
+  if (!target) return false;
+  // A repeated Ayah moves along with it, as with "Next Ayah".
+  loopAyah = ayah;
+  ended = false;
+  moveTo(target.start / 1000);
+  tick();
+  return true;
+}
+
 export const stepSurah = (step: 1 | -1) => advance(step, false);
 
 export function playIndex(index: number) {

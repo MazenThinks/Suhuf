@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, Play } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -291,88 +291,94 @@ function PlaybackScope({
   );
 }
 
-/** One end of a range: the kind of division, and which one. */
+/**
+ * One end of a range, in the range's one kind of division: a number for pages, Juz' and Hizb (typed
+ * in either set of digits), and a list for half Hizb and Surahs, whose names say which they are.
+ */
 function RangeEndField({
-  legend,
+  id,
+  label,
+  kind,
   value,
   onChange,
   invalid,
   errorId,
 }: {
-  legend: string;
-  value: { kind: RangeKind; text: string };
-  onChange: (value: { kind: RangeKind; text: string }) => void;
+  id: string;
+  label: string;
+  kind: RangeKind;
+  value: string;
+  onChange: (text: string) => void;
   invalid: boolean;
   errorId: string;
 }) {
   const t = useTranslations('Workspace');
+  const tPlayer = useTranslations('Player');
   const locale = useLocale() as Locale;
-  const id = useId();
-  const max = rangeCount(value.kind);
+  const number = (n: number) => formatNumber(n, locale);
+  const max = rangeCount(kind);
+  const describedBy = cx(`${id}-limits`, invalid && errorId);
+  const listed = kind === 'surah' || kind === 'half';
+  const options = listed
+    ? Array.from({ length: max }, (_, i) => {
+        const n = i + 1;
+        const meta = surahs[i];
+        return {
+          n,
+          label:
+            kind === 'surah' && meta
+              ? `${number(n)}. ${surahName(meta, locale)}`
+              : tPlayer('units.half', {
+                  number: number(n),
+                  hizb: number(Math.ceil(n / 2)),
+                  half: n % 2 === 1 ? 'first' : 'second',
+                }),
+        };
+      })
+    : null;
   return (
-    <fieldset className="min-w-0">
-      <legend className="sr-only">{legend}</legend>
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="w-8 shrink-0 text-sm text-ink-muted">
-          {legend}
-        </span>
+    <>
+      <label htmlFor={id} className="text-sm text-ink-muted">
+        {label}
+      </label>
+      {options ? (
         <select
-          aria-label={t('rangeKind')}
-          value={value.kind}
-          onChange={(event) => {
-            const kind = event.target.value as RangeKind;
-            const n = Math.min(parseNumber(value.text) || 1, rangeCount(kind));
-            onChange({ kind, text: formatNumber(n, locale) });
-          }}
-          className={cx(fieldClasses, 'w-24 shrink-0')}
+          id={id}
+          aria-describedby={describedBy}
+          value={String(parseNumber(value) || 1)}
+          onChange={(event) => onChange(number(Number(event.target.value)))}
+          className={cx(fieldClasses, 'w-full')}
         >
-          {RANGE_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {t(`rangeKinds.${kind}`)}
+          {options.map((option) => (
+            <option key={option.n} value={option.n}>
+              {option.label}
             </option>
           ))}
         </select>
-        {value.kind === 'surah' ? (
-          <select
-            id={`${id}-n`}
-            aria-label={t('rangeSurah')}
-            value={String(parseNumber(value.text) || 1)}
-            onChange={(event) =>
-              onChange({ kind: 'surah', text: formatNumber(Number(event.target.value), locale) })
-            }
-            className={cx(fieldClasses, 'flex-1')}
-          >
-            {surahs.map((meta) => (
-              <option key={meta.number} value={meta.number}>
-                {`${formatNumber(meta.number, locale)}. ${surahName(meta, locale)}`}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            id={`${id}-n`}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            aria-label={t('rangeNumber', {
-              kind: t(`rangeKinds.${value.kind}`),
-              max: formatNumber(max, locale),
-            })}
-            aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? errorId : undefined}
-            value={value.text}
-            onChange={(event) => onChange({ kind: value.kind, text: event.target.value })}
-            className={cx(fieldClasses, 'w-20 flex-1')}
-          />
-        )}
-      </div>
-    </fieldset>
+      ) : (
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className={cx(fieldClasses, 'w-full')}
+        />
+      )}
+      <span id={`${id}-limits`} className="sr-only">
+        {t('rangeLimits', { kind: t(`rangeKinds.${kind}`), max: number(max) })}
+      </span>
+    </>
   );
 }
 
 /**
- * "From … to …" (spec §4.4): from where a page, Juz', Hizb or Surah begins to where another one
- * ends, across Surahs, played once with "When the queue ends: Stop". Opens on the reader's page.
+ * "From … to …" (spec §4.4): the listener picks one kind of division (page, Juz', Hizb, half Hizb
+ * or Surah), then where the range starts and where it ends in it, across Surahs; it plays once,
+ * with "When the queue ends: Stop". It opens on the reader's page.
  */
 function RangePicker({
   surah,
@@ -391,29 +397,32 @@ function RangePicker({
   const locale = useLocale() as Locale;
   const id = useId();
   const place = useWorkspace((s) => s.place);
-  const [from, setFrom] = useState(() => {
-    const page = place ? unitOf('page', place.surah, place.ayah) : unitOf('page', surah, 1);
-    return { kind: 'page' as RangeKind, text: formatNumber(page, locale) };
-  });
-  const [to, setTo] = useState(from);
-
-  const end = (value: { kind: RangeKind; text: string }) => {
-    const n = parseNumber(value.text);
-    return n >= 1 && n <= rangeCount(value.kind) ? { kind: value.kind, n } : null;
+  // The division the reader is in: a new kind starts and ends there.
+  const here = (kind: RangeKind) => {
+    const [s, a] = place ? [place.surah, place.ayah] : [surah, 1];
+    return formatNumber(kind === 'surah' ? s : unitOf(kind, s, a), locale);
   };
-  const start = end(from);
-  const stop = end(to);
-  const selection = start && stop ? rangeSelection(start, stop) : null;
+  const [kind, setKind] = useState<RangeKind>('page');
+  const [from, setFrom] = useState(() => here('page'));
+  const [to, setTo] = useState(from);
+  const changeKind = (next: RangeKind) => {
+    setKind(next);
+    setFrom(here(next));
+    setTo(here(next));
+  };
+
+  const valid = (text: string) => {
+    const n = parseNumber(text);
+    return n >= 1 && n <= rangeCount(kind) ? n : null;
+  };
+  const start = valid(from);
+  const stop = valid(to);
+  const selection = start && stop ? rangeSelection({ kind, n: start }, { kind, n: stop }) : null;
   const segments = selection ? selectionSegments(selection) : [];
   const span = useSpan(segments);
   const { using, note } = useRecording(recitation, catalog, segments);
-  const problem = !start
-    ? t('rangeNumberInvalid', { max: formatNumber(rangeCount(from.kind), locale) })
-    : !stop
-      ? t('rangeNumberInvalid', { max: formatNumber(rangeCount(to.kind), locale) })
-      : !selection
-        ? t('rangeOrder')
-        : null;
+  const invalidNumber = t('rangeNumberInvalid', { max: formatNumber(rangeCount(kind), locale) });
+  const problem = !start || !stop ? invalidNumber : !selection ? t('rangeOrder') : null;
 
   // A new range is announced (once typing settles into a valid one, or as a problem).
   const message = [problem ?? span, note].filter(Boolean).join(' ');
@@ -434,25 +443,44 @@ function RangePicker({
 
   return (
     <>
-      <Hint id="range" focusAfter={`${id}-from`}>
+      <Hint id="range" focusAfter={`${id}-kind`}>
         {useTranslations('Hints')('range')}
       </Hint>
-      <div id={`${id}-from`}>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+        <label htmlFor={`${id}-kind`} className="text-sm text-ink-muted">
+          {t('rangeKind')}
+        </label>
+        <select
+          id={`${id}-kind`}
+          value={kind}
+          onChange={(event) => changeKind(event.target.value as RangeKind)}
+          className={cx(fieldClasses, 'w-full')}
+        >
+          {RANGE_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {t(`rangeKinds.${k}`)}
+            </option>
+          ))}
+        </select>
         <RangeEndField
-          legend={t('rangeStart')}
+          id={`${id}-from`}
+          label={t('rangeStart')}
+          kind={kind}
           value={from}
           onChange={setFrom}
           invalid={!start}
           errorId={`${id}-problem`}
         />
+        <RangeEndField
+          id={`${id}-to`}
+          label={t('rangeEnd')}
+          kind={kind}
+          value={to}
+          onChange={setTo}
+          invalid={Boolean(start) && (!stop || !selection)}
+          errorId={`${id}-problem`}
+        />
       </div>
-      <RangeEndField
-        legend={t('rangeEnd')}
-        value={to}
-        onChange={setTo}
-        invalid={Boolean(start) && (!stop || !selection)}
-        errorId={`${id}-problem`}
-      />
       <div id={`${id}-summary`} className="space-y-1 text-sm text-ink-muted">
         {problem ? (
           <p id={`${id}-problem`} className="text-danger">
@@ -486,7 +514,7 @@ const FOLLOW_KEYS = {
 /**
  * The workspace's Reciters panel (spec §4.3), in its column or its drawer: the Sheikh the reader
  * listens to, with the choice between their recordings of this Surah (Murattal, Mujawwad…) and how
- * the chosen one is followed; then every Sheikh by name. On the Surah index (no Surah), every
+ * the chosen one is followed; then what to play; every Sheikh by name behind "Change reciter". On the Surah index (no Surah), every
  * Sheikh and all their recordings. Loaded on demand, with the catalog.
  */
 export default function RecitersPanel({
@@ -506,7 +534,12 @@ export default function RecitersPanel({
   const saved = usePreferences((s) => s.recitation);
   const searchRef = useRef<HTMLInputElement>(null);
   const recordingRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const focusRequest = useWorkspace((s) => s.focusRequest);
+  // The list of every Sheikh waits behind "Change reciter" in a Surah, so the panel is the reciter
+  // and what to play; on the Surah index, where there is nothing else, it is open.
+  const [choosing, setChoosing] = useState(surah === null);
+  const focusSearch = useRef(false);
 
   const sheikhs = useMemo(
     () => (catalog ? sheikhsOf(catalog.recitations, surah ?? undefined) : null),
@@ -518,12 +551,19 @@ export default function RecitersPanel({
     : null;
   const names = useMemo(() => recordingNames(sheikh?.recordings ?? []), [sheikh]);
 
-  // "Change" asks for the search field (on wide screens), once the list is here.
+  // "Change" asks for the search field (on wide screens): the list opens, then the field has focus.
   useEffect(() => {
     if (!sheikhs || focusRequest !== 'reciters') return;
-    focusInPlace(searchRef.current);
+    focusSearch.current = true;
+    setChoosing(true);
     useWorkspace.setState({ focusRequest: null });
   }, [sheikhs, focusRequest]);
+  // After each render, once the list is open (no dependencies: it waits for the list).
+  useEffect(() => {
+    if (!choosing || !focusSearch.current || !searchRef.current) return;
+    focusSearch.current = false;
+    focusInPlace(searchRef.current);
+  });
 
   if (!catalog || !sheikhs || !recitation) {
     return (
@@ -548,12 +588,15 @@ export default function RecitersPanel({
     if (!next) return;
     choose(next);
     say(t('reciterChosen', { reciter: nameOf(picked) }));
-    // In a drawer: done, unless there is a recording to choose; then that choice takes focus.
+    // In a Surah the list closes again. In a drawer: done, unless there is a recording to choose;
+    // then that choice takes focus, else the button that opened the list.
+    if (surah !== null) setChoosing(false);
     if (picked.recordings.length > 1) {
       requestAnimationFrame(() =>
         focusInPlace(recordingRef.current?.querySelector<HTMLInputElement>('input:checked')),
       );
     } else if (inDrawer) closeDrawer();
+    else if (surah !== null) requestAnimationFrame(() => focusInPlace(toggleRef.current));
   };
 
   // Taller than the column (a short screen, the Playback section open): the whole panel scrolls,
@@ -616,19 +659,44 @@ export default function RecitersPanel({
         {following && following !== 'exact' && (
           <p className="text-sm text-ink-muted">{tReader(FOLLOW_KEYS[following])}</p>
         )}
+        <button
+          ref={toggleRef}
+          type="button"
+          aria-expanded={choosing}
+          aria-controls={`${id}-list`}
+          onClick={() => setChoosing((open) => !open)}
+          className="flex h-9 w-full items-center justify-between gap-2 rounded-control border border-rule ps-3 pe-2 text-sm text-ink transition-colors duration-150 hover:bg-paper-sunken"
+        >
+          {t('changeReciter')}
+          <ChevronDown
+            aria-hidden="true"
+            strokeWidth={1.5}
+            className={cx(
+              'size-4 text-ink-muted transition-transform duration-150 motion-reduce:transition-none',
+              choosing && 'rotate-180',
+            )}
+          />
+        </button>
       </section>
 
+      {/* Kept while the list is open (hidden), so a range being chosen is still there after. */}
       {surah !== null && (
-        <Playback surah={surah} recitation={recitation} catalog={catalog} inDrawer={inDrawer} />
+        <div hidden={choosing}>
+          <Playback surah={surah} recitation={recitation} catalog={catalog} inDrawer={inDrawer} />
+        </div>
       )}
 
-      <h3 className="sr-only">{t('allReciters')}</h3>
-      <SheikhList
-        sheikhs={sheikhs}
-        current={sheikh?.code ?? null}
-        onPick={pick}
-        searchRef={searchRef}
-      />
+      {choosing && (
+        <div id={`${id}-list`} className="flex flex-1 flex-col">
+          <h3 className="sr-only">{t('allReciters')}</h3>
+          <SheikhList
+            sheikhs={sheikhs}
+            current={sheikh?.code ?? null}
+            onPick={pick}
+            searchRef={searchRef}
+          />
+        </div>
+      )}
     </div>
   );
 }

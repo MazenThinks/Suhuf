@@ -62,15 +62,15 @@ test.describe('wide screens', () => {
     const below = top.y + top.height;
     expect(Math.abs((await box(toolbar(page))).y - below)).toBeLessThan(1);
 
-    // The columns: flush with the window's edges, from the header down, 288px and 320px wide.
+    // The columns: flush with the window's edges, from the header down, 320px and 368px wide here.
     const start = await box(page.locator('#surahs-panel'));
     const end = await box(page.locator('#reciters-panel'));
     expect(start.x).toBe(0);
     expect(Math.abs(end.x + end.width - 1920)).toBeLessThan(1);
     expect(Math.abs(start.y - below)).toBeLessThan(1);
     expect(Math.abs(end.y - below)).toBeLessThan(1);
-    expect(Math.round(start.width)).toBe(288);
-    expect(Math.round(end.width)).toBe(320);
+    expect(Math.round(start.width)).toBe(320);
+    expect(Math.round(end.width)).toBe(368);
 
     // Opened, it is saved (and marked on <html> before the first paint of the next visit).
     await expect(page.locator('html')).toHaveAttribute('data-reciters-panel', 'open');
@@ -265,6 +265,78 @@ test.describe('One Ayah', () => {
       await expect(radio('flow')).toBeFocused();
     });
   }
+
+  test('while a timed recitation plays, the arrows move it to that Ayah, and it plays on from there', async ({
+    page,
+    context,
+  }) => {
+    const problems = watchConsole(page);
+    await mockSources(context);
+    await savePreferences(context, { translation: null, ayahDisplay: 'focus' });
+    await page.goto('/en/quran/67/');
+    await hydrated(page);
+    const position = (n: number) => `Ayah ${n} of 30`;
+    await toolbar(page).getByRole('button', { name: 'Play from Al-Mulk, Ayah 1' }).click();
+    await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByText(position(2))).toBeVisible();
+    // Two quick presses land two Ayahs on, never stepping from a stale one.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByText(position(4))).toBeVisible();
+    await expect(page).toHaveURL(/#ayah-67-4$/);
+    expect((await mediaState(page)).state).toBe('playing');
+    // The recitation went there: it goes on to Ayah 5 (mocked: one second an Ayah), and the view with it.
+    await expect(page.getByText(position(5))).toBeVisible({ timeout: 4000 });
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByText(position(4))).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Return to the current Ayah' })).toHaveCount(0);
+    expect(problems).toEqual([]);
+  });
+
+  test('a recording that can’t go straight to an Ayah pauses, and the view steps on by itself', async ({
+    page,
+    context,
+  }) => {
+    const problems = watchConsole(page);
+    await mockSources(context);
+    // VBR (content/reciters.json): followed only from the file's start.
+    await savePreferences(context, {
+      translation: null,
+      ayahDisplay: 'focus',
+      recitation: 'abdullah-juhani/r1',
+    });
+    await page.goto('/en/quran/112/');
+    await hydrated(page);
+    const position = (n: number) => `Ayah ${n} of 4`;
+    await toolbar(page).getByRole('button', { name: 'Play from Al-Ikhlaas, Ayah 1' }).click();
+    await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
+    // Into Ayah 1 (mocked at one second), so there is a place to come back to.
+    await page.waitForTimeout(1300);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByText(position(2))).toBeVisible();
+    await expect.poll(async () => (await mediaState(page)).state).toBe('paused');
+    await expect(
+      page.getByRole('status').filter({ hasText: message('en', 'Reader.stepPaused') }),
+    ).toBeVisible();
+    // Nothing pulls the view back: it goes on with the arrows, and Play starts from the Ayah shown.
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByText(position(3))).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText(position(3))).toBeVisible();
+    await expect(
+      toolbar(page).getByRole('button', { name: 'Play from Al-Ikhlaas, Ayah 3' }),
+    ).toBeVisible();
+    // The way back to the recitation, where it paused.
+    await page.getByRole('button', { name: 'Return to the current Ayah' }).click();
+    await expect(page.getByText(position(1))).toBeVisible();
+    await expect(
+      toolbar(page).getByRole('button', { name: 'Resume the recitation' }),
+    ).toBeVisible();
+    expect(problems).toEqual([]);
+  });
 });
 
 test.describe('the toolbar’s Play', () => {

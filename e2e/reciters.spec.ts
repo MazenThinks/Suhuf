@@ -251,7 +251,10 @@ test.describe('phone', () => {
       .click();
     await expect(bar(page)).toBeVisible();
     const [barBox, tabsBox] = await Promise.all([bar(page).boundingBox(), tabs.boundingBox()]);
-    expect(Math.round((barBox?.y ?? 0) + (barBox?.height ?? 0))).toBe(Math.round(tabsBox?.y ?? -1));
+    // Floating 12px above it (--player-gap).
+    expect(Math.round((barBox?.y ?? 0) + (barBox?.height ?? 0))).toBe(
+      Math.round(tabsBox?.y ?? 0) - 12,
+    );
 
     // The player keeps going across sections.
     await tabs.getByRole('link', { name: message('ar', 'Header.quran') }).click();
