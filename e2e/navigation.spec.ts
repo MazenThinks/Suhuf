@@ -4,6 +4,7 @@ import { watchConsole } from './console';
 import {
   bar,
   hydrated,
+  mediaState,
   message,
   playSurah,
   savePreferences,
@@ -266,6 +267,66 @@ test.describe('One Ayah', () => {
   }
 });
 
+test.describe('the toolbar’s Play', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('plays from where the reader is, pauses, resumes; somewhere else, it starts there', async ({
+    page,
+    context,
+  }) => {
+    const problems = watchConsole(page);
+    await mockSources(context);
+    await savePreferences(context, { translation: null });
+    await page.goto('/en/quran/67/');
+    await hydrated(page);
+    // In Mushaf flow, whose Ayahs have no buttons: one press, from the reader's place.
+    const play = toolbar(page).getByRole('button', { name: 'Play from Al-Mulk, Ayah 1' });
+    await expect(play).toHaveAttribute('title', 'Play from Al-Mulk, Ayah 1');
+    await play.click();
+    await expect(bar(page)).toContainText('Al-Mulk');
+    await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
+    await expect(page.locator('main [aria-current="true"]')).toHaveCount(1);
+
+    // The same button pauses, then resumes where the recitation stopped (its Ayah still on screen).
+    const pause = toolbar(page).getByRole('button', { name: 'Pause the recitation' });
+    await pause.click();
+    await expect.poll(async () => (await mediaState(page)).state).toBe('paused');
+    await toolbar(page).getByRole('button', { name: 'Resume the recitation' }).click();
+    await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
+    await expect(bar(page)).toContainText('Al-Mulk');
+
+    // Paused, then another Surah: Play starts where the reader is now.
+    await pause.click();
+    await expect.poll(async () => (await mediaState(page)).state).toBe('paused');
+    await page
+      .locator('#surahs-panel')
+      .getByRole('link', { name: /Al-Insaan/ })
+      .click();
+    await expect(page).toHaveURL(/\/en\/quran\/76\/$/);
+    // The reader goes there, and is not pulled back to the paused Ayah (a way back is offered).
+    const back = page.getByRole('button', { name: 'Return to the current Ayah' });
+    await expect(page.locator('#surah-76')).toBeInViewport();
+    await expect(back).toBeVisible();
+    await toolbar(page).getByRole('button', { name: 'Play from Al-Insaan, Ayah 1' }).click();
+    await expect(bar(page)).toContainText('Al-Insaan');
+    await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
+    await expect(back).toBeHidden();
+
+    // While it plays, another Surah opened from the panel is where the reader stays.
+    await page
+      .locator('#surahs-panel')
+      .getByRole('link', { name: /Al-Mulk/ })
+      .click();
+    await expect(page).toHaveURL(/\/en\/quran\/67\/$/);
+    await expect(page.locator('#surah-67')).toBeInViewport();
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#surah-67')).toBeInViewport();
+    await expect(back).toBeVisible();
+    await expect(bar(page)).toContainText('Al-Insaan');
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe('tablets and phones', () => {
   test('the panel buttons are named on screen; the volume stays with the full player', async ({
     page,
@@ -307,5 +368,26 @@ test.describe('tablets and phones', () => {
     }
     await surahsButton.click();
     await expect(page.getByRole('dialog', { name: 'Surahs' })).toBeVisible();
+  });
+});
+
+test.describe('the toolbar’s Play on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('(ar) named in Arabic, it plays without opening the Reciters drawer', async ({
+    page,
+    context,
+  }) => {
+    await mockSources(context);
+    await savePreferences(context, { translation: null });
+    await page.goto('/ar/quran/67/');
+    await hydrated(page);
+    await toolbar(page, 'ar').getByRole('button', { name: 'شغّل من سورة الملك، الآية ١' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(bar(page)).toContainText('الملك');
+    await expect(
+      toolbar(page, 'ar').getByRole('button', { name: message('ar', 'Reader.pauseRecitation') }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 });

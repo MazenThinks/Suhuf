@@ -49,11 +49,12 @@ import { DEFAULT_TRANSLATION } from '@/lib/preferences';
 import { canFindAyah, type Recitation } from '@/lib/reciters';
 import { surahs } from '@/lib/surah-list';
 import { useLibrary } from '@/stores/library';
-import { currentItem, loadEngine, usePlayer, withEngine } from '@/stores/player';
+import { currentItem, loadEngine, playerStore, usePlayer, withEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
 import { chooseRecitation, setPlace, useWorkspace } from '@/stores/workspace';
 import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
 import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
+import { ToolbarPlay } from './toolbar-play';
 import type { SurahTexts, TranslationReport } from './translation-source';
 
 // Loaded the first time a reader opens a Tafsir.
@@ -65,6 +66,8 @@ const TranslationSource = dynamic(() => import('./translation-source'), { ssr: f
 const loadSettings = () => import('./reader-settings');
 const ReaderSettings = dynamic(() => loadSettings().then((m) => m.ReaderSettings), { ssr: false });
 const NO_TEXTS: ReadonlyMap<number, SurahTexts> = new Map();
+/** The toolbar's icon buttons on the narrowest phones (a toolbar under 312px): 32px, so one row fits. */
+const NARROWEST = '@max-[19.5rem]:size-8';
 /** Where a wheel, key or touch belongs to something else than the text (see `upward`). */
 const ELSEWHERE =
   '[data-panel], dialog, input, textarea, select, [contenteditable], [role="listbox"]';
@@ -357,7 +360,11 @@ export function MushafReader({
   useEffect(() => {
     const fromHash = (event?: Event) => {
       const target = targetFromHash(window.location.hash, routeSurah);
-      if (target) goTo(target, { smooth: Boolean(event) });
+      if (!target) return;
+      // A link to a place (a division in the Surahs panel, a shared Ayah) is a move of the
+      // reader's own, like "Go to Ayah": the page stops following the recitation.
+      if (event && currentItem(playerStore.getState())) setFollowing(false);
+      goTo(target, { smooth: Boolean(event) });
     };
     const target = targetFromHash(window.location.hash, routeSurah);
     const reloaded = reloadedPlace();
@@ -544,8 +551,25 @@ export function MushafReader({
     () => setReduceMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches),
     [],
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new item in the player starts followed.
-  useEffect(() => setFollowing(true), [player.item]);
+  // A route that opens at a place of its own (another Surah than the one recited, or a link to a
+  // division or an Ayah) is where the reader asked to go: there the page doesn't follow the
+  // recitation back, as after "Go to Ayah", and "Return to the current Ayah" offers the way back.
+  // Decided when the route opens; a new item in the player starts followed again.
+  const openedAway = useRef<boolean | null>(null);
+  useEffect(() => {
+    const item = currentItem(playerStore.getState());
+    openedAway.current =
+      item !== null &&
+      (targetFromHash(window.location.hash, routeSurah) !== null ||
+        (routeSurah !== null && routeSurah !== item.surah));
+  }, [routeSurah]);
+  const lastItem = useRef(player.item);
+  useEffect(() => {
+    if (lastItem.current === player.item) return;
+    lastItem.current = player.item;
+    openedAway.current = false;
+    setFollowing(true);
+  }, [player.item]);
   useEffect(() => {
     if (!reciting) return;
     const ownInput = (target: EventTarget | null) =>
@@ -579,6 +603,10 @@ export function MushafReader({
     if (!hydrated || mode === 'focus' || !current || !currentId) return;
     if (followed.current === currentId) return;
     followed.current = currentId;
+    if (openedAway.current) {
+      openedAway.current = false;
+      return setFollowing(false);
+    }
     if (!following || reduceMotion) return;
     const element = document.getElementById(currentId);
     if (element) element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -780,23 +808,37 @@ export function MushafReader({
     }
   };
 
+  // From a place to the end of the listener's choice ("Play to the end of…", Reciters panel): an
+  // Ayah's "Play from here" and the toolbar's Play. False before the catalog has loaded.
+  const playFrom = (surah: number, ayah: number) => {
+    const recitation = recitationFor(surah);
+    if (!recitation) return false;
+    setFollowing(true);
+    withEngine((engine) => {
+      const used = engine.playScope(
+        recitation,
+        scope,
+        [surah, ayah],
+        catalog?.recitationForSelection,
+      );
+      if (!used) say(tChooser('noRecording'));
+      else if (used !== recitation) say(t('scopeOther', { reciter: used.reciter[locale] }));
+    });
+    return true;
+  };
+  // The toolbar's Play pressed before the catalog arrived: it plays as soon as it does.
+  const [playPending, setPlayPending] = useState<Place | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: plays once the catalog is here.
+  useEffect(() => {
+    if (!playPending || !catalog) return;
+    setPlayPending(null);
+    playFrom(...playPending);
+  }, [playPending, catalog]);
+
   const [tafsir, setTafsir] = useState<Place | null>(null);
   const onAction = (action: AyahAction, surah: number, ayah: number) => {
-    const recitation = recitationFor(surah);
-    if (action === 'play' && recitation) {
-      setFollowing(true);
-      // From here to the end of the listener's choice ("Play to the end of…", Reciters panel).
-      withEngine((engine) => {
-        const used = engine.playScope(
-          recitation,
-          scope,
-          [surah, ayah],
-          catalog?.recitationForSelection,
-        );
-        if (!used) say(tChooser('noRecording'));
-        else if (used !== recitation) say(t('scopeOther', { reciter: used.reciter[locale] }));
-      });
-    } else if (action === 'copy') void copyAyah(surah, ayah);
+    if (action === 'play') playFrom(surah, ayah);
+    else if (action === 'copy') void copyAyah(surah, ayah);
     else if (action === 'share') void shareAyah(surah, ayah);
     else if (action === 'tafsir') setTafsir([surah, ayah]);
     else if (action === 'bookmark') toggleBookmark({ kind: 'ayah', surah, ayah });
@@ -862,7 +904,7 @@ export function MushafReader({
             place, hidden where no translation shows), so the bar never shifts. The row is the
             container the display switch measures to show its labels. */}
         <div className="@container">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-2">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
             <div className="flex justify-start">
               <PanelToggle panel="surahs" />
             </div>
@@ -875,6 +917,7 @@ export function MushafReader({
                 onClick={toggleTranslation}
                 className={cx(
                   'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                  NARROWEST,
                   mode === 'flow' && 'invisible',
                 )}
                 icon={<Languages aria-hidden="true" strokeWidth={1.5} className="size-5" />}
@@ -888,12 +931,26 @@ export function MushafReader({
                 onClick={() => setSettingsOpen((open) => !open)}
                 onPointerEnter={() => void loadSettings()}
                 onFocus={() => void loadSettings()}
-                className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
+                className={cx('aria-expanded:bg-paper-sunken aria-expanded:text-accent', NARROWEST)}
                 icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
               />
               <FocusToggle />
             </div>
-            <div className="flex justify-end">
+            <div className="flex items-center justify-end gap-1">
+              <ToolbarPlay
+                active={player.status === 'playing' || player.status === 'loading'}
+                resume={player.status === 'paused' && currentId !== null && currentInView}
+                fallback={position}
+                onPlay={(place) => {
+                  if (!playFrom(...place)) setPlayPending(place);
+                }}
+                onPause={() => withEngine((engine) => engine.pause())}
+                onResume={() => {
+                  setFollowing(true);
+                  withEngine((engine) => engine.resume());
+                }}
+                className={NARROWEST}
+              />
               <PanelToggle panel="reciters" />
             </div>
           </div>

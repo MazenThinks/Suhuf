@@ -282,6 +282,9 @@
     "followStart": "Followed verse by verse while it plays from the start; not after moving within it.",
     "followNone": "Not followed verse by verse in this Surah: it plays without highlighting.",
     "scopeOther": "Recited by {reciter}: your recording can't play this exactly.",
+    "playFromPlace": "Play from {surah}, Ayah {ayah}",
+    "pauseRecitation": "Pause the recitation",
+    "resumeRecitation": "Resume the recitation",
     "showTranslation": "Show the translation",
     "pagesError": "These pages couldn't be loaded. Check the connection and try again."
   },

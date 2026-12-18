@@ -114,8 +114,9 @@ export function AyahDisplaySwitch({
       <legend className="sr-only">{t('legend')}</legend>
       {/* The switch keeps its own width in every mode, so nothing beside it moves when the mode
           changes, and a label never wraps. In a narrow toolbar the modes are icons only (labels
-          kept for screen readers and as tooltips); in a toolbar 39rem wide or more (the nearest
-          @container) each label sits under its icon. */}
+          kept for screen readers and as tooltips), 36px each, 32px in a toolbar under 19.5rem;
+          in a toolbar 39rem wide or more (the nearest @container) each label sits under its
+          icon. */}
       <div className="flex gap-0.5 rounded-sheet border border-rule bg-paper-sunken p-0.5">
         {AYAH_DISPLAY_MODES.map((mode) => {
           const Icon = modeIcons[mode];
@@ -136,7 +137,7 @@ export function AyahDisplaySwitch({
                 });
               }}
               className={cx(
-                'flex min-h-9 min-w-10 cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-control px-2 py-1 text-center text-xs text-ink-muted @min-[39rem]:min-w-19',
+                'flex min-h-9 min-w-9 cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-control px-1.5 py-1 text-center text-xs text-ink-muted @max-[19.5rem]:min-w-8 @min-[39rem]:min-w-19 @min-[39rem]:px-2',
                 'transition-colors duration-150 hover:text-ink',
                 'has-checked:bg-paper-raised has-checked:text-accent',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',

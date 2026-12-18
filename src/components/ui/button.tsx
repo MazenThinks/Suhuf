@@ -41,10 +41,16 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label
   label: string;
   icon: ReactNode;
   size?: 'lg' | 'md' | 'sm';
-  variant?: 'ghost' | 'primary';
+  /** `accent`: a ghost button whose icon is in `--accent`, for the action a toolbar leads with. */
+  variant?: 'ghost' | 'primary' | 'accent';
 };
 
 const iconSizes = { lg: 'size-14', md: 'size-10', sm: 'size-9' };
+const iconVariants = {
+  primary: 'bg-accent text-paper hover:bg-accent/90',
+  ghost: 'text-ink-muted hover:bg-paper-sunken hover:text-ink aria-pressed:text-accent',
+  accent: 'text-accent hover:bg-paper-sunken',
+};
 
 export function IconButton({
   label,
@@ -64,9 +70,7 @@ export function IconButton({
         'inline-flex shrink-0 items-center justify-center rounded-full transition-colors duration-150',
         'disabled:pointer-events-none disabled:text-ink-faint',
         iconSizes[size],
-        variant === 'primary'
-          ? 'bg-accent text-paper hover:bg-accent/90'
-          : 'text-ink-muted hover:bg-paper-sunken hover:text-ink aria-pressed:text-accent',
+        iconVariants[variant],
         className,
       )}
       {...props}

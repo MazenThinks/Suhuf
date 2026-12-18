@@ -21,7 +21,7 @@ import {
 /**
  * The trigger for a workspace panel, in the reader's toolbar, at the panel's own edge: on wide
  * screens it shows or collapses the column, below them it opens the drawer. It says what it opens:
- * the panel's name beside its icon from 640px, under it on phones (from 376px; below that the name
+ * the panel's name beside its icon from 640px, under it on phones (from 388px; below that the name
  * is for screen readers only), and an icon of what is inside (a numbered list for the Surahs, the
  * sound of a recitation for the Reciters, as in the phone's section bar).
  */
@@ -47,7 +47,7 @@ export function PanelToggle({ panel, className }: { panel: Panel; className?: st
       )}
     >
       <Icon aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
-      <span className="max-[23.5rem]:sr-only">
+      <span className="max-[24.25rem]:sr-only">
         {panel === 'surahs' ? t('surahsTitle') : t('recitersTitle')}
       </span>
     </button>
