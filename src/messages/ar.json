@@ -273,7 +273,6 @@
     "addToQueue": "أضف إلى قائمة الانتظار",
     "addedToQueue": "أُضيفت سورة {name} إلى قائمة الانتظار",
     "recitedBy": "بصوت {reciter}",
-    "reciterHint": "تلاوات برواية حفص عن عاصم، من موقع mp3quran.net.",
     "recitationOption": "{reciter}، {style}",
     "styles": {
       "murattal": "مرتّل",
@@ -283,7 +282,6 @@
       "archival": "تسجيلات أرشيفية"
     },
     "returnToCurrent": "ارجع إلى الآية الحالية",
-    "pickerCount": "القرّاء الذين لهم تلاوة لهذه السورة: {formatted}",
     "recordingLegend": "التسجيل",
     "followExact": "متابعة التلاوة آيةً آية متاحة.",
     "followStart": "متابعة التلاوة آيةً آية متاحة ما دامت تُشغَّل من بدايتها، لا بعد الانتقال داخلها.",
@@ -474,7 +472,6 @@
     "change": "تغيير",
     "currentReciter": "القارئ المختار",
     "reciterChosen": "التلاوة الآن بصوت {reciter}",
-    "appliesToAll": "كل سورة تفتحها تُتلى بهذا التسجيل.",
     "reciterPage": "صفحة القارئ",
     "allReciters": "كل القرّاء",
     "playback": "التشغيل",
@@ -488,7 +485,7 @@
       "quran": "المصحف"
     },
     "playFrom": "شغّل من الآية {ayah}",
-    "scopeOnward": "ثم يتابع سورةً بعد سورة حتى نهاية المصحف.",
+    "toQuranEnd": "من سورة {surah}، الآية {ayah}، إلى نهاية المصحف",
     "skipped": "{count, plural, one {ويتخطى السورة الوحيدة التي ليست في هذا التسجيل.} two {ويتخطى سورتين ليستا في هذا التسجيل.} few {ويتخطى {formatted} سور ليست في هذا التسجيل.} many {ويتخطى {formatted} سورة ليست في هذا التسجيل.} other {ويتخطى {formatted} سورة ليست في هذا التسجيل.}}",
     "scopeHere": "من حيث تقرأ، أو من الآية التي تُتلى.",
     "tabsLegend": "البحث حسب",
@@ -513,11 +510,11 @@
     "onPage": "، الصفحة {page}",
     "playbackMode": "ما يُشغَّل",
     "playbackModes": {
-      "scope": "من هنا فصاعدًا",
-      "range": "نطاق تختاره"
+      "scope": "من هنا",
+      "range": "نطاق"
     },
-    "rangeStart": "ابدأ من أول",
-    "rangeEnd": "وتوقف عند آخر",
+    "rangeStart": "من",
+    "rangeEnd": "إلى",
     "rangeKind": "التقسيم",
     "rangeKinds": {
       "page": "الصفحة",

@@ -877,7 +877,7 @@ export function MushafReader({
       <section
         ref={toolbarRef}
         aria-label={t('toolbar')}
-        className="sticky top-0 z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-2 sm:-mx-6 sm:px-6"
+        className="sticky top-(--header-height) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-2 sm:-mx-6 sm:px-6"
       >
         <div className="flex items-center gap-1 sm:gap-2">
           <PanelToggle panel="surahs" />

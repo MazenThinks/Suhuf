@@ -110,21 +110,19 @@ export function AyahDisplaySwitch({
 }) {
   const t = useTranslations('Quran.display');
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="min-w-0 max-sm:text-center">
       <legend className="sr-only">{t('legend')}</legend>
-      {/* On phones the modes are icons, the chosen one with its label beside it (from 376px), so
-          the toolbar keeps one row; from 640px each shows its label under its icon. */}
-      <div className="flex gap-1 rounded-sheet border border-rule bg-paper-sunken p-1 sm:grid sm:grid-cols-3">
+      {/* On phones the modes are icons only (the chosen one raised), so the toolbar keeps one row
+          with room for the panels' names; from 640px each shows its label under its icon. */}
+      <div className="inline-flex gap-1 rounded-sheet border border-rule bg-paper-sunken p-1 sm:grid sm:w-full sm:grid-cols-3">
         {AYAH_DISPLAY_MODES.map((mode) => {
           const Icon = modeIcons[mode];
-          const chosen = value === mode;
           return (
             <label
               key={mode}
               title={t(mode)}
               className={cx(
                 'flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 py-1.5 text-center text-sm text-ink-muted sm:flex-col sm:gap-0.5 sm:px-1',
-                chosen && 'min-w-0 flex-1',
                 'transition-colors duration-150 hover:text-ink',
                 'has-checked:bg-paper-raised has-checked:text-accent',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
@@ -139,14 +137,7 @@ export function AyahDisplaySwitch({
                 className="sr-only"
               />
               <Icon aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
-              <span
-                className={cx(
-                  'max-sm:truncate max-sm:text-xs max-[23.5rem]:sr-only',
-                  !chosen && 'max-sm:sr-only',
-                )}
-              >
-                {t(mode)}
-              </span>
+              <span className="max-sm:sr-only">{t(mode)}</span>
             </label>
           );
         })}

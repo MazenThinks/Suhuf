@@ -26,7 +26,7 @@ Versions are the ones verified in Phase 1 (spike S6). Pin them at scaffold time.
 | Client state | **Zustand 5.1** | The reader's preferences (§7), saved with its `persist` middleware. |
 | Network cache | **TanStack Query 5.108** | Translations and Tafsir in the reader: one client per tab, loaded on demand, only when a translation is shown or the Tafsir opens (budget, §9). |
 | Audio | **Native `HTMLAudioElement` + Media Session API**, owned by a **module-level singleton outside the React tree** | Verified necessary: changing language re-mounts the `[locale]` layout, which stops any `<audio>` rendered by React. A module-level engine kept playing through Surah navigation and a language switch. |
-| Saved data | **Dexie** over IndexedDB | Loaded on demand. Not installed yet: bookmarks (Phase 7) and offline copies of translations (Phase 10) are its first uses. |
+| Saved data | **Dexie 4.4** over IndexedDB | Loaded on demand, with My Library's actions (Phase 7: bookmarks, playlists, listening history). Offline copies of translations (Phase 10) are its next use. |
 | i18n | **next-intl 4.17** | Works with static export through `[locale]` + `generateStaticParams` + `setRequestLocale`. |
 | Content validation | **Zod**, build/test scripts only | |
 | PWA | **Serwist 9.6** (now has a Turbopack plugin), evaluated in Phase 10; fallback: a small hand-written service worker | A hand-written worker was verified in S6: a visited page reloads offline. |
@@ -125,8 +125,10 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
       ui/                           # primitives: Button, IconButton, Notice, SkeletonLines, SegmentedControl; toast.tsx (the site's one status region, `say()`); hint.tsx (a short guide, closed for good once dismissed)
       quran/                        # Ayah block, Bismillah heading, Surah row, Quran credits; ayah-view.tsx: the three display modes (client); ayah-text.tsx: Ayah words with signs kept on their word's line; surah-index.tsx; mushaf-reader.tsx (the reader: the window of pages, jumps, the place, actions), mushaf-view.tsx (the pages in the three display modes), reader-place-script.tsx (the place set before hydration), translation-source.tsx (TanStack Query and the translations catalog, loaded when a translation is shown), reader-settings.tsx and tafsir-dialog.tsx (client, loaded on first use); ayah-view.tsx is the per-Surah view kept for the design page
       reciters/                     # reciter row, monogram and featured tiles (server); reciter-index.tsx (search, client); reciter-recordings.tsx (a reciter's recordings and Surahs with play, queue and add to a playlist, client); sheikh-list.tsx (the Sheikhs by name, with search: the Reciters panel's list)
-      workspace/                    # the Quran workspace (client): quran-workspace.tsx (the columns and drawers, in the /quran layout), panel-toggle.tsx (the toolbar's panel buttons, focus, the index's "Recited by … · Change"), surahs-panel.tsx and reciters-panel.tsx (the panels' contents, loaded on demand; Playback with "On from here" and "A range")
+      workspace/                    # the Quran workspace (client): quran-workspace.tsx (the columns and drawers, in the /quran layout), panel-toggle.tsx (the toolbar's panel buttons, focus, the index's "Recited by … · Change"), surahs-panel.tsx and reciters-panel.tsx (the panels' contents, loaded on demand; Playback with "From here" and "Range")
       library/                      # My Library (client): bookmark-button, playlist-dialog (loaded on first use), library-view, playlists, history-list, continue-listening (home; its list loads only for a listener with history), use-library (status, toggling, problems)
+      site-header.tsx               # the top bar, pinned (sticky, `--header-height`), in the locale layout
+      header-volume.tsx             # the top bar's mute button and volume slider (client; from 900px, only while something is in the player; drives the engine's own volume)
       tab-bar.tsx                   # the phone's section bar (below 640px), in the locale layout
       preferences-sync.tsx          # first-paint script for saved preferences, and the store's hydration
       player/                       # player-bar, player-panel (presentational, also on /design); player-dock (the docked bar + full player dialog, loaded once something is queued); player-host (in the locale layout); play-chooser (choosing Ayahs or a division to play, in the full player)
@@ -238,13 +240,15 @@ After Phase 4 (2026-12-13): **157.7 KB** on the home and About pages (the prefer
 
 After Phase 5 (2026-12-13): **187.5 KB** on reader pages, **163.8 KB** on the index, **159.3 KB** on the home and About pages (the player store and `PlayerHost` are in the layout: about 1.6–2.8 KB); 134.2 KB on `/` and `404.html`. Loaded on demand: the recitation catalog (10.6 KB) and the engine (9.4 KB), which a reader page fetches right after it loads, and the dock with the full player (11.2 KB), once something is queued.
 
+After Phases 6 and 7 (2026-12-14): **192.6 KB** on reader pages (down from 198.5 KB once the play chooser, with the divisions table, loaded on first use instead of with the page; the bookmark toggles and the Sheikh picker's button added little, the picker itself loads when opened), **173.4 KB** on My Library, **167.0 KB** on a reciter's page, **165.2 KB** on the Surah index, **164.4 KB** on the Reciters library, **161.5 KB** on the home page (with Continue listening, whose list loads only for a listener with history), **160.6 KB** on About; 134.1 KB on `/` and `404.html`. Loaded on demand: Dexie with the library code (32.8 KB), the playlist dialog, the Sheikh picker.
+
 After the Quran workspace (2026-12-14): **195.1 KB** on reader pages and **169.1 KB** on the Surah index (the workspace's frame and toolbar buttons; the panels' contents, the Surah list and the Sheikh list, load on demand, and only where shown), other pages unchanged.
 
 After the Mushaf pages and "Play to the end of…" (2026-12-14): **196.2 KB** on reader pages (the page headings, the reader's place and following into the next Surah; each Surah's pages come from the server with its text, so the divisions table stays out of the page), other pages unchanged. The Surahs panel's division lists and the Playback section load with their panels.
 
 After one Mushaf, the range picker and the guides (2026-12-15): **189.5 KB** on reader pages (`/quran/` and every Surah route), down from 196.0 KB once the translations catalog and TanStack Query load only with a translation shown and the reading settings on first open (the button starts loading them when pointed at or focused). Other pages unchanged: 161.9 KB home, 164.8 KB Reciters library, 167.5 KB a reciter's page, 173.7 KB My Library. The range picker and its hint load with the Reciters panel.
 
-After Phases 6 and 7 (2026-12-14): **192.6 KB** on reader pages (down from 198.5 KB once the play chooser, with the divisions table, loaded on first use instead of with the page; the bookmark toggles and the Sheikh picker's button added little, the picker itself loads when opened), **173.4 KB** on My Library, **167.0 KB** on a reciter's page, **165.2 KB** on the Surah index, **164.4 KB** on the Reciters library, **161.5 KB** on the home page (with Continue listening, whose list loads only for a listener with history), **160.6 KB** on About; 134.1 KB on `/` and `404.html`. Loaded on demand: Dexie with the library code (32.8 KB), the playlist dialog, the Sheikh picker.
+After the pinned top bar, the minimal Reciters panel and the docked columns (2026-12-18): **189.4 KB** on reader pages (the top bar's volume control is in the layout; the panel lost its monogram and lines), **169.0 KB** on the Surah index, **162.1 KB** home, **164.6 KB** Reciters library, **167.3 KB** a reciter's page, **173.5 KB** My Library, **161.2 KB** About. About 10.6 KB of headroom on reader pages.
 
 ---
 
@@ -270,8 +274,8 @@ Unchanged from the approved plan: semantic controls, visible focus, localized la
 
 - **Host:** Cloudflare Pages free plan, `*.pages.dev`. Build: `pnpm build` → `out/`.
 - **Windows build workaround:** `pnpm build` runs `next build`, then `scripts/fix-export-segments.mjs`. On Windows, Next 16.5.1 writes segment-prefetch files under a folder (`__next.$d$locale\__PAGE__.txt`) instead of the flat name the browser requests (`__next.$d$locale.__PAGE__.txt`): it builds the name from an OS path and only replaces `/`. The requests 404 (navigation still works). The script renames them; on Linux and macOS it finds nothing to change. Remove it once Next fixes the bug.
-- **CI:** GitHub Actions: lint, type-check, content validation, unit tests, build, Playwright. *Deferred:* until the owner turns GitHub on, the same checks run locally (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:e2e`).
-- **Repository:** GitHub, deferred by the owner on 2026-12-13. Git is set aside entirely for now (no commits, no remote); the project folder has an empty repository from the scaffold. `.gitignore` excludes build output, dependencies, environment files, audio files and spike folders. No secrets exist in v1.
+- **CI:** GitHub Actions: lint, type-check, content validation, unit tests, build, Playwright. *Not set up yet:* the same checks run locally (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:e2e`) before each push.
+- **Repository:** Git since 2026-12-16 and GitHub since 2026-12-18 (owner), at `github.com/MazenThinks/Suhuf`; work from cloud sessions goes on a branch of its own. (Deferred by the owner on 2026-12-13 until then.) `.gitignore` excludes build output, dependencies, environment files, audio files and spike folders. No secrets exist in v1.
 - **No admin dashboard in v1.** Content is JSON in Git, edited in GitHub's web editor; a broken entry fails the build. Git-based CMS (Decap or Sveltia) is a v2 option.
 
 ### Dawah content model
@@ -361,7 +365,7 @@ No telemetry in v1. Error boundaries per route; explicit loading, empty, error a
 
 **Decided during Phase 2:**
 - English is the fallback when the browser's languages include neither Arabic nor English (§8).
-- Build and preview locally first: Git (commits included), GitHub, CI and Cloudflare deployment all wait until the owner turns them on (§12).
+- Build and preview locally first: Git (commits included), GitHub, CI and Cloudflare deployment all wait until the owner turns them on (§12). *Git and GitHub are on since 2026-12-16 and 2026-12-18; CI and Cloudflare still wait.*
 - Three Ayah display modes in the reader: per line, Mushaf flow, one Ayah (spec §4.2, §7 below).
 
 **Decided after Phase 4:**

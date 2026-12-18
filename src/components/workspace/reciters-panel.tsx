@@ -1,10 +1,9 @@
 'use client';
 
-import { Play } from 'lucide-react';
+import { ArrowUpRight, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { ReciterMonogram } from '@/components/reciters/reciter-row';
 import { SheikhList } from '@/components/reciters/sheikh-list';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
@@ -84,7 +83,7 @@ function Playback({
   const [spoken, setSpoken] = useState('');
   return (
     <section aria-labelledby={`${id}-title`} className="space-y-3 border-b border-rule px-4 py-3">
-      <h3 id={`${id}-title`} className="text-sm font-semibold text-ink-muted">
+      <h3 id={`${id}-title`} className="sr-only">
         {t('playback')}
       </h3>
       <SegmentedControl<Mode>
@@ -234,7 +233,13 @@ function PlaybackScope({
       })
     : null;
   const skipped = scope === 'quran' && using ? skippedSurahs(using, surah) : 0;
-  const summary = unitLabel ? `${unitLabel}: ${span}` : span;
+  // The Quran goes on Surah after Surah: say so, not only the rest of this Surah.
+  const summary =
+    scope === 'quran'
+      ? t('toQuranEnd', { surah: nameOf(surah, locale), ayah: number(ayah) })
+      : unitLabel
+        ? `${unitLabel}: ${span}`
+        : span;
 
   // A new choice is announced (not a new place: see Playback).
   const said = useRef(scope);
@@ -255,7 +260,6 @@ function PlaybackScope({
     <>
       <SegmentedControl<PlayScope>
         legend={t('scopeLegend')}
-        showLegend
         fill
         columns={3}
         name={`${id}-scope`}
@@ -263,18 +267,11 @@ function PlaybackScope({
         onChange={(value) => update({ playScope: value })}
         options={PLAY_SCOPES.map((value) => ({ value, label: t(`scopes.${value}`) }))}
       />
-      <div id={`${id}-summary`} className="space-y-1">
-        <p className="text-sm">
-          {unitLabel && <span className="font-semibold">{unitLabel}: </span>}
-          {span}
-        </p>
-        {(scope === 'quran' || note) && (
-          <p className="text-sm text-ink-muted">
-            {[
-              scope === 'quran' && t('scopeOnward'),
-              skipped > 0 && t('skipped', { count: skipped, formatted: number(skipped) }),
-              note,
-            ]
+      <div id={`${id}-summary`} className="space-y-1 text-sm text-ink-muted">
+        <p>{summary}</p>
+        {(skipped > 0 || note) && (
+          <p>
+            {[skipped > 0 && t('skipped', { count: skipped, formatted: number(skipped) }), note]
               .filter(Boolean)
               .join(' ')}
           </p>
@@ -314,8 +311,11 @@ function RangeEndField({
   const max = rangeCount(value.kind);
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1 text-sm font-semibold">{legend}</legend>
-      <div className="flex gap-2">
+      <legend className="sr-only">{legend}</legend>
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="w-8 shrink-0 text-sm text-ink-muted">
+          {legend}
+        </span>
         <select
           aria-label={t('rangeKind')}
           value={value.kind}
@@ -324,7 +324,7 @@ function RangeEndField({
             const n = Math.min(parseNumber(value.text) || 1, rangeCount(kind));
             onChange({ kind, text: formatNumber(n, locale) });
           }}
-          className={cx(fieldClasses, 'w-28 shrink-0')}
+          className={cx(fieldClasses, 'w-24 shrink-0')}
         >
           {RANGE_KINDS.map((kind) => (
             <option key={kind} value={kind}>
@@ -453,15 +453,15 @@ function RangePicker({
         invalid={Boolean(start) && (!stop || !selection)}
         errorId={`${id}-problem`}
       />
-      <div id={`${id}-summary`} className="space-y-1">
+      <div id={`${id}-summary`} className="space-y-1 text-sm text-ink-muted">
         {problem ? (
-          <p id={`${id}-problem`} className="text-sm text-danger">
+          <p id={`${id}-problem`} className="text-danger">
             {problem}
           </p>
         ) : (
-          <p className="text-sm">{span}</p>
+          <p>{span}</p>
         )}
-        {note && <p className="text-sm text-ink-muted">{note}</p>}
+        {note && <p>{note}</p>}
       </div>
       <Button
         variant="primary"
@@ -534,6 +534,7 @@ export default function RecitersPanel({
   }
 
   const nameOf = (s: { ar: string; en: string }) => (locale === 'ar' ? s.ar : s.en);
+  const following = surah !== null ? followingIn(recitation, surah) : null;
 
   const choose = (next: Recitation) => {
     chooseRecitation(next, surah);
@@ -559,25 +560,36 @@ export default function RecitersPanel({
   // and the list keeps a usable height of its own.
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
-      <section aria-labelledby={`${id}-current`} className="border-b border-rule px-4 pt-3 pb-4">
-        <h3 id={`${id}-current`} className="text-sm font-semibold text-ink-muted">
+      <section
+        aria-labelledby={`${id}-current`}
+        className="space-y-3 border-b border-rule px-4 py-3"
+      >
+        <h3 id={`${id}-current`} className="sr-only">
           {t('currentReciter')}
         </h3>
         {sheikh && (
-          <div className="mt-2 flex items-center gap-3">
-            <ReciterMonogram name={nameOf(sheikh)} size="sm" />
-            <p className="min-w-0 flex-1">
-              <span className="block font-semibold">
-                {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
-              </span>
+          <div className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 font-semibold">
+              {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
             </p>
+            <Link
+              href={`/reciters/${sheikh.code}`}
+              aria-label={t('reciterPage')}
+              title={t('reciterPage')}
+              className="-me-2 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-paper-sunken hover:text-ink"
+            >
+              <ArrowUpRight
+                aria-hidden="true"
+                strokeWidth={1.5}
+                className="size-5 rtl:-scale-x-100"
+              />
+            </Link>
           </div>
         )}
         {sheikh && sheikh.recordings.length > 1 && (
-          <div ref={recordingRef} className="mt-3">
+          <div ref={recordingRef}>
             <SegmentedControl<string>
               legend={tReader('recordingLegend')}
-              showLegend
               name={`${id}-recording`}
               value={recitation.code}
               onChange={(code) => {
@@ -600,18 +612,9 @@ export default function RecitersPanel({
             />
           </div>
         )}
-        <p className="mt-2 text-sm text-ink-muted">
-          {surah !== null
-            ? tReader(FOLLOW_KEYS[followingIn(recitation, surah)])
-            : t('appliesToAll')}
-        </p>
-        {sheikh && (
-          <Link
-            href={`/reciters/${sheikh.code}`}
-            className="mt-2 inline-block text-sm text-accent underline underline-offset-4"
-          >
-            {t('reciterPage')}
-          </Link>
+        {/* Said only where it matters: a recording followed verse by verse is the usual case. */}
+        {following && following !== 'exact' && (
+          <p className="text-sm text-ink-muted">{tReader(FOLLOW_KEYS[following])}</p>
         )}
       </section>
 
@@ -620,23 +623,12 @@ export default function RecitersPanel({
       )}
 
       <h3 className="sr-only">{t('allReciters')}</h3>
-      <p className="px-4 pt-3 text-sm text-ink-muted">
-        {surah !== null
-          ? tReader('pickerCount', { formatted: formatNumber(sheikhs.length, locale) })
-          : tReciters('count', {
-              count: sheikhs.length,
-              formatted: formatNumber(sheikhs.length, locale),
-            })}
-      </p>
       <SheikhList
         sheikhs={sheikhs}
         current={sheikh?.code ?? null}
         onPick={pick}
         searchRef={searchRef}
       />
-      <p className="border-t border-rule px-4 py-2 text-sm text-ink-muted">
-        {tReader('reciterHint')}
-      </p>
     </div>
   );
 }

@@ -114,8 +114,7 @@ test.describe('wide screens', () => {
     await hydrated(page, 'main input[type="search"]');
     await expect(surahs(page)).toHaveCount(0);
     await expect(reciters(page)).toBeVisible();
-    await expect(reciters(page)).toContainText(message('en', 'Workspace.appliesToAll'));
-    await expect(reciters(page)).toContainText('220 reciters');
+    await expect(reciters(page).getByRole('listbox', { name: 'Reciters by name' })).toBeVisible();
     // Collapsed here, the reciter line brings the column back, at its search.
     await page.getByRole('button', { name: 'Hide the reciters' }).click();
     await expect(reciters(page)).toBeHidden();

@@ -227,7 +227,7 @@ test.describe('play to the end of…', () => {
     const playback = reciters(page).getByRole('region', { name: 'Playback' });
     // The default: on to the end of the Quran, Surah after Surah.
     await expect(playback.getByRole('radio', { name: 'Quran' })).toBeChecked();
-    await expect(playback).toContainText('Then on, Surah after Surah, to the end of the Quran.');
+    await expect(playback).toContainText('From Al-Mulk, Ayah 1, to the end of the Quran');
     await page.locator('#ayah-67-3').hover();
     await page.locator('#ayah-67-3').getByRole('button', { name: 'Play from here' }).click();
     await expectHighlights(page, ['ayah-67-3']);
@@ -283,15 +283,15 @@ test.describe("a range of the listener's choosing", () => {
     await page.goto('/en/quran/');
     await hydrated(page);
     const playback = reciters(page).getByRole('region', { name: 'Playback' });
-    await playback.getByRole('radio', { name: 'A range' }).check({ force: true });
+    await playback.getByRole('radio', { name: 'Range' }).check({ force: true });
 
     // The first time, a short guide; dismissed, it stays gone and focus moves to the range's start.
     const tip = playback.getByRole('note');
     await expect(tip).toContainText(message('en', 'Hints.range'));
     await tip.getByRole('button', { name: 'Dismiss tip' }).click();
     await expect(tip).toHaveCount(0);
-    const from = playback.getByRole('group', { name: 'Start where this begins' });
-    const to = playback.getByRole('group', { name: 'Stop where this ends' });
+    const from = playback.getByRole('group', { name: 'From', exact: true });
+    const to = playback.getByRole('group', { name: 'To', exact: true });
     const kind = (end: typeof from) => end.getByRole('combobox', { name: 'Division' });
     await expect(kind(from)).toBeFocused();
 

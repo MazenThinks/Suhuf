@@ -171,20 +171,22 @@ export function SheikhList({
           }
         }}
         onFocus={() => setActive(option)}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-control px-3 py-2 text-start transition-colors duration-150 hover:bg-paper-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-selected:bg-accent-soft"
+        className="group flex w-full cursor-pointer items-baseline gap-2 rounded-control px-3 py-1.5 text-start transition-colors duration-150 hover:bg-paper-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-selected:bg-accent-soft"
       >
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">
-            {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
-          </span>
-          {count > 1 && (
-            <span className="block truncate text-sm text-ink-muted">
-              {tReciters('recordingCount', { count, formatted: formatNumber(count, locale) })}
-            </span>
-          )}
+        <span className="min-w-0 flex-1 group-aria-selected:font-semibold">
+          {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
         </span>
+        {count > 1 && (
+          <span className="shrink-0 text-xs text-ink-muted">
+            {tReciters('recordingCount', { count, formatted: formatNumber(count, locale) })}
+          </span>
+        )}
         {isCurrent && (
-          <Check aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 text-accent" />
+          <Check
+            aria-hidden="true"
+            strokeWidth={1.5}
+            className="size-5 shrink-0 self-center text-accent"
+          />
         )}
       </div>
     );

@@ -209,7 +209,9 @@ test('a recording without timings says so, offers no play-from-here, and switche
   const reciters = page.locator('#reciters-panel');
   const recording = reciters.getByRole('group', { name: 'Recording' });
   await expect(recording.getByRole('radio', { name: 'Murattal' })).toBeChecked();
-  await expect(reciters).toContainText(message('en', 'Reader.followExact'));
+  // Followed verse by verse, the usual case: the warning is gone and nothing else needs saying.
+  await expect(reciters.getByText(message('en', 'Reader.followNone'))).toHaveCount(0);
+  await expect(reciters.getByText(message('en', 'Reader.followExact'))).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
@@ -230,7 +232,6 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
 
   // The search, beside the text.
   const search = reciters.getByRole('searchbox');
-  await expect(reciters).toContainText('Reciters with this Surah: 192');
   // The list is one listbox; its sections are groups named by their visible headers.
   await expect(reciters.getByRole('listbox', { name: 'Reciters by name' })).toBeVisible();
   await expect(reciters.getByRole('group', { name: 'Featured reciters' })).toBeVisible();
@@ -256,7 +257,7 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   await expect(recording.getByRole('radio')).toHaveCount(4);
   await expect(recording.getByRole('radio', { name: 'Murattal' })).toBeChecked();
   await expect(recording.getByRole('radio', { name: 'Murattal' })).toBeFocused();
-  await expect(reciters).toContainText(message('en', 'Reader.followExact'));
+  await expect(reciters.getByText(message('en', 'Reader.followExact'))).toHaveCount(0);
   await expect(yourReciter(page)).toContainText('Mohammed Siddiq Al-Minshawi');
   await recording.getByRole('radio', { name: 'Teaching (Muallim)' }).check({ force: true });
   await expect(reciters).toContainText(message('en', 'Reader.followNone'));

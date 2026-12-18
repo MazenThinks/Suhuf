@@ -290,7 +290,7 @@ export function AyahFocus({
   return (
     <div
       data-focus-view
-      className="flex min-h-[calc(100dvh-var(--player-height,0px)-var(--tabbar-height,0px)-4.25rem)] scroll-mt-16 flex-col px-4 py-4 text-center"
+      className="flex min-h-[calc(100dvh-var(--header-height)-var(--player-height,0px)-var(--tabbar-height,0px)-4.25rem)] scroll-mt-16 flex-col px-4 py-4 text-center"
     >
       {/* Announced when stepping by hand; silent while a recitation plays, so it never talks over it. */}
       <p aria-live={reciting ? 'off' : 'polite'} className="text-sm text-ink-muted">

@@ -273,7 +273,6 @@
     "addToQueue": "Add to queue",
     "addedToQueue": "Surah {name} added to the queue",
     "recitedBy": "Recited by {reciter}",
-    "reciterHint": "Recitations in Hafs an Asim, from mp3quran.net.",
     "recitationOption": "{reciter}, {style}",
     "styles": {
       "murattal": "Murattal",
@@ -283,7 +282,6 @@
       "archival": "Archival"
     },
     "returnToCurrent": "Return to the current Ayah",
-    "pickerCount": "Reciters with this Surah: {formatted}",
     "recordingLegend": "Recording",
     "followExact": "Followed verse by verse.",
     "followStart": "Followed verse by verse while it plays from the start; not after moving within it.",
@@ -474,7 +472,6 @@
     "change": "Change",
     "currentReciter": "Your reciter",
     "reciterChosen": "Now recited by {reciter}",
-    "appliesToAll": "Every Surah you open plays with this recording.",
     "reciterPage": "Reciter's page",
     "allReciters": "All reciters",
     "playback": "Playback",
@@ -488,7 +485,7 @@
       "quran": "Quran"
     },
     "playFrom": "Play from Ayah {ayah}",
-    "scopeOnward": "Then on, Surah after Surah, to the end of the Quran.",
+    "toQuranEnd": "From {surah}, Ayah {ayah}, to the end of the Quran",
     "skipped": "{count, plural, one {It skips the one Surah this recording doesn't have.} other {It skips the {formatted} Surahs this recording doesn't have.}}",
     "scopeHere": "From where you are reading, or the Ayah being recited.",
     "tabsLegend": "Find by",
@@ -513,11 +510,11 @@
     "onPage": ", page {page}",
     "playbackMode": "What to play",
     "playbackModes": {
-      "scope": "On from here",
-      "range": "A range"
+      "scope": "From here",
+      "range": "Range"
     },
-    "rangeStart": "Start where this begins",
-    "rangeEnd": "Stop where this ends",
+    "rangeStart": "From",
+    "rangeEnd": "To",
     "rangeKind": "Division",
     "rangeKinds": {
       "page": "Page",

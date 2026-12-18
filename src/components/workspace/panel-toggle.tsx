@@ -1,6 +1,6 @@
 'use client';
 
-import { Maximize2, Minimize2, PanelLeft, PanelRight } from 'lucide-react';
+import { AudioLines, ListOrdered, Maximize2, Minimize2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { IconButton } from '@/components/ui/button';
 import type { Locale } from '@/i18n/routing';
@@ -19,26 +19,38 @@ import {
 } from '@/stores/workspace';
 
 /**
- * The compact trigger for a workspace panel, in the reader's toolbar: on wide screens it shows or
- * collapses the column, below them it opens the drawer.
+ * The trigger for a workspace panel, in the reader's toolbar, at the panel's own edge: on wide
+ * screens it shows or collapses the column, below them it opens the drawer. It says what it opens:
+ * the panel's name beside its icon from 640px, under it on phones (from 376px; below that the name
+ * is for screen readers only), and an icon of what is inside (a numbered list for the Surahs, the
+ * sound of a recitation for the Reciters, as in the phone's section bar).
  */
 export function PanelToggle({ panel, className }: { panel: Panel; className?: string }) {
   const t = useTranslations('Workspace');
   const wide = useWide();
   const shown = usePanelShown(panel);
   const drawer = useWorkspace((s) => s.drawer);
-  const Icon = panel === 'surahs' ? PanelLeft : PanelRight;
+  const Icon = panel === 'surahs' ? ListOrdered : AudioLines;
   const expanded = wide ? shown : drawer === panel;
   return (
-    <IconButton
-      label={panel === 'surahs' ? t('surahsTitle') : t('recitersTitle')}
+    <button
+      type="button"
       aria-expanded={expanded}
       aria-controls={wide ? panelIds[panel] : undefined}
       aria-haspopup={wide ? undefined : 'dialog'}
       onClick={() => togglePanel(panel)}
-      className={cx('aria-expanded:text-accent', className)}
-      icon={<Icon aria-hidden="true" strokeWidth={1.5} className="size-5 rtl:-scale-x-100" />}
-    />
+      className={cx(
+        'inline-flex min-h-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-control px-1.5 text-xs font-semibold text-ink-muted transition-colors duration-150',
+        'hover:bg-paper-sunken hover:text-ink aria-expanded:text-accent',
+        'sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm',
+        className,
+      )}
+    >
+      <Icon aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
+      <span className="max-[23.5rem]:sr-only">
+        {panel === 'surahs' ? t('surahsTitle') : t('recitersTitle')}
+      </span>
+    </button>
   );
 }
 

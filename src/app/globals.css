@@ -162,10 +162,15 @@ html[data-reciters-panel='closed'] .workspace-column[data-panel='reciters'] {
 }
 
 /*
+ * The site's header (SiteHeader) is pinned to the top of the window: its height, for what sticks
+ * below it (the reader's toolbar, the workspace's columns) and for in-page jumps, which stop clear
+ * of it (scroll-padding-top on <html>, below).
+ *
  * The phone's section bar (TabBar) below 640px: its height, for the docked player bar above it and
  * for anything fixed near the bottom of the screen. 0 where the header carries the sections.
  */
 :root {
+  --header-height: 3rem;
   --tabbar-height: 0px;
 }
 @media (width < 40rem) {
@@ -240,6 +245,8 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
     --body-leading: 1.6;
     background-color: var(--paper);
     color: var(--ink);
+    /* Links to #ayah-…, scrollIntoView and focus stop below the pinned header. */
+    scroll-padding-top: var(--header-height);
   }
   html[lang|='ar'] {
     --body-size: 1.0625rem;

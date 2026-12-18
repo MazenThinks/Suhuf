@@ -86,7 +86,9 @@ export function QuranWorkspace({ children }: { children: ReactNode }) {
   }, [wide]);
 
   return (
-    <div className="mx-auto w-full max-w-[100rem] lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+    // Full width at every size: the columns sit against the window's edges and the text has all the
+    // room between them.
+    <div className="w-full lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
       {surah !== null && (
         <Column panel="surahs" title={t('surahsTitle')} hideLabel={t('hideSurahs')}>
           {wide && hydrated && surahsShown && <SurahsPanel current={surah} />}
@@ -134,7 +136,8 @@ function Column({
       id={panelIds[panel]}
       aria-labelledby={`${panelIds[panel]}-title`}
       className={cx(
-        'workspace-column hidden border-rule bg-paper lg:sticky lg:top-0 lg:row-start-1 lg:flex lg:h-[calc(100dvh-var(--player-height,0px))] lg:flex-col',
+        // Docked to the window's edge, below the pinned header and above the docked player bar.
+        'workspace-column hidden border-rule bg-paper lg:sticky lg:top-(--header-height) lg:row-start-1 lg:flex lg:h-[calc(100dvh-var(--header-height)-var(--player-height,0px))] lg:flex-col',
         start ? 'lg:col-start-1 lg:w-64 lg:border-e' : 'lg:col-start-3 lg:w-72 lg:border-s',
       )}
       data-panel={panel}
