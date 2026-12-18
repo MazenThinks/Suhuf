@@ -732,6 +732,102 @@ test.describe('reader', () => {
   });
 });
 
+/**
+ * The tashkeel audit (the owner's seventh pass, 2026-12-18; design system §3.1), in the browser:
+ * which faces Chromium drew each Ayah's glyphs with (its DevTools protocol), light and dark. Every
+ * glyph is DigitalKhatt New Madina's but for the two marks it lacks (U+06EA in 11:41, U+06EB in
+ * 12:11), drawn with their letter in Scheherazade New; nothing falls to a system face; the text
+ * runs right to left with no override; every Surah name is Reem Kufi's. These six Surahs hold all
+ * 70 characters of the text (tests/quran-typography.test.ts lists them); all 114 were checked the
+ * same way when the audit was made.
+ */
+test.describe('the tashkeel, as the browser draws it', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const SAMPLE = [7, 11, 12, 21, 41, 52];
+  const EXCEPTIONS: Record<string, string> = { '11:41': '\u06ea', '12:11': '\u06eb' };
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`(${colorScheme}) every glyph in its face: 655 Ayahs holding every mark, and the Surah names`, async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(90_000);
+      await mockAlQuranCloud(page);
+      await page.emulateMedia({ colorScheme });
+      const cdp = await context.newCDPSession(page);
+      /** The faces that drew each marked element's text: { mark: { family: glyphs } }. */
+      async function facesOf(attribute: string) {
+        await cdp.send('DOM.enable');
+        await cdp.send('CSS.enable');
+        const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+        const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+          nodeId: root.nodeId,
+          selector: `[${attribute}]`,
+        });
+        const faces: Record<string, Record<string, number>> = {};
+        for (const nodeId of nodeIds) {
+          const { attributes } = await cdp.send('DOM.getAttributes', { nodeId });
+          const mark = attributes[attributes.indexOf(attribute) + 1] ?? '';
+          const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+          faces[mark] = {};
+          for (const font of fonts) {
+            const family = font.isCustomFont ? font.familyName : `${font.familyName} (system)`;
+            faces[mark][family] = (faces[mark][family] ?? 0) + font.glyphCount;
+          }
+        }
+        return faces;
+      }
+
+      const characters = new Set<string>();
+      for (const surah of SAMPLE) {
+        await page.goto(`/ar/quran/${surah}/`);
+        await hydrated(page, READER_READY);
+        await page.evaluate(() => document.fonts.ready);
+        const count = quran.surahs[surah - 1]?.length ?? 0;
+        // Each Ayah's span (its screen-reader number is positioned out of the line, so not
+        // counted), and the Bismillah heading split from Ayah 1.
+        const marked = await page.evaluate((surah) => {
+          const spans = [...document.querySelectorAll(`[id^="ayah-${surah}-"]`)];
+          for (const span of spans) span.setAttribute('data-face-check', span.id.slice(5));
+          document
+            .getElementById(`bismillah-${surah}`)
+            ?.setAttribute('data-face-check', 'bismillah');
+          return spans.map((span) => {
+            const p = span.closest('p') as Element;
+            return [getComputedStyle(p).direction, getComputedStyle(p).unicodeBidi].join(' ');
+          });
+        }, surah);
+        expect(marked).toEqual(Array.from({ length: count }, () => 'rtl isolate'));
+        const faces = await facesOf('data-face-check');
+        expect(Object.keys(faces)).toHaveLength(count + 1);
+        for (const [where, used] of Object.entries(faces)) {
+          const ref = where.replace('-', ':');
+          const expected =
+            ref in EXCEPTIONS
+              ? ['DigitalKhatt New Madina', 'Scheherazade New']
+              : ['DigitalKhatt New Madina'];
+          expect(Object.keys(used).sort(), ref).toEqual(expected);
+          if (ref in EXCEPTIONS) expect(used['Scheherazade New']).toBeLessThanOrEqual(3);
+        }
+        for (const text of quran.surahs[surah - 1] ?? []) for (const c of text) characters.add(c);
+      }
+      expect(characters.size).toBe(70);
+
+      // The Surah names: the title where Surah 52 begins, and all 114 in the Surahs column.
+      await expect(page.locator('.workspace-column .font-surah')).toHaveCount(114);
+      await page.evaluate(() => {
+        for (const [i, name] of document
+          .querySelectorAll('header h2.font-surah, .font-surah')
+          .entries())
+          name.setAttribute('data-name-check', String(i));
+      });
+      const names = await facesOf('data-name-check');
+      expect(Object.keys(names).length).toBeGreaterThanOrEqual(115);
+      for (const used of Object.values(names)) expect(Object.keys(used)).toEqual(['Reem Kufi']);
+    });
+  }
+});
+
 test.describe('accessibility and console', () => {
   for (const locale of ['ar', 'en'] as const) {
     for (const colorScheme of ['light', 'dark'] as const) {

@@ -49,6 +49,22 @@ const madina = localFont({
   adjustFontFallback: false,
 });
 
+/**
+ * Surah names (the owner's seventh pass, 2026-12-18): Reem Kufi 2.0, a Fatimid-style Kufi by Khaled
+ * Hosny (OFL; its Reserved Font Name is "Josefin Sans", for its Latin, so the subset keeps its own
+ * name). Subset from google/fonts' variable build to the 35 letters the 114 names in
+ * content/surahs.json use (and the space), weights 400 to 700: 9.7 KB, preloaded with
+ * font-display: block, so a name is never drawn first in another face (design system §3.1).
+ */
+const kufi = localFont({
+  src: '../fonts/ReemKufi-SurahNames.woff2',
+  variable: '--font-face-kufi',
+  weight: '400 700',
+  display: 'block',
+  preload: true,
+  adjustFontFallback: false,
+});
+
 const uiArabic = localFont({
   src: [
     { path: '../fonts/IBMPlexSansArabic-Regular.woff2', weight: '400', style: 'normal' },
@@ -71,6 +87,7 @@ export const fontVariables = [
   scheherazade.variable,
   amiri.variable,
   madina.variable,
+  kufi.variable,
   uiArabic.variable,
   uiLatin.variable,
 ].join(' ');

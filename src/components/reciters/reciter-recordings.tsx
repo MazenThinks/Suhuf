@@ -188,7 +188,7 @@ export function ReciterRecordings({
                   className="min-w-0 flex-1 rounded-control py-1 hover:text-accent"
                 >
                   {locale === 'ar' ? (
-                    <span className="font-quran text-lg leading-normal">{surah.name}</span>
+                    <span className="font-surah text-lg leading-normal">{surah.name}</span>
                   ) : (
                     surah.transliteration
                   )}

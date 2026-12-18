@@ -165,30 +165,35 @@ export function PlayerControls({
       )}
 
       <div dir="ltr">
-        <input
-          type="range"
-          min={0}
-          max={Math.max(1, Math.floor(duration))}
-          step={1}
-          value={Math.min(Math.floor(position), Math.max(1, Math.floor(duration)))}
-          disabled={!onSeek || duration <= 0}
-          onChange={(event) => onSeek?.(Number(event.target.value))}
-          aria-label={t('seek')}
-          aria-valuetext={t('positionText', { position: positionLabel, duration: durationLabel })}
-          className="w-full accent-accent"
-        />
-        {/* What is already loaded, under the seek bar. */}
-        <div aria-hidden="true" className="relative mx-1 h-1 overflow-hidden rounded-full bg-rule">
+        {/* One slider: its track shows what is loaded and what has played (globals.css). */}
+        <div className="relative">
           <div
-            className="absolute inset-y-0 left-0 bg-ink-faint"
-            style={{ width: `${bufferedShare * 100}%` }}
-          />
-          <div
-            className="absolute inset-y-0 left-0 bg-accent"
-            style={{ width: `${playedShare * 100}%` }}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-[0.4375rem] top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-rule"
+          >
+            <div
+              className="absolute inset-y-0 left-0 bg-ink-faint"
+              style={{ width: `${bufferedShare * 100}%` }}
+            />
+            <div
+              className="absolute inset-y-0 left-0 bg-accent"
+              style={{ width: `${playedShare * 100}%` }}
+            />
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(1, Math.floor(duration))}
+            step={1}
+            value={Math.min(Math.floor(position), Math.max(1, Math.floor(duration)))}
+            disabled={!onSeek || duration <= 0}
+            onChange={(event) => onSeek?.(Number(event.target.value))}
+            aria-label={t('seek')}
+            aria-valuetext={t('positionText', { position: positionLabel, duration: durationLabel })}
+            className="seek-slider relative block w-full"
           />
         </div>
-        <div className="mt-1 flex justify-between gap-2 text-xs text-ink-muted tabular-nums">
+        <div className="flex justify-between gap-2 text-xs text-ink-muted tabular-nums">
           <span>{positionLabel}</span>
           {ayahLabel && (
             <span dir="auto" className="truncate">

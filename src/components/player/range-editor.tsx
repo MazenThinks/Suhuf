@@ -8,12 +8,11 @@ import { SegmentedControl } from '@/components/ui/segmented';
 import type { Locale } from '@/i18n/routing';
 import type { WhenEnded } from '@/lib/audio/engine';
 import {
-  endAt,
-  endPlace,
   RANGE_KINDS,
   type RangeEnd,
   type RangeKind,
   rangeCount,
+  rangeInKind,
 } from '@/lib/audio/scope';
 import { cx } from '@/lib/cx';
 import { ayahCountOf } from '@/lib/divisions';
@@ -28,6 +27,8 @@ type Side = 'start' | 'end';
 
 const fieldClasses =
   'h-9 min-w-0 rounded-control border border-rule bg-paper px-2 text-sm text-ink aria-invalid:border-danger';
+/** A label and its field: the labels share one column (a fieldset can't be a subgrid). */
+const rowClasses = 'grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3';
 
 /** A whole number typed in either set of digits, or NaN. */
 function parseNumber(value: string): number {
@@ -44,11 +45,12 @@ const typed = (kind: RangeKind) => kind === 'ayah' || kind === 'page';
 
 /**
  * The player's range (spec §4.4; the owner's sixth pass, 2026-12-18, in place of "Play from this
- * Ayah"): where playing starts and where it stops, each end an Ayah, a Surah, a page, a Juz', a Hizb
- * or a half Hizb of its own kind, so a range runs across Surahs and divisions alike ("from this page
- * to the end of Surah 64"). Until the listener changes it, it runs from where they are reading to
- * the end of that Surah and follows them as they read. The exact Ayahs, what happens at the end and
- * the recording that recites them are said before anything plays.
+ * Ayah"): where playing starts and where it stops. Laid out as the Reciters panel's range was (the
+ * owner's seventh pass): one Division (Ayah, Surah, page, Juz', Hizb or half Hizb), then From and
+ * To in it, so a range runs across Surahs and divisions alike ("from Al-Mulk, Ayah 13, to the end
+ * of Al-Haaqqa"). Until the listener changes it, it runs from where they are reading to the end of
+ * that Surah and follows them as they read. The exact Ayahs, what happens at the end and the
+ * recording that recites them are said before anything plays.
  */
 export function RangeEditor(props: { plan: RangePlan; onPlay: () => void; onQueue: () => void }) {
   const { from, to } = props.plan;
@@ -156,10 +158,18 @@ function RangeFields({
     return () => window.clearTimeout(timer);
   }, [message, plan.set]);
 
+  // One kind of division for both ends, as the Reciters panel's range had (the owner's seventh
+  // pass): changing it keeps the range where it was, in the new kind's divisions.
+  const kind = from.kind;
+  const setKind = (next: RangeKind) => {
+    setDrafts({ start: null, end: null });
+    const converted = rangeInKind(next, from, to);
+    if (converted) setRange(converted.from, converted.to);
+  };
+
   const row = (side: Side) => {
     const end = ends[side];
     const rowId = `${id}-${side}`;
-    const place = endPlace(end, side);
     const max = maxOf(end);
     const text = drafts[side] ?? number(numberOf(end));
     const bad = invalid(side);
@@ -167,33 +177,14 @@ function RangeFields({
     // start is the end's).
     const wrong = bad || (side === 'end' && misordered);
     const problemId = wrong ? `${id}-problem` : undefined;
-    const setKind = (kind: RangeKind) => {
-      draft(side, null);
-      if (place) change(side, endAt(kind, place));
-    };
     const setNumber = (n: number) =>
       change(side, end.kind === 'ayah' ? { ...end, ayah: n } : { kind: end.kind, n });
     return (
-      <fieldset
-        aria-labelledby={`${rowId}-label`}
-        className="grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2"
-      >
+      <fieldset aria-labelledby={`${rowId}-label`} className={rowClasses}>
         <span id={`${rowId}-label`} className="text-sm text-ink-muted">
           {side === 'start' ? t('from') : t('to')}
         </span>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <select
-            aria-label={t('kindLabel')}
-            value={end.kind}
-            onChange={(event) => setKind(event.target.value as RangeKind)}
-            className={cx(fieldClasses, 'w-28')}
-          >
-            {RANGE_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {t(`kinds.${kind}`)}
-              </option>
-            ))}
-          </select>
+        <div className="flex min-w-0 items-center gap-2">
           {(end.kind === 'ayah' || end.kind === 'surah') && (
             <select
               aria-label={t('surahLabel')}
@@ -210,7 +201,7 @@ function RangeFields({
                     : { kind: 'surah', n: surah },
                 );
               }}
-              className={cx(fieldClasses, 'min-w-0 flex-1 basis-40')}
+              className={cx(fieldClasses, 'min-w-0 flex-1')}
             >
               {surahOptions}
             </select>
@@ -233,7 +224,7 @@ function RangeFields({
               onBlur={() => {
                 if (!bad) draft(side, null);
               }}
-              className={cx(fieldClasses, 'w-20')}
+              className={cx(fieldClasses, end.kind === 'ayah' ? 'w-16 shrink-0' : 'w-24')}
             />
           ) : (
             (end.kind === 'juz' || end.kind === 'hizb' || end.kind === 'half') && (
@@ -243,10 +234,7 @@ function RangeFields({
                 aria-describedby={problemId}
                 value={end.n}
                 onChange={(event) => setNumber(Number(event.target.value))}
-                className={cx(
-                  fieldClasses,
-                  end.kind === 'half' ? 'min-w-0 flex-1 basis-40' : 'w-20',
-                )}
+                className={cx(fieldClasses, end.kind === 'half' ? 'min-w-0 flex-1' : 'w-24')}
               >
                 {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
                   <option key={n} value={n}>
@@ -290,8 +278,28 @@ function RangeFields({
           />
         )}
       </div>
-      {row('start')}
-      {row('end')}
+      {/* Division, From, To: one column of labels, each field the same height in every kind. */}
+      <div className="max-w-md space-y-2">
+        <div className={rowClasses}>
+          <label htmlFor={`${id}-kind`} className="text-sm text-ink-muted">
+            {t('kindLabel')}
+          </label>
+          <select
+            id={`${id}-kind`}
+            value={kind}
+            onChange={(event) => setKind(event.target.value as RangeKind)}
+            className={cx(fieldClasses, 'w-full')}
+          >
+            {RANGE_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`kinds.${k}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {row('start')}
+        {row('end')}
+      </div>
       <div id={`${id}-summary`} className="space-y-1 text-sm text-ink-muted">
         {problem ? (
           <p id={`${id}-problem`} className="text-danger">

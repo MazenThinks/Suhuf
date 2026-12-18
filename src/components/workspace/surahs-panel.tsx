@@ -197,7 +197,7 @@ export default function SurahsPanel({
               {number(surah.number)}
             </span>
             {locale === 'ar' ? (
-              <span className="min-w-0 flex-1 truncate font-quran text-lg leading-normal">
+              <span className="min-w-0 flex-1 truncate font-surah text-xl leading-normal">
                 {surah.name}
               </span>
             ) : (
@@ -254,7 +254,7 @@ export default function SurahsPanel({
           </span>
           <span aria-hidden="true" className="flex min-w-0 flex-1 items-baseline gap-1">
             {locale === 'ar' ? (
-              <span className="min-w-0 truncate font-quran text-lg leading-normal">
+              <span className="min-w-0 truncate font-surah text-xl leading-normal">
                 {meta?.name}
               </span>
             ) : (

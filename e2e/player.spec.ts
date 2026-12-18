@@ -11,6 +11,7 @@ import {
   openReciterPage,
   playerTitle,
   playSurah,
+  rangeDivision,
   rangeEnd,
   rangePlay,
   rangeSection,
@@ -610,7 +611,6 @@ for (const locale of ['en', 'ar'] as const) {
     const ayah = message(locale, 'Range.ayahLabel');
     // Typed in either set of digits.
     await from.getByLabel(ayah, { exact: true }).fill(locale === 'ar' ? '٣' : '3');
-    await to.getByLabel(message(locale, 'Range.kindLabel')).selectOption('ayah');
     await to.getByLabel(ayah, { exact: true }).fill(locale === 'ar' ? '٥' : '5');
     await expect(rangeSection(page, locale)).toContainText(span([67, 3], [67, 5], locale));
     // Until the listener picks otherwise, a range they set stops at its end.
@@ -651,7 +651,6 @@ test('repeat: two Ayahs again and again; the seek bar covers only them', async (
   await hydrated(page);
   const { from, to } = await openRange(page);
   await from.getByLabel('Ayah', { exact: true }).fill('3');
-  await to.getByLabel('Kind').selectOption('ayah');
   await to.getByLabel('Ayah', { exact: true }).fill('4');
   await rangeSection(page).getByText('Repeat it', { exact: true }).click();
   await playRange(page);
@@ -672,12 +671,12 @@ test('a page that spans two Surahs: queued one item per Surah, played in order, 
   await page.goto('/en/quran/62/');
   await hydrated(page);
   const { from, to } = await openRange(page);
-  await from.getByLabel('Kind').selectOption('page');
+  // Pages: the range becomes the pages it was on, Al-Jumu'a 1 on page 553 to its end on 554.
+  await rangeDivision(page).selectOption('page');
+  await expect(from.getByLabel('Page')).toHaveValue('553');
+  await expect(to.getByLabel('Page')).toHaveValue('554');
   // Page 554 of the Madina Mushaf: Al-Jumu'a 9 to Al-Munaafiqoon 4 (Tanzil's metadata).
   await from.getByLabel('Page').fill('554');
-  // The Surah's end, as a page: the page it ends on.
-  await to.getByLabel('Kind').selectOption('page');
-  await expect(to.getByLabel('Page')).toHaveValue('554');
   await expect(rangeSection(page)).toContainText(`${span([62, 9], [63, 4])} · 7 Ayahs`);
   await playRange(page);
   await expectHighlights(page, ['ayah-62-9', 'ayah-62-10', 'ayah-62-11']);
@@ -714,7 +713,6 @@ test('a recording that cannot start at an Ayah: the range says which one plays i
   await expect(section).not.toContainText('This recording');
   await expect(bar(page)).toContainText('Mohammed Siddiq Al-Minshawi');
   await from.getByLabel('Ayah', { exact: true }).fill('3');
-  await to.getByLabel('Kind').selectOption('ayah');
   await to.getByLabel('Ayah', { exact: true }).fill('5');
   await expect(section).toContainText(
     message('en', 'Range.notExact', {
@@ -739,7 +737,6 @@ test('a VBR recording plays a range that starts with its file, and stops, saying
   const { from, to } = await openRange(page);
   const section = rangeSection(page);
   const inexact = /This recording \(Abdullah Al-Johany\) can't start or stop at an Ayah/;
-  await to.getByLabel('Kind').selectOption('ayah');
   await to.getByLabel('Ayah', { exact: true }).fill('2');
   await expect(section).toContainText(span([67, 1], [67, 2]));
   await expect(section).not.toContainText(inexact);

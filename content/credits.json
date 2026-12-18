@@ -104,8 +104,8 @@
       },
       "url": "https://software.sil.org/scheherazade/",
       "provides": {
-        "ar": "خط نص القرآن الكريم الافتراضي، من SIL International.",
-        "en": "The default typeface of the Quran text, by SIL International."
+        "ar": "خط لنص القرآن الكريم يختاره القارئ من إعدادات القراءة، ويرسم العلامتين اللتين لا يحويهما الخط الافتراضي، من SIL International.",
+        "en": "A typeface for the Quran text chosen in the reading settings, which also draws the two marks the default face lacks, by SIL International."
       },
       "license": {
         "name": "SIL Open Font License 1.1",
@@ -120,8 +120,8 @@
       },
       "url": "https://github.com/DigitalKhatt/typesetting",
       "provides": {
-        "ar": "خط بنمط مصحف المدينة لنص القرآن الكريم يختاره القارئ من إعدادات القراءة، من أمين عنان وTarteel (مشروع DigitalKhatt).",
-        "en": "A Madina Mushaf style typeface for the Quran text, chosen in the reading settings, by Amine Anane and Tarteel (the DigitalKhatt project)."
+        "ar": "خط نص القرآن الكريم الافتراضي، بنمط مصحف المدينة، من أمين عنان وTarteel (مشروع DigitalKhatt).",
+        "en": "The default typeface of the Quran text, in the Madina Mushaf style, by Amine Anane and Tarteel (the DigitalKhatt project)."
       },
       "license": {
         "name": "SIL Open Font License 1.1",
@@ -138,6 +138,22 @@
       "provides": {
         "ar": "خط شعار الموقع، وخط ثانٍ لنص القرآن الكريم يختاره القارئ من إعدادات القراءة، من مشروع أميري.",
         "en": "The wordmark, and a second typeface for the Quran text chosen in the reading settings, by the Amiri Project Authors."
+      },
+      "license": {
+        "name": "SIL Open Font License 1.1",
+        "url": "https://openfontlicense.org/"
+      }
+    },
+    {
+      "id": "reem-kufi",
+      "name": {
+        "ar": "Reem Kufi",
+        "en": "Reem Kufi"
+      },
+      "url": "https://github.com/aliftype/reem-kufi",
+      "provides": {
+        "ar": "الخط الكوفي لأسماء السور، من خالد حسني وسانتياغو أوروزكو.",
+        "en": "The Kufi lettering of the Surah names, by Khaled Hosny and Santiago Orozco."
       },
       "license": {
         "name": "SIL Open Font License 1.1",

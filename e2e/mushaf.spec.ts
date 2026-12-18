@@ -7,6 +7,7 @@ import {
   mediaState,
   message,
   openPlayer,
+  rangeDivision,
   rangeEnd,
   rangePlay,
   rangeSection,
@@ -205,7 +206,10 @@ test.describe('a range across Surahs and divisions', () => {
     // Until it is changed, the range runs from the reader's Ayah to the end of its Surah.
     await expect(rangePlay(page)).toHaveAccessibleName(span([62, 9], [62, 11], 'en', 'playSpan'));
     await openPlayer(page);
-    await rangeEnd(page, 'to').getByLabel('Kind').selectOption('page');
+    // In pages: the page it is on, Al-Jumu'ah 9 to Al-Munafiqun 4 (page 554).
+    await rangeDivision(page).selectOption('page');
+    await expect(rangeEnd(page, 'from').getByLabel('Page')).toHaveValue('554');
+    await expect(rangeEnd(page, 'to').getByLabel('Page')).toHaveValue('554');
     await expect(rangeSection(page)).toContainText(`${span([62, 9], [63, 4])} · 7 Ayahs`);
     await expect(rangeSection(page).getByRole('radio', { name: 'Stop' })).toBeChecked();
     await rangeSection(page).getByRole('button', { name: 'Play range', exact: true }).click();
@@ -234,7 +238,7 @@ test.describe('a range across Surahs and divisions', () => {
     expect(problems).toEqual([]);
   });
 
-  test('each end of its own kind: shown before it plays, refused when wrong, then played once', async ({
+  test('one Division for both ends: shown before it plays, refused when wrong, then played once', async ({
     page,
     context,
   }) => {
@@ -245,10 +249,11 @@ test.describe('a range across Surahs and divisions', () => {
     await hydrated(page);
     await openPlayer(page);
     const section = rangeSection(page);
+    const division = rangeDivision(page);
     const from = rangeEnd(page, 'from');
     const to = rangeEnd(page, 'to');
-    // It opens on the reader's place: its Ayah to the end of its Surah.
-    await expect(from.getByLabel('Kind').getByRole('option')).toHaveText([
+    // It opens on the reader's place, in Ayahs: its Ayah to the end of its Surah.
+    await expect(division.getByRole('option')).toHaveText([
       'Ayah',
       'Surah',
       'Page',
@@ -256,15 +261,14 @@ test.describe('a range across Surahs and divisions', () => {
       'Hizb',
       'Half Hizb',
     ]);
-    await expect(from.getByLabel('Kind')).toHaveValue('ayah');
-    await expect(to.getByLabel('Kind')).toHaveValue('surah');
+    await expect(division).toHaveValue('ayah');
+    await expect(to.getByLabel('Ayah', { exact: true })).toHaveValue('7');
     await expect(section).toContainText(`${span([1, 1], [1, 7])} · 7 Ayahs`);
     await expect(from.getByLabel('Ayah', { exact: true })).toHaveAccessibleDescription('1 to 7');
 
-    // Another kind starts (or ends) where the end was: Juz' 1, Al-Faatiha 1 to Al-Baqara 141,
-    // said for screen readers too.
-    await from.getByLabel('Kind').selectOption('juz');
-    await to.getByLabel('Kind').selectOption('juz');
+    // Another Division keeps the range where it was, in its own divisions: Juz' 1, Al-Faatiha 1
+    // to Al-Baqara 141, said for screen readers too.
+    await division.selectOption('juz');
     await expect(from.getByLabel("Juz'")).toHaveValue('1');
     await expect(to.getByLabel("Juz'")).toHaveValue('1');
     const juz = `${span([1, 1], [2, 141])} · 148 Ayahs`;
@@ -272,15 +276,17 @@ test.describe('a range across Surahs and divisions', () => {
     await expect(section.getByRole('status')).toHaveText(juz);
     const play = section.getByRole('button', { name: 'Play range', exact: true });
     await expect(play).toHaveAccessibleDescription(juz);
-    // The ends need not be of one kind: from an Ayah to the end of a Juz'.
-    await from.getByLabel('Kind').selectOption('ayah');
+    // Back in Ayahs, across Surahs: from Al-Baqara 1 to the end of the Juz'.
+    await division.selectOption('ayah');
+    await expect(to.getByLabel('Surah')).toHaveValue('2');
+    await expect(to.getByLabel('Ayah', { exact: true })).toHaveValue('141');
     await from.getByLabel('Surah').selectOption('2');
     await expect(section).toContainText(`${span([2, 1], [2, 141])} · 141 Ayahs`);
 
     // An end before its start, or a number out of range, is refused and said so.
-    await from.getByLabel('Kind').selectOption('page');
-    await from.getByLabel('Page').fill('2');
-    await to.getByLabel('Kind').selectOption('page');
+    await division.selectOption('page');
+    await expect(from.getByLabel('Page')).toHaveValue('2');
+    await expect(to.getByLabel('Page')).toHaveValue('21');
     await to.getByLabel('Page').fill('1');
     await expect(section).toContainText(message('en', 'Range.order'));
     await expect(to.getByLabel('Page')).toHaveAttribute('aria-invalid', 'true');
@@ -290,10 +296,11 @@ test.describe('a range across Surahs and divisions', () => {
     await expect(to.getByLabel('Page')).toHaveAccessibleDescription(
       '1 to 604 Enter a number from 1 to 604.',
     );
-    // Half Hizb: each named by its Hizb.
-    await to.getByLabel('Kind').selectOption('half');
+    // Half Hizb: each named by its Hizb. Pages 2 to 1 become the half they are in.
+    await division.selectOption('half');
+    await expect(from.getByLabel('Half Hizb')).toHaveValue('1');
     await to.getByLabel('Half Hizb').selectOption({ label: 'Second half of Hizb 1' });
-    await expect(section).toContainText(span([2, 1], [2, 74]));
+    await expect(section).toContainText(span([1, 1], [2, 74]));
     await expect(play).toBeEnabled();
 
     // Back to where the reader is, in one press.
@@ -304,7 +311,7 @@ test.describe('a range across Surahs and divisions', () => {
     );
 
     // Surah to Surah: Al-Ikhlas to An-Nas, three items, followed, then it stops.
-    await from.getByLabel('Kind').selectOption('surah');
+    await division.selectOption('surah');
     await from.getByLabel('Surah').selectOption('112');
     await to.getByLabel('Surah').selectOption('114');
     await expect(section).toContainText(`${span([112, 1], [114, 6])} · 15 Ayahs`);
@@ -340,8 +347,7 @@ test.describe('a range across Surahs and divisions', () => {
       span([1, 1], [1, 7], 'ar', 'playSpan'),
     );
     await openPlayer(page, 'ar');
-    const to = rangeEnd(page, 'to', 'ar');
-    await to.getByLabel(message('ar', 'Range.kindLabel')).selectOption('half');
+    await rangeDivision(page, 'ar').selectOption('half');
     await expect(rangeSection(page, 'ar')).toContainText(span([1, 1], [2, 43], 'ar'));
     await expect(
       rangeSection(page, 'ar').getByRole('button', {

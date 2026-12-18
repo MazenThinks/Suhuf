@@ -23,7 +23,7 @@ export function SurahLabel({ surah }: { surah: number }) {
   const meta = surahMetas[surah - 1];
   if (!meta) return null;
   return locale === 'ar' ? (
-    <span className="font-quran text-lg leading-normal">{meta.name}</span>
+    <span className="font-surah text-lg leading-normal">{meta.name}</span>
   ) : (
     <span>{meta.transliteration}</span>
   );

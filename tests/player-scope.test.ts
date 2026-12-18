@@ -14,6 +14,7 @@ import {
   RANGE_KINDS,
   rangeCount,
   rangeFrom,
+  rangeInKind,
   rangeSelection,
   selectionItems,
   selectionSegments,
@@ -245,12 +246,41 @@ describe('a range the listener sets', () => {
 
   it('until the listener sets one, it runs from where they read to the end of that Surah', () => {
     const { from, to } = rangeFrom([67, 3]);
+    // In Ayahs, as the range's one Division shows it.
+    expect(from).toEqual({ kind: 'ayah', surah: 67, ayah: 3 });
+    expect(to).toEqual({ kind: 'ayah', surah: 67, ayah: 30 });
     expect(rangeSelection(from, to)).toEqual({ kind: 'range', from: [67, 3], to: [67, 30] });
     // From Ayah 1: the whole Surah, one item as any Surah played whole.
     const whole = rangeFrom([112, 1]);
     const selection = rangeSelection(whole.from, whole.to);
     if (!selection) throw new Error('no range');
     expect(selectionItems(timed, selection)).toEqual([{ recitation: timed, surah: 112 }]);
+  });
+
+  it('in another Division, both ends become the divisions their Ayahs are in', () => {
+    const here = rangeFrom([62, 9]);
+    // Page 554 holds Al-Jumu'a 9 and its last Ayah, 11: from page 554 to page 554.
+    expect(rangeInKind('page', here.from, here.to)).toEqual({
+      from: { kind: 'page', n: 554 },
+      to: { kind: 'page', n: 554 },
+    });
+    const pages = rangeInKind('page', here.from, here.to);
+    if (!pages) throw new Error('no range');
+    expect(rangeSelection(pages.from, pages.to)).toEqual({
+      kind: 'range',
+      from: [62, 9],
+      to: [63, 4],
+    });
+    // And back: Ayahs from the first Ayah of the first page to the last of the last.
+    expect(rangeInKind('ayah', pages.from, pages.to)).toEqual({
+      from: { kind: 'ayah', surah: 62, ayah: 9 },
+      to: { kind: 'ayah', surah: 63, ayah: 4 },
+    });
+    expect(rangeInKind('surah', pages.from, pages.to)).toEqual({
+      from: { kind: 'surah', n: 62 },
+      to: { kind: 'surah', n: 63 },
+    });
+    expect(rangeInKind('juz', { kind: 'page', n: 605 }, pages.to)).toBeNull();
   });
 
   it('refuses an end before its start, or one that does not exist', () => {

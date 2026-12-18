@@ -99,6 +99,10 @@ export async function playSurah(page: Page, surah: number, locale: 'en' | 'ar' =
 export const rangeSection = (page: Page, locale: 'en' | 'ar' = 'en') =>
   bar(page).getByRole('region', { name: message(locale, 'Range.heading') });
 
+/** The range's one Division (Ayah, Surah, page, Juz', Hizb or half Hizb), for both its ends. */
+export const rangeDivision = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  rangeSection(page, locale).getByLabel(message(locale, 'Range.kindLabel'), { exact: true });
+
 /** One end of the range: "From" or "To". */
 export const rangeEnd = (page: Page, side: 'from' | 'to', locale: 'en' | 'ar' = 'en') =>
   rangeSection(page, locale).getByRole('group', { name: message(locale, `Range.${side}`) });

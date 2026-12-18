@@ -1174,10 +1174,10 @@ function EdgeError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * Where a Surah begins in the Mushaf: its name (as a heading, in the interface language only) and
- * what kind of Surah it is and how long, kept quiet (owner, 2026-12-18: no Listen strip; a Surah
- * plays from the player's range, which starts where the reader is). The Surah's bookmark sits in
- * the corner.
+ * Where a Surah begins in the Mushaf: its name (as a heading, in the interface language only; the
+ * Arabic in Kufi, font-surah, since the owner's seventh pass) and what kind of Surah it is and how
+ * long, kept quiet (owner, 2026-12-18: no Listen strip; a Surah plays from the player's range,
+ * which starts where the reader is). The Surah's bookmark sits in the corner.
  */
 function SurahTitle({ surah }: { surah: number }): ReactNode {
   const t = useTranslations('Reader');
@@ -1193,7 +1193,9 @@ function SurahTitle({ surah }: { surah: number }): ReactNode {
       className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-12 py-3 text-center"
     >
       <h2
-        className={locale === 'ar' ? 'font-quran text-2xl leading-normal' : 'text-xl font-semibold'}
+        className={
+          locale === 'ar' ? 'font-surah text-surah font-semibold' : 'text-xl font-semibold'
+        }
       >
         {t('heading', { name })}
       </h2>

@@ -205,8 +205,8 @@ export function PlayerBar({
     >
       {/* The bar's own row: first for the keyboard and screen readers, drawn at the bottom. */}
       <div data-player-main className="relative flex h-15 shrink-0 items-center gap-2 ps-5 pe-2">
-        {/* Along the pill's lower edge, inside its curve. */}
-        {!idle && (
+        {/* Along the pill's lower edge, inside its curve; expanded, the seek slider shows it. */}
+        {!idle && !expanded && (
           <div
             dir="ltr"
             aria-hidden="true"

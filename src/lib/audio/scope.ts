@@ -141,13 +141,28 @@ export function rangeSelection(from: RangeEnd, to: RangeEnd): Selection | null {
 }
 
 /**
- * The range a reader at a place starts with, until they set one: from that Ayah to the end of its
- * Surah (what follows is the player's "When the queue ends").
+ * The range a reader at a place starts with, until they set one: from that Ayah to the last Ayah
+ * of its Surah (what follows is the player's "When the queue ends").
  */
-export const rangeFrom = (place: Place): { from: RangeEnd; to: RangeEnd } => ({
-  from: endAt('ayah', place),
-  to: endAt('surah', place),
+export const rangeFrom = ([surah, ayah]: Place): { from: RangeEnd; to: RangeEnd } => ({
+  from: { kind: 'ayah', surah, ayah },
+  to: { kind: 'ayah', surah, ayah: ayahCountOf(surah) },
 });
+
+/**
+ * Both ends of a range in another kind of division (the range's one "Division" choice): From
+ * becomes the division its first Ayah is in, To the one its last Ayah is in. null when an end
+ * does not exist.
+ */
+export function rangeInKind(
+  kind: RangeKind,
+  from: RangeEnd,
+  to: RangeEnd,
+): { from: RangeEnd; to: RangeEnd } | null {
+  const start = endPlace(from, 'start');
+  const end = endPlace(to, 'end');
+  return start && end ? { from: endAt(kind, start), to: endAt(kind, end) } : null;
+}
 
 /** The segments a recording can't play exactly (empty: it can play all of them). */
 export const unplayableSegments = (r: Recitation, segments: readonly Segment[]) =>
