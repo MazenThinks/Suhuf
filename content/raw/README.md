@@ -10,3 +10,5 @@ Untouched downloads. Never edit these files: `scripts/build-quran-json.mjs` conv
 Both are licensed CC BY 3.0 by the Tanzil Project. The text's terms: verbatim copies only (changing it is not allowed); the source must be indicated with a link to tanzil.net; the copyright block at the end of `quran-uthmani.txt` must be reproduced in every derived file.
 
 To update: download the same URL again into this folder, run `node scripts/build-quran-json.mjs`, update the table above, and review the diff of the generated files before committing.
+
+Git stores these files as they are, without converting line endings (`.gitattributes`: `content/raw/** -text`), so a checkout on any system has the bytes the SHA-256 above describes. The first commit (2026-12-16) was made before that rule, and its `quran-data.xml` has only LF line endings, which no longer match the recorded SHA-256: commit the original file again from the copy it was downloaded into.

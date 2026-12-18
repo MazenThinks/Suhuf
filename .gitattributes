@@ -1,0 +1,3 @@
+# Source files from Tanzil are stored byte for byte (CLAUDE.md): Git must never
+# convert their line endings, or their recorded SHA-256 stops matching.
+content/raw/** -text
