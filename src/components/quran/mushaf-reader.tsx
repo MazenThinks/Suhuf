@@ -164,7 +164,10 @@ const nameOf = (surah: number, locale: Locale) => {
  * of the area, at least 48px) and wholly on screen, so following leaves it be.
  */
 function toCenter(element: HTMLElement, top: number) {
-  const player = document.querySelector('[data-player-docked]');
+  // The bar's own row: expanded for a moment, it floats over the text and changes nothing here.
+  const player =
+    document.querySelector('[data-player-docked] [data-player-main]') ??
+    document.querySelector('[data-player-docked]');
   const bottom = player ? player.getBoundingClientRect().top : window.innerHeight;
   const area = Math.max(1, bottom - top);
   const box = element.getBoundingClientRect();
@@ -1114,6 +1117,15 @@ export function MushafReader({
             translation={translationOf(...focusPlace)}
             translationNote={segmentNote(focusPlace[0])}
             reciting={reciting}
+            current={
+              current && !detached && current.surah === focusPlace[0]
+                ? current.ayah === 0
+                  ? 'bismillah'
+                  : current.ayah === focusPlace[1]
+                    ? 'ayah'
+                    : null
+                : null
+            }
             canStep={{
               previous: previousPlace(focusPlace) !== null,
               next: nextPlace(focusPlace) !== null,
@@ -1124,7 +1136,7 @@ export function MushafReader({
             bookmarked={bookmarked(...focusPlace)}
           />
         ) : (
-          <div className={mode === 'flow' ? 'space-y-8' : undefined}>
+          <div>
             <div ref={topRef} aria-hidden="true" />
             {edgeError === -1 && <EdgeError onRetry={() => setEdgeError(null)} />}
             {pagesShown.map((page) => (
@@ -1217,7 +1229,7 @@ function SurahTitle({ surah }: { surah: number }): ReactNode {
   return (
     <header
       id={surahId(surah)}
-      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-frame bg-paper-sunken px-12 py-3 text-center shadow-[inset_0_0_0_3px_var(--paper-sunken),inset_0_0_0_4px_var(--frame)]"
+      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-12 py-3 text-center"
     >
       <h2
         className={locale === 'ar' ? 'font-quran text-2xl leading-normal' : 'text-xl font-semibold'}

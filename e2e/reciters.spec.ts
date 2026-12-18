@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
-import { READER_READY, showReciters } from './helpers';
+import { moreControls, openPlayer, READER_READY, showReciters } from './helpers';
 import { mockSources } from './mock-sources';
 
 /*
@@ -145,21 +145,23 @@ test.describe('reciter page', () => {
     await expect(
       page.getByRole('status').filter({ hasText: 'Surah Al-Falaq added to the queue' }),
     ).toBeVisible();
-    await bar(page)
-      .getByRole('button', { name: /^Open player/ })
-      .click();
-    const panel = page.getByRole('dialog');
+    await openPlayer(page);
+    const panel = moreControls(page);
     await panel.getByRole('button', { name: 'Queue' }).click();
     await expect(panel.getByRole('listitem')).toHaveCount(2);
-    await panel.getByRole('button', { name: 'Close player' }).click();
+    // Escape folds the bar back to its row.
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
 
     // Play all: every Surah of the recording, in order, from Al-Faatiha.
     await page.getByRole('button', { name: 'Play all' }).click();
     await expect(bar(page)).toContainText('Surah Al-Faatiha');
-    await bar(page)
-      .getByRole('button', { name: /^Open player/ })
-      .click();
-    await panel.getByRole('button', { name: 'Queue' }).click();
+    await openPlayer(page);
+    // The queue it showed before folding is still open.
+    await expect(panel.getByRole('button', { name: 'Queue', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await expect(panel.getByRole('listitem')).toHaveCount(114);
     expect(problems).toEqual([]);
   });

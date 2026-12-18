@@ -4,20 +4,14 @@ import {
   ArrowDown,
   ArrowUp,
   BookAudio,
-  ChevronDown,
-  Download,
   Gauge,
   Info,
   ListChecks,
   ListMusic,
   ListPlus,
-  LoaderCircle,
-  Pause,
-  Play,
   Repeat,
   Repeat1,
   SkipBack,
-  SkipForward,
   StepBack,
   StepForward,
   X,
@@ -29,7 +23,6 @@ import { SegmentedControl } from '@/components/ui/segmented';
 import { cx } from '@/lib/cx';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { REPEAT_MODES, type RepeatMode, SPEEDS } from '@/stores/player';
-import { VolumeControl } from './volume-control';
 
 export type { RepeatMode };
 /**
@@ -47,52 +40,42 @@ export type SyncStatus =
 
 export type QueueEntry = { key: string; title: string; subtitle: string };
 
-const icon = 'size-6';
-const smallIcon = 'size-5';
+const icon = 'size-5';
 
 /**
- * Full player (design system §5): a bottom sheet on phones, a side panel on desktop (PlayerDock
- * puts it in a dialog). Previous/next Ayah appear only when the recording can be followed. Sync
- * status is plain text, and says so honestly when verse-by-verse following isn't available.
+ * The player's further controls (design system §5), revealed in place above the floating bar's own
+ * row when it expands (PlayerBar; owner, 2026-12-18: no side panel). Top to bottom: why playback
+ * stopped or failed (with Try again), the seek bar and times with "Ayah 3 of 30", the controls
+ * (previous Surah, previous/next Ayah when the recording can be followed, speed, repeat, the queue,
+ * "Choose what to play", the bookmark, stop), the queue or the chooser under their buttons, then
+ * what happens when the queue ends and the sync status, said plainly. Play, pause, next Surah and
+ * the volume stay in the bar's own row.
  *
  * Without handlers it is a static specimen (the design review page).
  */
-export function PlayerPanel({
-  title,
-  subtitle,
-  playing,
-  busy = false,
+export function PlayerControls({
   position,
   duration,
   buffered = 0,
   sync,
   ayahLabel,
-  detail,
   ranged = false,
   partOfSelection = false,
   notice,
   chooser,
   speed = 1,
   repeat = 'off',
-  volume = 1,
-  muted = false,
   autoAdvance,
   error,
   queue,
   queueIndex = 0,
   canPreviousSurah = true,
-  canNextSurah = true,
-  downloadable = false,
-  onClose,
   onStop,
-  onToggle,
   onSeek,
   onStepAyah,
   onStepSurah,
   onSpeed,
   onRepeat,
-  onVolume,
-  onMute,
   onAutoAdvance,
   onRetry,
   onSwitchRecording,
@@ -104,10 +87,6 @@ export function PlayerPanel({
   saveQueueLabel,
   onSaveQueue,
 }: {
-  title: string;
-  subtitle: string;
-  playing: boolean;
-  busy?: boolean;
   /** Seconds */
   position: number;
   /** Seconds */
@@ -117,8 +96,6 @@ export function PlayerPanel({
   sync: SyncStatus;
   /** "Ayah 3 of 30", when the Ayah being recited is known. */
   ayahLabel?: string;
-  /** What of the Surah is playing: "Juz' 2 · Ayahs 142–202"; omitted for the whole Surah. */
-  detail?: string;
   /** The item is a range of Ayahs (a lost place then plays on to the Surah's end). */
   ranged?: boolean;
   /** The item belongs to a selection (repeat then repeats the selection). */
@@ -129,8 +106,6 @@ export function PlayerPanel({
   chooser?: ReactNode;
   speed?: number;
   repeat?: RepeatMode;
-  volume?: number;
-  muted?: boolean;
   /** When the queue ends: play what follows (true) or stop. Omitted: the setting is not shown. */
   autoAdvance?: boolean;
   /** A message when the recording couldn't be played. */
@@ -138,19 +113,12 @@ export function PlayerPanel({
   queue?: QueueEntry[];
   queueIndex?: number;
   canPreviousSurah?: boolean;
-  canNextSurah?: boolean;
-  /** Only for sources whose terms allow saving (spec §4.7). */
-  downloadable?: boolean;
-  onClose?: () => void;
   onStop?: () => void;
-  onToggle?: () => void;
   onSeek?: (seconds: number) => void;
   onStepAyah?: (step: 1 | -1) => void;
   onStepSurah?: (step: 1 | -1) => void;
   onSpeed?: (speed: number) => void;
   onRepeat?: (mode: RepeatMode) => void;
-  onVolume?: (volume: number) => void;
-  onMute?: (muted: boolean) => void;
   onAutoAdvance?: (on: boolean) => void;
   onRetry?: () => void;
   /** Spec §4.5: one press to a recording of the same Surah that can be followed. */
@@ -182,38 +150,13 @@ export function PlayerPanel({
   const bufferedShare = duration > 0 ? Math.min(1, (position + buffered) / duration) : 0;
 
   return (
-    <section
-      aria-label={t('fullRegion')}
-      className="w-full max-w-md rounded-sheet border border-rule bg-paper-raised p-4 shadow-float sm:p-6"
-    >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-semibold">{title}</p>
-          {detail && <p className="truncate text-sm">{detail}</p>}
-          <p className="truncate text-sm text-ink-muted">{subtitle}</p>
-          {ayahLabel && <p className="text-sm text-ink-muted">{ayahLabel}</p>}
-        </div>
-        {bookmark}
-        {onStop && (
-          <IconButton
-            label={t('stop')}
-            onClick={onStop}
-            icon={<X aria-hidden="true" strokeWidth={1.5} className={smallIcon} />}
-          />
-        )}
-        <IconButton
-          label={t('close')}
-          onClick={onClose}
-          icon={<ChevronDown aria-hidden="true" strokeWidth={1.5} className={smallIcon} />}
-        />
-      </div>
-
+    <div className="space-y-3">
       {notice && !error && (
-        <p className="mt-4 rounded-control border border-rule bg-paper p-3 text-sm">{notice}</p>
+        <p className="rounded-control border border-rule bg-paper p-3 text-sm">{notice}</p>
       )}
 
       {error && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-control border border-rule bg-paper p-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-control border border-rule bg-paper p-3 text-sm">
           <p className="flex-1">{error}</p>
           {onRetry && (
             <Button size="sm" onClick={onRetry}>
@@ -223,7 +166,7 @@ export function PlayerPanel({
         </div>
       )}
 
-      <div dir="ltr" className="mt-6">
+      <div dir="ltr">
         <input
           type="range"
           min={0}
@@ -247,147 +190,114 @@ export function PlayerPanel({
             style={{ width: `${playedShare * 100}%` }}
           />
         </div>
-        <div className="mt-1 flex justify-between text-xs text-ink-muted tabular-nums">
+        <div className="mt-1 flex justify-between gap-2 text-xs text-ink-muted tabular-nums">
           <span>{positionLabel}</span>
+          {ayahLabel && (
+            <span dir="auto" className="truncate">
+              {ayahLabel}
+            </span>
+          )}
           <span>{duration > 0 ? durationLabel : '–:––'}</span>
         </div>
       </div>
 
-      <div dir="ltr" className="mt-4 flex items-center justify-center gap-1 sm:gap-2">
-        <IconButton
-          label={t('previousSurah')}
-          onClick={() => onStepSurah?.(-1)}
-          disabled={!canPreviousSurah}
-          icon={<SkipBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
-        />
-        {canStepAyah && (
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        {/* Media controls keep their left-to-right order in both languages (§8). */}
+        <div dir="ltr" className="flex items-center gap-1">
           <IconButton
-            label={t('previousAyah')}
-            onClick={() => onStepAyah?.(-1)}
-            icon={<StepBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
+            label={t('previousSurah')}
+            onClick={() => onStepSurah?.(-1)}
+            disabled={!canPreviousSurah}
+            icon={<SkipBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
           />
-        )}
-        <IconButton
-          size="lg"
-          variant="primary"
-          label={playing ? t('pause') : t('play')}
-          onClick={onToggle}
-          icon={
-            busy ? (
-              <LoaderCircle
-                aria-hidden="true"
-                strokeWidth={1.5}
-                className="size-7 motion-safe:animate-spin"
+          {canStepAyah && (
+            <>
+              <IconButton
+                label={t('previousAyah')}
+                onClick={() => onStepAyah?.(-1)}
+                icon={<StepBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
               />
-            ) : playing ? (
-              <Pause aria-hidden="true" strokeWidth={1.5} className="size-7" />
-            ) : (
-              <Play aria-hidden="true" strokeWidth={1.5} className="size-7" />
-            )
-          }
-        />
-        {canStepAyah && (
-          <IconButton
-            label={t('nextAyah')}
-            onClick={() => onStepAyah?.(1)}
-            icon={<StepForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
-          />
-        )}
-        <IconButton
-          label={t('nextSurah')}
-          onClick={() => onStepSurah?.(1)}
-          disabled={!canNextSurah}
-          icon={<SkipForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
-        />
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-1 sm:gap-2">
-        <label className="inline-flex h-10 items-center gap-1 text-sm text-ink-muted">
-          <Gauge aria-hidden="true" strokeWidth={1.5} className={smallIcon} />
-          <span className="sr-only">{t('speed')}</span>
-          <select
-            value={String(speed)}
-            onChange={(event) => onSpeed?.(Number(event.target.value))}
-            className="h-9 rounded-control border border-rule bg-paper px-2 text-ink"
-          >
-            {SPEEDS.map((value) => (
-              <option key={value} value={String(value)}>
-                {`${formatNumber(value, locale)}×`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <IconButton
-          label={t('repeat', {
-            mode:
-              repeat === 'surah' && partOfSelection
-                ? t('repeatSelection')
-                : t(`repeatModes.${repeat}`),
-          })}
-          aria-pressed={repeat !== 'off'}
-          onClick={() => onRepeat?.(nextRepeat)}
-          className="aria-pressed:text-accent"
-          icon={<RepeatIcon aria-hidden="true" strokeWidth={1.5} className={smallIcon} />}
-        />
-        <VolumeControl
-          volume={volume}
-          muted={muted}
-          onVolume={onVolume}
-          onMute={onMute}
-          className="hidden md:inline-flex"
-        />
-        {queue && (
-          <IconButton
-            label={t('queue')}
-            aria-expanded={queueOpen}
-            aria-controls={`${id}-queue`}
-            onClick={() => setQueueOpen((open) => !open)}
-            className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
-            icon={<ListMusic aria-hidden="true" strokeWidth={1.5} className={smallIcon} />}
-          />
-        )}
-        {chooser && (
-          <IconButton
-            label={t('choose')}
-            aria-expanded={chooserOpen}
-            aria-controls={`${id}-chooser`}
-            onClick={() => setChooserOpen((open) => !open)}
-            className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
-            icon={<BookAudio aria-hidden="true" strokeWidth={1.5} className={smallIcon} />}
-          />
-        )}
-        {downloadable && (
-          <IconButton
-            label={t('download')}
-            icon={<Download aria-hidden="true" strokeWidth={1.5} className={smallIcon} />}
-          />
-        )}
-      </div>
-
-      {autoAdvance !== undefined && (
-        <div className="mt-4 flex justify-center text-center">
-          <SegmentedControl<'stop' | 'continue'>
-            legend={t('scopeLegend')}
-            showLegend
-            name={`${id}-scope`}
-            value={autoAdvance ? 'continue' : 'stop'}
-            onChange={(value) => onAutoAdvance?.(value === 'continue')}
-            options={[
-              { value: 'stop', label: t('scopeStop') },
-              { value: 'continue', label: t('scopeContinue') },
-            ]}
-          />
+              <IconButton
+                label={t('nextAyah')}
+                onClick={() => onStepAyah?.(1)}
+                icon={<StepForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
+              />
+            </>
+          )}
         </div>
-      )}
+        <div className="flex flex-wrap items-center gap-1">
+          <label className="inline-flex h-10 items-center gap-1 text-sm text-ink-muted">
+            <Gauge aria-hidden="true" strokeWidth={1.5} className={icon} />
+            <span className="sr-only">{t('speed')}</span>
+            <select
+              value={String(speed)}
+              onChange={(event) => onSpeed?.(Number(event.target.value))}
+              className="h-9 rounded-control border border-rule bg-paper px-2 text-ink"
+            >
+              {SPEEDS.map((value) => (
+                <option key={value} value={String(value)}>
+                  {`${formatNumber(value, locale)}×`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <IconButton
+            label={t('repeat', {
+              mode:
+                repeat === 'surah' && partOfSelection
+                  ? t('repeatSelection')
+                  : t(`repeatModes.${repeat}`),
+            })}
+            aria-pressed={repeat !== 'off'}
+            onClick={() => onRepeat?.(nextRepeat)}
+            className="aria-pressed:text-accent"
+            icon={<RepeatIcon aria-hidden="true" strokeWidth={1.5} className={icon} />}
+          />
+          {queue && (
+            <IconButton
+              label={t('queue')}
+              aria-expanded={queueOpen}
+              aria-controls={`${id}-queue`}
+              onClick={() => {
+                setQueueOpen((open) => !open);
+                setChooserOpen(false);
+              }}
+              className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
+              icon={<ListMusic aria-hidden="true" strokeWidth={1.5} className={icon} />}
+            />
+          )}
+          {chooser && (
+            <IconButton
+              label={t('choose')}
+              aria-expanded={chooserOpen}
+              aria-controls={`${id}-chooser`}
+              onClick={() => {
+                setChooserOpen((open) => !open);
+                setQueueOpen(false);
+              }}
+              className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
+              icon={<BookAudio aria-hidden="true" strokeWidth={1.5} className={icon} />}
+            />
+          )}
+          {bookmark}
+          {onStop && (
+            <IconButton
+              label={t('stop')}
+              onClick={onStop}
+              icon={<X aria-hidden="true" strokeWidth={1.5} className={icon} />}
+            />
+          )}
+        </div>
+      </div>
 
       {chooser && chooserOpen && (
-        <div id={`${id}-chooser`} className="mt-4 border-t border-rule pt-3">
+        <div id={`${id}-chooser`} className="border-t border-rule pt-3">
           {chooser}
         </div>
       )}
 
       {queue && queueOpen && (
-        <div id={`${id}-queue`} className="mt-4 border-t border-rule pt-3">
+        <div id={`${id}-queue`} className="border-t border-rule pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
               {t('queueHeading', { count: formatNumber(queue.length, locale) })}
@@ -451,36 +361,51 @@ export function PlayerPanel({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule pt-4 text-sm text-ink-muted">
-        <p className="flex items-center gap-2">
-          {canStepAyah || sync === 'from-start' ? (
-            <ListChecks aria-hidden="true" strokeWidth={1.5} className={smallIcon} />
-          ) : (
-            <Info aria-hidden="true" strokeWidth={1.5} className={smallIcon} />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule pt-3 text-sm text-ink-muted">
+        {autoAdvance !== undefined && (
+          <SegmentedControl<'stop' | 'continue'>
+            legend={t('scopeLegend')}
+            showLegend
+            name={`${id}-scope`}
+            value={autoAdvance ? 'continue' : 'stop'}
+            onChange={(value) => onAutoAdvance?.(value === 'continue')}
+            options={[
+              { value: 'stop', label: t('scopeStop') },
+              { value: 'continue', label: t('scopeContinue') },
+            ]}
+          />
+        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="flex items-center gap-2">
+            {canStepAyah || sync === 'from-start' ? (
+              <ListChecks aria-hidden="true" strokeWidth={1.5} className={cx(icon, 'shrink-0')} />
+            ) : (
+              <Info aria-hidden="true" strokeWidth={1.5} className={cx(icon, 'shrink-0')} />
+            )}
+            {sync === 'available'
+              ? t('syncAvailable')
+              : sync === 'per-ayah'
+                ? t('syncPerAyah')
+                : sync === 'from-start'
+                  ? t('syncFromStart')
+                  : sync === 'lost'
+                    ? t(ranged ? 'syncLostRange' : 'syncLost')
+                    : sync === 'loading'
+                      ? t('syncLoading')
+                      : t('syncUnavailable')}
+          </p>
+          {sync === 'lost' && onRestart && (
+            <Button variant="ghost" size="sm" onClick={onRestart}>
+              {t('playFromStart')}
+            </Button>
           )}
-          {sync === 'available'
-            ? t('syncAvailable')
-            : sync === 'per-ayah'
-              ? t('syncPerAyah')
-              : sync === 'from-start'
-                ? t('syncFromStart')
-                : sync === 'lost'
-                  ? t(ranged ? 'syncLostRange' : 'syncLost')
-                  : sync === 'loading'
-                    ? t('syncLoading')
-                    : t('syncUnavailable')}
-        </p>
-        {sync === 'lost' && onRestart && (
-          <Button variant="ghost" size="sm" onClick={onRestart}>
-            {t('playFromStart')}
-          </Button>
-        )}
-        {(sync === 'unavailable' || sync === 'lost') && onSwitchRecording && (
-          <Button variant="ghost" size="sm" onClick={onSwitchRecording}>
-            {t('switchRecording')}
-          </Button>
-        )}
+          {(sync === 'unavailable' || sync === 'lost') && onSwitchRecording && (
+            <Button variant="ghost" size="sm" onClick={onSwitchRecording}>
+              {t('switchRecording')}
+            </Button>
+          )}
+        </div>
       </div>
-    </section>
+    </div>
   );
 }

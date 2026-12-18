@@ -14,7 +14,7 @@ import { currentItem, loadEngine, type QueueItem, usePlayer, withEngine } from '
 import { usePreferences } from '@/stores/preferences';
 import { PlayChooser } from './play-chooser';
 import { PlayerBar } from './player-bar';
-import { PlayerPanel, type SyncStatus } from './player-panel';
+import { PlayerControls, type SyncStatus } from './player-controls';
 import { VolumeControl } from './volume-control';
 
 const PlaylistDialog = dynamic(() => import('@/components/library/playlist-dialog'), {
@@ -36,9 +36,10 @@ const SYNC: Record<string, SyncStatus> = {
 };
 
 /**
- * The persistent player (spec §4.4): the bar docked at the bottom of every page and the full player
- * in a dialog. Lives in the locale layout, so it never unmounts on navigation; the audio itself
- * lives in the engine module and keeps playing even while a language switch re-mounts this.
+ * The persistent player (spec §4.4): the floating bar docked at the bottom of every page, which
+ * expands in place to show every control (PlayerBar, PlayerControls). Lives in the locale layout,
+ * so it never unmounts on navigation; the audio itself lives in the engine module and keeps playing
+ * even while a language switch re-mounts this.
  */
 export default function PlayerDock() {
   const t = useTranslations('Player');
@@ -68,8 +69,6 @@ export default function PlayerDock() {
     })),
   );
   const updatePreferences = usePreferences((s) => s.update);
-  const [open, setOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const barRef = useRef<HTMLElement>(null);
 
   // Spec §4.5: for a recording that can't be followed, one that can (the catalog loads only then).
@@ -129,18 +128,20 @@ export default function PlayerDock() {
     );
   }, [item, title, reciter, t]);
 
-  // Keep page content clear of the docked bar: its height, for the spacer and fixed elements.
+  // Keep page content clear of the docked bar: its row's height, for the spacer and fixed elements.
+  // Not its expanded height: expanded, it floats over the page for a moment, and nothing moves.
   const shown = Boolean(item);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the bar exists only while an item does.
   useLayoutEffect(() => {
     const bar = barRef.current;
+    const row = bar?.querySelector<HTMLElement>('[data-player-main]') ?? bar;
     const html = document.documentElement;
-    if (!bar) return;
+    if (!row) return;
     // The pill floats a gap above the bottom: the room kept below the page includes it.
     const observer = new ResizeObserver(() =>
-      html.style.setProperty('--player-height', `calc(${bar.offsetHeight}px + var(--player-gap))`),
+      html.style.setProperty('--player-height', `calc(${row.offsetHeight}px + var(--player-gap))`),
     );
-    observer.observe(bar);
+    observer.observe(row);
     return () => {
       observer.disconnect();
       html.style.removeProperty('--player-height');
@@ -148,7 +149,7 @@ export default function PlayerDock() {
   }, [shown]);
 
   // The calm playing state (PlayerBar): once a recitation has played for a few seconds without a
-  // pause, the bar recedes. Loading, a pause, an error or the full player bring it back.
+  // pause, the bar recedes. Loading, a pause, an error or expanding the bar bring it back.
   const [settled, setSettled] = useState(false);
   const steady = state.status === 'playing';
   useEffect(() => {
@@ -156,13 +157,6 @@ export default function PlayerDock() {
     const timer = window.setTimeout(() => setSettled(true), QUIET_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [steady]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   if (!item || !meta) return null;
 
@@ -211,9 +205,8 @@ export default function PlayerDock() {
         playing={playing}
         busy={busy}
         progress={progress}
-        expanded={open}
         canNext={canNext}
-        quiet={steady && settled && !open}
+        quiet={steady && settled}
         volume={
           <VolumeControl
             volume={state.volume}
@@ -224,119 +217,85 @@ export default function PlayerDock() {
             sliderClassName="w-20"
           />
         }
-        onOpen={() => setOpen(true)}
         onToggle={() => withEngine((engine) => engine.toggle())}
         onNext={() => withEngine((engine) => engine.stepSurah(1))}
+        more={
+          <PlayerControls
+            position={position}
+            duration={duration}
+            buffered={state.buffered}
+            sync={
+              state.sync === 'timings' && item.recitation.vbr
+                ? 'from-start'
+                : (SYNC[state.sync] ?? 'unavailable')
+            }
+            ayahLabel={ayahLabel}
+            ranged={isPartial(item)}
+            partOfSelection={Boolean(item.part) || isPartial(item)}
+            notice={state.notice === 'cannot-continue' ? t('cannotContinue') : undefined}
+            chooser={
+              <PlayChooser
+                surah={item.surah}
+                ayah={known && state.current !== null ? state.current : from}
+                recitation={item.recitation}
+                onPlay={(items, then) => withEngine((engine) => engine.playItems(items, then))}
+                onQueue={(items) => withEngine((engine) => engine.enqueueItems(items))}
+              />
+            }
+            speed={state.speed}
+            repeat={state.repeat}
+            autoAdvance={state.autoAdvance}
+            error={error}
+            queue={state.queue.map((q, i) => {
+              const m = surahs[q.surah - 1];
+              const what = detailOf(q);
+              return {
+                key: `${i}-${q.recitation.code}-${q.surah}-${q.from ?? ''}`,
+                title: m ? t('surahTitle', { name: surahName(m, locale) }) : String(q.surah),
+                subtitle: what
+                  ? `${what} · ${q.recitation.reciter[locale]}`
+                  : q.recitation.reciter[locale],
+              };
+            })}
+            queueIndex={state.index}
+            canPreviousSurah={canPrevious}
+            onStop={() => withEngine((engine) => engine.stop())}
+            onSeek={(seconds) => withEngine((engine) => engine.seek(seconds + spanStart))}
+            onStepAyah={(step) => withEngine((engine) => engine.stepAyah(step))}
+            onStepSurah={(step) => withEngine((engine) => engine.stepSurah(step))}
+            onSpeed={(speed) => withEngine((engine) => engine.setSpeed(speed))}
+            onRepeat={(mode) => withEngine((engine) => engine.setRepeat(mode))}
+            onAutoAdvance={(on) => withEngine((engine) => engine.setAutoAdvance(on))}
+            onRetry={
+              state.error === 'range' ? undefined : () => withEngine((engine) => engine.resume())
+            }
+            onRestart={() => withEngine((engine) => engine.playFromStart())}
+            onSwitchRecording={
+              alternative
+                ? () => {
+                    updatePreferences({ recitation: alternative.code });
+                    withEngine((engine) => engine.switchRecitation(alternative));
+                  }
+                : undefined
+            }
+            onQueuePlay={(index) => withEngine((engine) => engine.playIndex(index))}
+            onQueueMove={(index, step) => withEngine((engine) => engine.moveInQueue(index, step))}
+            bookmark={
+              <BookmarkButton
+                target={{
+                  kind: 'recitation',
+                  recitation: item.recitation.code,
+                  surah: item.surah,
+                }}
+                label={tLibrary('bookmarkRecitation')}
+              />
+            }
+            saveQueueLabel={tLibrary('saveQueue')}
+            onSaveQueue={libraryStatus === 'unavailable' ? undefined : () => setSavingQueue(true)}
+            onQueueRemove={(index) => withEngine((engine) => engine.removeFromQueue(index))}
+          />
+        }
       />
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop press mirrors Escape, which the dialog handles natively. */}
-      <dialog
-        ref={dialogRef}
-        aria-label={t('fullRegion')}
-        onClose={() => setOpen(false)}
-        onClick={(event) => {
-          // A press on the backdrop (the dialog element itself) closes it.
-          if (event.target === event.currentTarget) setOpen(false);
-        }}
-        className={[
-          'm-0 max-h-[90dvh] w-full max-w-full overflow-y-auto bg-transparent p-0 text-ink backdrop:bg-ink/40',
-          // Phones: a sheet from the bottom. Desktop: a panel along the inline end.
-          'top-auto bottom-0 md:inset-y-0 md:start-auto md:end-0 md:h-dvh md:max-h-dvh md:w-[28rem] md:max-w-[28rem]',
-        ].join(' ')}
-      >
-        {open && (
-          <div className="flex min-h-full items-end md:items-stretch">
-            <PlayerPanel
-              title={title}
-              subtitle={error ?? reciter}
-              playing={playing}
-              busy={busy}
-              position={position}
-              duration={duration}
-              buffered={state.buffered}
-              sync={
-                state.sync === 'timings' && item.recitation.vbr
-                  ? 'from-start'
-                  : (SYNC[state.sync] ?? 'unavailable')
-              }
-              ayahLabel={ayahLabel}
-              detail={detail || undefined}
-              ranged={isPartial(item)}
-              partOfSelection={Boolean(item.part) || isPartial(item)}
-              notice={state.notice === 'cannot-continue' ? t('cannotContinue') : undefined}
-              chooser={
-                <PlayChooser
-                  surah={item.surah}
-                  ayah={known && state.current !== null ? state.current : from}
-                  recitation={item.recitation}
-                  onPlay={(items, then) => withEngine((engine) => engine.playItems(items, then))}
-                  onQueue={(items) => withEngine((engine) => engine.enqueueItems(items))}
-                />
-              }
-              speed={state.speed}
-              repeat={state.repeat}
-              volume={state.volume}
-              muted={state.muted}
-              autoAdvance={state.autoAdvance}
-              error={error}
-              queue={state.queue.map((q, i) => {
-                const m = surahs[q.surah - 1];
-                const what = detailOf(q);
-                return {
-                  key: `${i}-${q.recitation.code}-${q.surah}-${q.from ?? ''}`,
-                  title: m ? t('surahTitle', { name: surahName(m, locale) }) : String(q.surah),
-                  subtitle: what
-                    ? `${what} · ${q.recitation.reciter[locale]}`
-                    : q.recitation.reciter[locale],
-                };
-              })}
-              queueIndex={state.index}
-              canPreviousSurah={canPrevious}
-              canNextSurah={canNext}
-              onClose={() => setOpen(false)}
-              onStop={() => {
-                setOpen(false);
-                withEngine((engine) => engine.stop());
-              }}
-              onToggle={() => withEngine((engine) => engine.toggle())}
-              onSeek={(seconds) => withEngine((engine) => engine.seek(seconds + spanStart))}
-              onStepAyah={(step) => withEngine((engine) => engine.stepAyah(step))}
-              onStepSurah={(step) => withEngine((engine) => engine.stepSurah(step))}
-              onSpeed={(speed) => withEngine((engine) => engine.setSpeed(speed))}
-              onRepeat={(mode) => withEngine((engine) => engine.setRepeat(mode))}
-              onVolume={(volume) => withEngine((engine) => engine.setVolume(volume))}
-              onMute={(muted) => withEngine((engine) => engine.setMuted(muted))}
-              onAutoAdvance={(on) => withEngine((engine) => engine.setAutoAdvance(on))}
-              onRetry={
-                state.error === 'range' ? undefined : () => withEngine((engine) => engine.resume())
-              }
-              onRestart={() => withEngine((engine) => engine.playFromStart())}
-              onSwitchRecording={
-                alternative
-                  ? () => {
-                      updatePreferences({ recitation: alternative.code });
-                      withEngine((engine) => engine.switchRecitation(alternative));
-                    }
-                  : undefined
-              }
-              onQueuePlay={(index) => withEngine((engine) => engine.playIndex(index))}
-              onQueueMove={(index, step) => withEngine((engine) => engine.moveInQueue(index, step))}
-              bookmark={
-                <BookmarkButton
-                  target={{
-                    kind: 'recitation',
-                    recitation: item.recitation.code,
-                    surah: item.surah,
-                  }}
-                  label={tLibrary('bookmarkRecitation')}
-                />
-              }
-              saveQueueLabel={tLibrary('saveQueue')}
-              onSaveQueue={libraryStatus === 'unavailable' ? undefined : () => setSavingQueue(true)}
-              onQueueRemove={(index) => withEngine((engine) => engine.removeFromQueue(index))}
-            />
-          </div>
-        )}
-      </dialog>
       {savingQueue && state.queue.length > 0 && (
         <PlaylistDialog
           items={state.queue.map(({ recitation, surah, from, to }) => ({

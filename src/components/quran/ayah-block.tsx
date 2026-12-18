@@ -90,17 +90,20 @@ export function AyahBlock({
 export function BismillahHeading({
   text,
   current = false,
+  band = true,
   id,
 }: {
   text: string;
   current?: boolean;
+  /** The band marks it while recited; One Ayah has none (it is alone on screen). */
+  band?: boolean;
   id?: string;
 }) {
   return (
     <div
       id={id}
       aria-current={current ? 'true' : undefined}
-      className={cx('scroll-mt-40 scroll-mb-24 px-4 py-2', bandClasses(current))}
+      className={cx('scroll-mt-40 scroll-mb-24 px-4 py-2', bandClasses(current && band))}
     >
       <p lang="ar" dir="rtl" className="quran-text text-center">
         {text}

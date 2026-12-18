@@ -6,6 +6,7 @@ import {
   hydrated,
   mediaState,
   message,
+  playerTitle,
   playSurah,
   savePreferences,
   showReciters,
@@ -152,13 +153,13 @@ test.describe('wide screens', () => {
     // recedes. Its height stays; the reciter line stays for screen readers.
     await page.mouse.move(960, 300);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    // (The pointer was on the bar, which it expanded: it folds a moment after the pointer leaves.)
+    await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
     const height = (await box(bar(page))).height;
     await expect(bar(page)).toHaveAttribute('data-player-quiet', '', { timeout: 6000 });
     const next = bar(page).getByRole('button', { name: 'Next Surah' });
     await expect(next).toHaveCSS('opacity', '0');
-    await expect(bar(page).getByRole('button', { name: /^Open player/ })).toHaveAccessibleName(
-      /Mishary Alafasi/,
-    );
+    await expect(playerTitle(page)).toHaveAccessibleName(/Mishary Alafasi/);
     expect((await box(bar(page))).height).toBe(height);
     // A pointer brings it back, and so does focus.
     await bar(page).hover();
@@ -213,7 +214,7 @@ test.describe('One Ayah', () => {
           number: locale === 'ar' ? n.toLocaleString('ar-EG') : String(n),
           total: locale === 'ar' ? '٣٠' : '30',
         });
-      await expect(page.getByText(position(1))).toBeVisible();
+      await expect(page.locator('main').getByText(position(1))).toBeVisible();
       // The next Ayah is Right in English and Left in Arabic, as the buttons' arrows point.
       const [forward, back] =
         locale === 'ar' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
@@ -221,23 +222,23 @@ test.describe('One Ayah', () => {
       await expect(next).toHaveAttribute('aria-keyshortcuts', forward);
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.keyboard.press(forward);
-      await expect(page.getByText(position(2))).toBeVisible();
+      await expect(page.locator('main').getByText(position(2))).toBeVisible();
       await expect(page).toHaveURL(/#ayah-67-2$/);
       await page.keyboard.press(forward);
       await page.keyboard.press(back);
-      await expect(page.getByText(position(2))).toBeVisible();
+      await expect(page.locator('main').getByText(position(2))).toBeVisible();
 
       // In the search field the arrows move the caret; with a modifier, they are left alone.
       const search = page.locator('#surahs-panel').getByRole('searchbox');
       await search.fill('Mulk');
       await search.press(forward);
       await search.press(back);
-      await expect(page.getByText(position(2))).toBeVisible();
+      await expect(page.locator('main').getByText(position(2))).toBeVisible();
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.keyboard.press(`Shift+${forward}`);
-      await expect(page.getByText(position(2))).toBeVisible();
+      await expect(page.locator('main').getByText(position(2))).toBeVisible();
       await page.keyboard.press(forward);
-      await expect(page.getByText(position(3))).toBeVisible();
+      await expect(page.locator('main').getByText(position(3))).toBeVisible();
 
       // A mode clicked with the mouse lets go of its radio: the next arrow steps, the mode stays.
       type Mode = 'lines' | 'flow' | 'focus';
@@ -280,17 +281,19 @@ test.describe('One Ayah', () => {
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByText(position(2))).toBeVisible();
+    await expect(page.locator('main').getByText(position(2))).toBeVisible();
+    // The Ayah alone on screen is the one recited, and says so to assistive technology.
+    await expect(page.locator('#ayah-67-2')).toHaveAttribute('aria-current', 'true');
     // Two quick presses land two Ayahs on, never stepping from a stale one.
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByText(position(4))).toBeVisible();
+    await expect(page.locator('main').getByText(position(4))).toBeVisible();
     await expect(page).toHaveURL(/#ayah-67-4$/);
     expect((await mediaState(page)).state).toBe('playing');
     // The recitation went there: it goes on to Ayah 5 (mocked: one second an Ayah), and the view with it.
-    await expect(page.getByText(position(5))).toBeVisible({ timeout: 4000 });
+    await expect(page.locator('main').getByText(position(5))).toBeVisible({ timeout: 4000 });
     await page.keyboard.press('ArrowLeft');
-    await expect(page.getByText(position(4))).toBeVisible();
+    await expect(page.locator('main').getByText(position(4))).toBeVisible();
     await expect(page.getByRole('button', { name: 'Return to the current Ayah' })).toHaveCount(0);
     expect(problems).toEqual([]);
   });
@@ -316,22 +319,24 @@ test.describe('One Ayah', () => {
     await page.waitForTimeout(1300);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByText(position(2))).toBeVisible();
+    await expect(page.locator('main').getByText(position(2))).toBeVisible();
     await expect.poll(async () => (await mediaState(page)).state).toBe('paused');
     await expect(
       page.getByRole('status').filter({ hasText: message('en', 'Reader.stepPaused') }),
     ).toBeVisible();
     // Nothing pulls the view back: it goes on with the arrows, and Play starts from the Ayah shown.
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByText(position(3))).toBeVisible();
+    await expect(page.locator('main').getByText(position(3))).toBeVisible();
+    // Stepped away from the recitation: what is shown is not what is being recited.
+    await expect(page.locator('main [aria-current="true"]')).toHaveCount(0);
     await page.waitForTimeout(1000);
-    await expect(page.getByText(position(3))).toBeVisible();
+    await expect(page.locator('main').getByText(position(3))).toBeVisible();
     await expect(
       toolbar(page).getByRole('button', { name: 'Play from Al-Ikhlaas, Ayah 3' }),
     ).toBeVisible();
     // The way back to the recitation, where it paused.
     await page.getByRole('button', { name: 'Return to the current Ayah' }).click();
-    await expect(page.getByText(position(1))).toBeVisible();
+    await expect(page.locator('main').getByText(position(1))).toBeVisible();
     await expect(
       toolbar(page).getByRole('button', { name: 'Resume the recitation' }),
     ).toBeVisible();

@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { PlayerBar } from '@/components/player/player-bar';
-import { PlayerPanel } from '@/components/player/player-panel';
+import { PlayerControls } from '@/components/player/player-controls';
 import { QuranCredits } from '@/components/quran/ayah-block';
 import { SurahRow } from '@/components/quran/surah-row';
 import { Button, IconButton } from '@/components/ui/button';
@@ -265,25 +265,37 @@ export default async function DesignPage({ params }: { params: Params }) {
               <figcaption className="mb-2 text-sm text-ink-muted">
                 {t('playing')} · {t('withSync')}
               </figcaption>
-              <PlayerPanel
+              <PlayerBar
                 {...playerText(synced)}
                 playing
-                position={synced.position}
-                duration={synced.duration}
-                sync="available"
-                repeat="ayah"
+                progress={synced.position / synced.duration}
+                open
+                more={
+                  <PlayerControls
+                    position={synced.position}
+                    duration={synced.duration}
+                    sync="available"
+                    repeat="ayah"
+                  />
+                }
               />
             </figure>
             <figure>
               <figcaption className="mb-2 text-sm text-ink-muted">
                 {t('paused')} · {t('withoutSync')}
               </figcaption>
-              <PlayerPanel
+              <PlayerBar
                 {...playerText(unsynced)}
                 playing={false}
-                position={unsynced.position}
-                duration={unsynced.duration}
-                sync="unavailable"
+                progress={unsynced.position / unsynced.duration}
+                open
+                more={
+                  <PlayerControls
+                    position={unsynced.position}
+                    duration={unsynced.duration}
+                    sync="unavailable"
+                  />
+                }
               />
             </figure>
           </div>

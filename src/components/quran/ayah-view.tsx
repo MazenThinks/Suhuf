@@ -62,6 +62,15 @@ export function AyahView({
       .getElementById(followed === 0 ? bismillahId(surah.number) : ayahId(surah.number, followed))
       ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [followed, surah.number]);
+  // Back from One Ayah with nothing playing, the list opens at the Ayah stepped to (the reader
+  // keeps its place across modes the same way).
+  const lastMode = useRef(mode);
+  useEffect(() => {
+    if (lastMode.current === mode) return;
+    lastMode.current = mode;
+    if (current !== null || mode === 'focus') return;
+    document.getElementById(ayahId(surah.number, shown))?.scrollIntoView({ block: 'nearest' });
+  }, [mode, current, shown, surah.number]);
 
   if (mode === 'focus') {
     return (
@@ -74,6 +83,7 @@ export function AyahView({
         bismillah={surah.bismillah}
         translation={translationOf(surah.number, shown)}
         reciting={current !== null}
+        current={current === null ? null : current === 0 ? 'bismillah' : 'ayah'}
         canStep={{ previous: shown > 1, next: shown < total }}
         onStep={(step) => onNavigate(shown + step)}
         actions={actions}

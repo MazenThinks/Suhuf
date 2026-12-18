@@ -215,7 +215,7 @@ test.describe('/design review page', () => {
           await expect(preview.getByRole('radio', { name: mode })).toBeChecked();
           // The Ayah being recited is marked for assistive technology, not only by color.
           await expect(preview.locator('[aria-current="true"]')).toHaveCount(1);
-          await expect(preview.locator('#ayah-2')).toHaveAttribute('aria-current', 'true');
+          await expect(preview.locator('#ayah-1-2')).toHaveAttribute('aria-current', 'true');
           await expectNoAxeViolations(page);
         }
         expect(problems).toEqual([]);
@@ -238,25 +238,24 @@ test.describe('/design review page', () => {
       await expect(preview.locator('ol > li')).toHaveCount(7);
       await forward.click();
       await expect(current).toHaveCount(1);
-      await expect(current).toHaveAttribute('id', 'ayah-3');
+      await expect(current).toHaveAttribute('id', 'ayah-1-3');
       await expect(preview.getByRole('status')).toHaveText('Reciting Ayah 3');
 
       // Mushaf flow: the Ayahs run inline in one right-to-left paragraph, Arabic only.
       await preview.getByRole('radio', { name: 'Mushaf flow', exact: true }).check({ force: true });
-      const flow = preview.locator('p[dir="rtl"]').filter({ has: page.locator('#ayah-1') });
+      const flow = preview.locator('p[dir="rtl"]').filter({ has: page.locator('#ayah-1-1') });
       await expect(flow.locator('span[id^="ayah-"]')).toHaveCount(7);
-      await expect(current).toHaveAttribute('id', 'ayah-3');
-      await expect(preview.getByText('The Mushaf view shows the Arabic text only.')).toBeVisible();
+      await expect(current).toHaveAttribute('id', 'ayah-1-3');
       await forward.click();
-      await expect(current).toHaveAttribute('id', 'ayah-4');
+      await expect(current).toHaveAttribute('id', 'ayah-1-4');
 
       // One Ayah: only the recited Ayah, with its translation, and where it is in the Surah.
       await preview.getByRole('radio', { name: 'One Ayah', exact: true }).check({ force: true });
       await expect(preview.locator('[id^="ayah-"]')).toHaveCount(1);
-      await expect(current).toHaveAttribute('id', 'ayah-4');
+      await expect(current).toHaveAttribute('id', 'ayah-1-4');
       await expect(preview.getByText('Ayah 4 of 7')).toBeVisible();
       await forward.click();
-      await expect(current).toHaveAttribute('id', 'ayah-5');
+      await expect(current).toHaveAttribute('id', 'ayah-1-5');
       await expect(preview.getByText('Ayah 5 of 7')).toBeVisible();
     });
 
@@ -287,7 +286,7 @@ test.describe('/design review page', () => {
         .getByRole('radio', { name: 'Ayah per line', exact: true })
         .check({ force: true });
       await expect(preview.locator('[aria-current="true"]')).toHaveCount(0);
-      await expect(preview.locator('#ayah-7')).toBeInViewport();
+      await expect(preview.locator('#ayah-1-7')).toBeInViewport();
     });
 
     test("the Bismillah heading comes from the Surah's own Ayah 1 and is highlighted while recited", async ({
@@ -306,7 +305,7 @@ test.describe('/design review page', () => {
       const ayahOne = quran.surahs[111]![0]!;
       for (const mode of ['Ayah per line', 'Mushaf flow', 'One Ayah']) {
         await preview.getByRole('radio', { name: mode, exact: true }).check({ force: true });
-        const heading = preview.locator('#bismillah');
+        const heading = preview.locator('#bismillah-112');
         await expect(heading).toHaveAttribute('aria-current', 'true');
         const text = (await heading.textContent()) ?? '';
         expect(text.split(' ')).toHaveLength(4);
@@ -314,7 +313,7 @@ test.describe('/design review page', () => {
       }
       // In one-Ayah mode the heading sits above Ayah 1, which is shown but not yet recited.
       await expect(preview.getByText('Ayah 1 of 4')).toBeVisible();
-      await expect(preview.locator('#ayah-1')).not.toHaveAttribute('aria-current', 'true');
+      await expect(preview.locator('#ayah-112-1')).not.toHaveAttribute('aria-current', 'true');
     });
 
     test('Arabic: Eastern Arabic digits, right-to-left Quran text, mirrored arrows', async ({
@@ -324,7 +323,7 @@ test.describe('/design review page', () => {
       const preview = page.locator('section[aria-labelledby="display-modes"]');
       await preview.getByRole('radio', { name: 'آية واحدة', exact: true }).check({ force: true });
       await expect(preview.getByText('الآية ٢ من ٧')).toBeVisible();
-      await expect(preview.locator('#ayah-2 p[lang="ar"]')).toHaveAttribute('dir', 'rtl');
+      await expect(preview.locator('#ayah-1-2 p[lang="ar"]')).toHaveAttribute('dir', 'rtl');
       const next = preview.getByRole('button', { name: 'الآية التالية', exact: true });
       await expect(next.locator('svg')).toHaveCSS('rotate', '180deg');
     });
@@ -347,7 +346,7 @@ test.describe('/design review page', () => {
         for (const mode of ['Ayah per line', 'Mushaf flow', 'One Ayah']) {
           await preview.getByRole('radio', { name: mode, exact: true }).check({ force: true });
           const lineCounts = await preview
-            .locator('#ayah-3')
+            .locator('#ayah-67-3')
             .evaluate((ayah) =>
               [...ayah.querySelectorAll('span.whitespace-nowrap')]
                 .filter((span) => /[ۖ-ۜ۞۩]/.test(span.textContent ?? ''))
@@ -380,7 +379,7 @@ test.describe('/design review page', () => {
           await preview
             .getByRole('radio', { name: 'Mushaf flow', exact: true })
             .check({ force: true });
-          const ayah = preview.locator(`#ayah-${n}`);
+          const ayah = preview.locator(`#ayah-67-${n}`);
           await expect(ayah).toHaveAttribute('aria-current', 'true');
           await ayah.evaluate((el) => el.scrollIntoView({ block: 'center' }));
           const box = await ayah.boundingBox();
@@ -393,7 +392,7 @@ test.describe('/design review page', () => {
           const hiddenInk = async () => {
             const withHighlight = await page.screenshot({ clip });
             const off = await page.addStyleTag({
-              content: `#ayah-${n}{background-color:transparent!important;box-shadow:none!important;transition:none!important}`,
+              content: `#ayah-67-${n}{background-color:transparent!important;box-shadow:none!important;transition:none!important}`,
             });
             const without = await page.screenshot({ clip });
             await off.evaluate((style) => (style as HTMLStyleElement).remove());
@@ -405,7 +404,7 @@ test.describe('/design review page', () => {
           // The check can see the defect: with the layering undone, it finds covered ink.
           if (face.layeringShows) {
             await page.addStyleTag({
-              content: `#ayah-${n},#ayah-${n}>span{position:static!important;z-index:auto!important}`,
+              content: `#ayah-67-${n},#ayah-67-${n}>span{position:static!important;z-index:auto!important}`,
             });
             expect((await hiddenInk()).hidden).toBeGreaterThan(0);
           }
@@ -444,9 +443,9 @@ test.describe('/design review page', () => {
   test('Ayah actions appear on hover for mouse users', async ({ page }) => {
     test.skip(!againstDevServer, '/design exists only on the dev server');
     await page.goto('/en/design/');
-    const actions = page.locator('#ayah-3').getByRole('group', { name: 'Ayah actions' });
+    const actions = page.locator('#ayah-1-3').getByRole('group', { name: 'Ayah actions' });
     await expect(actions).toHaveCSS('opacity', '0');
-    await page.locator('#ayah-3').hover();
+    await page.locator('#ayah-1-3').hover();
     await expect(actions).toHaveCSS('opacity', '1');
   });
 
@@ -459,7 +458,7 @@ test.describe('/design review page', () => {
     });
     const page = await context.newPage();
     await page.goto('/en/design/');
-    const actions = page.locator('#ayah-3').getByRole('group', { name: 'Ayah actions' });
+    const actions = page.locator('#ayah-1-3').getByRole('group', { name: 'Ayah actions' });
     await expect(actions).toHaveCSS('opacity', '1');
     await context.close();
   });

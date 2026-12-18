@@ -43,10 +43,10 @@ const numbers = (from: number, to: number) =>
 
 /**
  * Where a Mushaf page begins (spec §4.2): its number as a heading, so screen readers can move page
- * by page, and its Juz' and Hizb. "lines": centered between two hairlines; "sheet": the head of a
- * page in the Mushaf flow.
+ * by page, and its Juz' and Hizb. "lines": centered between two hairlines; "flow": a quiet line
+ * over a page of the Mushaf flow.
  */
-function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'sheet' }) {
+function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'flow' }) {
   const t = useTranslations('Quran.page');
   const locale = useLocale();
   const divisions = t('divisions', {
@@ -64,10 +64,11 @@ function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'she
       </div>
     );
   }
+  // A quiet line over the page: its number at the start, its Juz' and Hizb at the end.
   return (
-    <div className="mushaf-head mx-4 flex flex-wrap items-baseline justify-between gap-x-3 pb-3 text-sm">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 text-xs text-ink-muted">
       <h2 className="font-semibold">{title}</h2>
-      <p className="text-ink-muted">{divisions}</p>
+      <p>{divisions}</p>
     </div>
   );
 }
@@ -92,7 +93,6 @@ export function MushafPageView({
   current: ReaderCurrent;
   handlers?: AyahHandlers;
 }) {
-  const locale = useLocale();
   const isCurrent = (surah: number, ayah: number) =>
     current?.surah === surah && current.ayah === ayah;
   const head = (segment: MushafSegment) =>
@@ -160,23 +160,17 @@ export function MushafPageView({
       data-page={page?.page}
       className={cx(
         'scroll-mt-40',
-        // A Mushaf page: paper or vellum in a gilt double rule with corner stars (globals.css).
-        page && 'mushaf-sheet px-3 pt-6 pb-4 sm:px-5',
+        // No box: the text on the canvas, a hairline from the page before (globals.css).
+        page && 'mushaf-page py-6',
       )}
     >
-      {page && <PageHead page={page} variant="sheet" />}
+      {page && <PageHead page={page} variant="flow" />}
       {segments.map((segment) => (
         <Fragment key={segment.surah}>
           {head(segment)}
           <FlowText segment={segment} current={current} />
         </Fragment>
       ))}
-      {page && (
-        // The page number at its foot, as in a printed Mushaf (the heading above names it).
-        <p aria-hidden="true" className="mushaf-folio mt-2 text-sm text-ink-muted">
-          {formatNumber(page.page, locale)}
-        </p>
-      )}
     </div>
   );
 }
@@ -257,6 +251,7 @@ export function AyahFocus({
   translation,
   translationNote,
   reciting,
+  current = null,
   canStep,
   onStep,
   actions,
@@ -279,6 +274,11 @@ export function AyahFocus({
   translationNote?: ReactNode;
   /** A recitation is under way (this view follows it). */
   reciting: boolean;
+  /**
+   * What on screen is being recited, for `aria-current` (no band: the Ayah is alone on screen):
+   * the Ayah, its Bismillah heading, or neither (stepped away by hand, or nothing playing).
+   */
+  current?: 'ayah' | 'bismillah' | null;
   canStep: { previous: boolean; next: boolean };
   onStep: (step: -1 | 1) => void;
   actions?: AyahAction[];
@@ -306,8 +306,19 @@ export function AyahFocus({
         key={`${surah}:${ayah}`}
         className="flex flex-1 animate-ayah-in flex-col justify-center py-6"
       >
-        {ayah === 1 && bismillah && <BismillahHeading id={bismillahId(surah)} text={bismillah} />}
-        <div id={ayahId(surah, ayah)} className="px-2 py-2">
+        {ayah === 1 && bismillah && (
+          <BismillahHeading
+            id={bismillahId(surah)}
+            text={bismillah}
+            current={current === 'bismillah'}
+            band={false}
+          />
+        )}
+        <div
+          id={ayahId(surah, ayah)}
+          aria-current={current === 'ayah' ? 'true' : undefined}
+          className="px-2 py-2"
+        >
           {text === null ? (
             <p className="text-ink-muted">{tStates('loading')}</p>
           ) : (

@@ -45,12 +45,20 @@ test.describe('Mushaf pages', () => {
     await expect(page.locator('#page-42 #ayah-2-253')).toHaveCount(1);
     await expect(page.locator('#page-43 #ayah-2-257')).toHaveCount(1);
 
-    // Mushaf flow: each page a sheet, its number at its foot.
+    // Mushaf flow: no box and no frame (2026-12-18): a quiet line over each page, its number and
+    // its divisions, and one hairline between a page and the next.
     await page.getByRole('radio', { name: 'Mushaf flow' }).check({ force: true });
     await expect(page.locator('[data-reader-view="flow"]')).toBeVisible();
     await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Page 42');
+    await expect(sheet).toContainText("Juz' 3 · Hizb 5");
     await expect(page.locator('#page-42 p.quran-text [id^="ayah-"]')).toHaveCount(4);
-    await expect(page.locator('#page-42 > p[aria-hidden="true"]').last()).toHaveText('42');
+    const next = page.locator('#page-43');
+    await expect(next).toHaveCSS('border-top-style', 'solid');
+    await expect(next).toHaveCSS('border-top-width', '1px');
+    for (const side of ['bottom', 'left', 'right'] as const) {
+      await expect(next).toHaveCSS(`border-${side}-width`, '0px');
+    }
+    await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
     // One Ayah: its page beside its number.
     await page.goto('/en/quran/2/#ayah-255');

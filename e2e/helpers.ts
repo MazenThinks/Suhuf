@@ -90,12 +90,25 @@ export const mediaState = (page: Page) =>
     title: navigator.mediaSession.metadata?.title ?? null,
   }));
 
-/** Opens the full player from the docked bar and returns it. */
+/** The docked bar's title button: it names the bar's controls and expands them. */
+export const playerTitle = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  bar(page).getByRole('button', { name: new RegExp(`^${message(locale, 'Player.controls')}`) });
+
+/** The further controls the docked bar reveals when it expands (design system §5). */
+export const moreControls = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  bar(page).getByRole('group', { name: message(locale, 'Player.moreControls') });
+
+/**
+ * Expands the docked bar as a press on its title does (it then stays open, wherever the pointer
+ * goes, until a press elsewhere or Escape) and returns its further controls.
+ */
 export async function openPlayer(page: Page, locale: 'en' | 'ar' = 'en') {
-  await bar(page)
-    .getByRole('button', { name: new RegExp(`^${message(locale, 'Player.open')}`) })
-    .click();
-  const panel = page.getByRole('dialog');
+  const title = playerTitle(page, locale);
+  await title.click();
+  // Already open by a press, that press folded it: one more opens it again.
+  if ((await title.getAttribute('aria-expanded')) !== 'true') await title.click();
+  await expect(title).toHaveAttribute('aria-expanded', 'true');
+  const panel = moreControls(page, locale);
   await expect(panel).toBeVisible();
   return panel;
 }

@@ -35,9 +35,6 @@ const pairs: [string, string, number, string][] = [
   ['danger', 'paper-raised', 4.5, 'error text on raised surfaces'],
   ['ink-faint', 'paper', 3, 'disabled and decorative only, never essential text'],
   ['gilt', 'paper', 3, 'Ayah markers (non-text)'],
-  ['ink', 'sheet', 4.5, 'Quran text on a Mushaf page'],
-  ['ink-muted', 'sheet', 4.5, "a Mushaf page's head and number"],
-  ['gilt', 'sheet', 3, 'Ayah markers on a Mushaf page (non-text)'],
 ];
 
 describe.each(Object.entries(themes))('%s theme tokens', (_name, theme) => {
