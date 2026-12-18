@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
-import { bar, hydrated, message, openPlayer, savePreferences, surahTitle } from './helpers';
+import {
+  bar,
+  catalogReady,
+  hydrated,
+  message,
+  openPlayer,
+  openReciterPage,
+  playSurah,
+  savePreferences,
+  surahTitle,
+} from './helpers';
 import { mockSources } from './mock-sources';
 
 /*
@@ -34,10 +44,6 @@ async function addToPlaylist(page: Page, surah: string, playlist: string) {
   await expect(dialog).toBeHidden();
 }
 
-/** The Reciters column's "Your reciter", there once the recordings catalog has arrived. */
-const yourReciter = (page: Page) =>
-  page.locator('#reciters-panel').getByRole('region', { name: 'Your reciter' });
-
 test('journey 3: an Ayah bookmarked, the tab closed and opened again: still bookmarked', async ({
   page,
   context,
@@ -48,9 +54,9 @@ test('journey 3: an Ayah bookmarked, the tab closed and opened again: still book
   await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
   await page.goto('/en/quran/67/');
   await hydrated(page);
-  // The recordings catalog has arrived (the Reciters column names the reciter), so "Play from
-  // here" has joined each Ayah's actions and the bookmark won't move under the pointer.
-  await expect(yourReciter(page)).toBeVisible();
+  // The recordings catalog has arrived, so "Play from here" has joined each Ayah's actions and the
+  // bookmark won't move under the pointer.
+  await catalogReady(page, 67, 3);
   const ayah = page.locator('#ayah-67-3');
   await ayah.hover();
   const bookmark = ayah.getByRole('button', { name: 'Bookmark' });
@@ -162,10 +168,11 @@ test('the queue saved as a playlist, and a recording bookmarked from the player'
   await mockSources(context);
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  await page.getByRole('button', { name: 'Listen to Surah Al-Ikhlaas' }).click();
+  await playSurah(page, 112);
   await expect(bar(page)).toContainText(surahTitle('en', 112));
-  // Al-Falaq is on the same Mushaf page, under its own title.
-  await page.locator('#surah-113').getByRole('button', { name: 'Add to queue' }).click();
+  // Al-Falaq joins the queue from the reciter's page (the player plays on between pages).
+  await openReciterPage(page, 'Mishary Alafasi');
+  await page.getByRole('button', { name: 'Add Surah Al-Falaq to the queue' }).click();
   const panel = await openPlayer(page);
   await panel.getByRole('button', { name: 'Bookmark this recitation' }).click();
   await expect(panel.getByRole('button', { name: 'Bookmark this recitation' })).toHaveAttribute(
@@ -200,9 +207,9 @@ test('continue listening: the home page resumes a Surah where it stopped', async
   await mockSources(context);
   await page.goto('/en/quran/67/');
   await hydrated(page);
-  await page.getByRole('button', { name: 'Listen to Surah Al-Mulk' }).click();
+  await playSurah(page, 67);
   await expect(page.locator('#ayah-67-3[aria-current="true"]')).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('button', { name: 'Pause Surah Al-Mulk' }).click();
+  await bar(page).getByRole('button', { name: 'Pause' }).click();
 
   // To the home page within the site (the history is written as the player saves its place).
   await page.getByRole('link', { name: /home$/ }).click();
@@ -233,7 +240,7 @@ test('a backup: saved, loaded again; a file that is not one is refused and chang
   await hydrated(page);
   // The recordings catalog has arrived, so "Play from here" has joined each Ayah's actions and the
   // bookmark won't move under the pointer.
-  await expect(yourReciter(page)).toBeVisible();
+  await catalogReady(page, 1, 5);
   await page.locator('#ayah-1-5').hover();
   await page.locator('#ayah-1-5').getByRole('button', { name: 'Bookmark' }).click();
   await expect(page.locator('#ayah-1-5').getByRole('button', { name: 'Bookmark' })).toHaveAttribute(

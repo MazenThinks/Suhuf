@@ -15,6 +15,7 @@ import { usePreferences } from '@/stores/preferences';
 import { PlayChooser } from './play-chooser';
 import { PlayerBar } from './player-bar';
 import { PlayerPanel, type SyncStatus } from './player-panel';
+import { VolumeControl } from './volume-control';
 
 const PlaylistDialog = dynamic(() => import('@/components/library/playlist-dialog'), {
   ssr: false,
@@ -22,6 +23,9 @@ const PlaylistDialog = dynamic(() => import('@/components/library/playlist-dialo
 
 type SurahMeta = { number: number; name: string; transliteration: string; ayahCount: number };
 const surahs = (surahFile as { surahs: SurahMeta[] }).surahs;
+
+/** How long a recitation plays before the bar recedes into its quiet strip. */
+const QUIET_AFTER_MS = 3000;
 
 const SYNC: Record<string, SyncStatus> = {
   timings: 'available',
@@ -142,6 +146,16 @@ export default function PlayerDock() {
     };
   }, [shown]);
 
+  // The calm playing state (PlayerBar): once a recitation has played for a few seconds without a
+  // pause, the bar recedes. Loading, a pause, an error or the full player bring it back.
+  const [settled, setSettled] = useState(false);
+  const steady = state.status === 'playing';
+  useEffect(() => {
+    if (!steady) return setSettled(false);
+    const timer = window.setTimeout(() => setSettled(true), QUIET_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [steady]);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -198,6 +212,17 @@ export default function PlayerDock() {
         progress={progress}
         expanded={open}
         canNext={canNext}
+        quiet={steady && settled && !open}
+        volume={
+          <VolumeControl
+            volume={state.volume}
+            muted={state.muted}
+            onVolume={(volume) => withEngine((engine) => engine.setVolume(volume))}
+            onMute={(muted) => withEngine((engine) => engine.setMuted(muted))}
+            className="flex"
+            sliderClassName="w-20"
+          />
+        }
         onOpen={() => setOpen(true)}
         onToggle={() => withEngine((engine) => engine.toggle())}
         onNext={() => withEngine((engine) => engine.stepSurah(1))}

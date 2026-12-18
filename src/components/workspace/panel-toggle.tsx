@@ -64,6 +64,7 @@ export function FocusToggle() {
   return (
     <div className="hidden lg:block">
       <IconButton
+        size="sm"
         label={t('focusReading')}
         aria-pressed={on}
         onClick={() => setFocusReading(!on)}

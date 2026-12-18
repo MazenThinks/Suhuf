@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
 
 /** Helpers shared by the player and library tests. */
 
@@ -23,8 +23,53 @@ export const surahTitle = (locale: 'en' | 'ar', surah: number) => {
 
 export async function savePreferences(context: BrowserContext, state: Record<string, unknown>) {
   await context.addInitScript((saved) => {
-    localStorage.setItem('suhuf.preferences', JSON.stringify({ state: saved, version: 3 }));
+    localStorage.setItem('suhuf.preferences', JSON.stringify({ state: saved, version: 4 }));
   }, state);
+}
+
+/** The reader's toolbar ("Reading controls"). */
+export const toolbar = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  page.getByRole('region', { name: message(locale, 'Reader.toolbar') });
+
+/**
+ * Opens the Reciters column from the reader's toolbar (it starts collapsed since 2026-12-18) and
+ * returns it. Wide screens only; below them the same button opens a drawer.
+ */
+export async function showReciters(page: Page, locale: 'en' | 'ar' = 'en') {
+  const button = toolbar(page, locale).getByRole('button', {
+    name: message(locale, 'Workspace.recitersTitle'),
+  });
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  const column = page.locator('#reciters-panel');
+  await expect(column).toBeVisible();
+  return column;
+}
+
+/**
+ * Plays a Surah from its first Ayah, as a reader does in the default Mushaf flow (whose Ayahs have
+ * no actions, and whose Surah titles have no Listen button since 2026-12-18): the Reciters panel's
+ * "Play from Ayah 1", in its column on wide screens or its drawer below them (which it closes). The
+ * reader must be at the Surah's start (its route opens there). The playback scope (the Quran by
+ * default) decides what follows; the Surah itself plays whole, as Listen played it.
+ */
+export async function playSurah(page: Page, surah: number, locale: 'en' | 'ar' = 'en') {
+  const wide = await page.evaluate(() => window.matchMedia('(width >= 75rem)').matches);
+  let panel: Locator;
+  if (wide) panel = await showReciters(page, locale);
+  else {
+    await toolbar(page, locale)
+      .getByRole('button', { name: message(locale, 'Workspace.recitersTitle') })
+      .click();
+    panel = page.getByRole('dialog', { name: message(locale, 'Workspace.recitersTitle') });
+  }
+  const meta = surahs[surah - 1] as SurahMeta;
+  const playback = panel.getByRole('region', { name: message(locale, 'Workspace.playback') });
+  await expect(playback).toContainText(locale === 'ar' ? meta.name : meta.transliteration);
+  await playback
+    .getByRole('button', {
+      name: message(locale, 'Workspace.playFrom', { ayah: locale === 'ar' ? '١' : '1' }),
+    })
+    .click();
 }
 
 export const READER_READY = 'button[aria-controls$="-settings"]';
@@ -53,4 +98,22 @@ export async function openPlayer(page: Page, locale: 'en' | 'ar' = 'en') {
   const panel = page.getByRole('dialog');
   await expect(panel).toBeVisible();
   return panel;
+}
+
+/**
+ * Waits for the recordings catalog: "Play from here" has joined the Ayah's actions (they won't move
+ * under the pointer after this). The default recording, timed, can start at every Ayah.
+ */
+export async function catalogReady(page: Page, surah: number, ayah: number) {
+  await expect(
+    page.locator(`#ayah-${surah}-${ayah}`).getByRole('button', { name: 'Play from here' }),
+  ).toBeAttached();
+}
+
+/** Goes to a reciter's page within the site (no reload, so the player plays on). */
+export async function openReciterPage(page: Page, name: string) {
+  await page.locator('body > header').getByRole('link', { name: 'Reciters' }).click();
+  await expect(page).toHaveURL(/\/en\/reciters\/$/);
+  await page.getByRole('link', { name }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }

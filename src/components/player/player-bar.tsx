@@ -1,15 +1,23 @@
 import { LoaderCircle, Pause, Play, SkipForward } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { IconButton } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 
 const icon = 'size-5';
+/** What fades out of the quiet strip (still there for the keyboard and screen readers). */
+const fades = 'quiet:opacity-0 motion-safe:transition-opacity motion-safe:duration-300';
 
 /**
- * Collapsed player (design system §5): title, play/pause, next Surah, and a thin progress line
- * along the top edge. Pressing the title opens the full player. Media controls keep their
- * left-to-right order in both languages (§8).
+ * Collapsed player (design system §5): title, the volume (from 900px), play/pause, next Surah, and
+ * a thin progress line along the top edge. Pressing the title opens the full player. Media
+ * controls keep their left-to-right order in both languages (§8).
+ *
+ * Quiet (owner, 2026-12-18): while a recitation plays, the bar recedes into a plain strip (the
+ * progress line, the Surah in muted text, a quiet pause button) and the rest fades out, until a
+ * pointer rests on it, a tap lands on it or focus enters it (the `quiet` variant, globals.css).
+ * Its height never changes, so the page never moves. Faded controls stay in the accessibility
+ * tree, and the reciter line stays for screen readers.
  *
  * Without handlers it is a static specimen (the design review page); PlayerDock connects it to the
  * audio engine and docks it at the bottom of every page once something has been played.
@@ -23,6 +31,8 @@ export function PlayerBar({
   docked = false,
   expanded = false,
   canNext = true,
+  quiet = false,
+  volume,
   onOpen,
   onToggle,
   onNext,
@@ -39,6 +49,10 @@ export function PlayerBar({
   /** The full player is open. */
   expanded?: boolean;
   canNext?: boolean;
+  /** Playing, and settled: the calm strip (above). */
+  quiet?: boolean;
+  /** The volume control, shown from 900px. */
+  volume?: ReactNode;
   onOpen?: () => void;
   onToggle?: () => void;
   onNext?: () => void;
@@ -50,8 +64,10 @@ export function PlayerBar({
       ref={ref}
       aria-label={t('region')}
       data-player-docked={docked ? '' : undefined}
+      data-player-quiet={quiet ? '' : undefined}
       className={cx(
-        'border-t border-rule bg-paper-raised shadow-float',
+        'border-t border-rule bg-paper-raised shadow-float quiet:bg-paper quiet:shadow-none',
+        'motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300',
         // One position utility only: with both, Tailwind's order (not ours) decides which wins.
         docked ? 'fixed inset-x-0 bottom-(--tabbar-height) z-40' : 'relative',
       )}
@@ -62,7 +78,7 @@ export function PlayerBar({
           style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 10}%` }}
         />
       </div>
-      <div className="mx-auto flex max-w-content items-center gap-2 px-4 py-2 sm:px-6">
+      <div className="mx-auto flex h-15 max-w-content items-center gap-2 px-4 sm:px-6">
         <button
           type="button"
           aria-expanded={expanded}
@@ -71,14 +87,18 @@ export function PlayerBar({
           className="min-w-0 flex-1 rounded-control px-1 py-1 text-start"
         >
           <span className="sr-only">{t('open')}: </span>
-          <span className="block truncate font-semibold">{title}</span>
-          <span className="block truncate text-sm text-ink-muted">{subtitle}</span>
+          <span className="block truncate font-semibold quiet:font-normal quiet:text-ink-muted">
+            {title}
+          </span>
+          <span className="block truncate text-sm text-ink-muted quiet:sr-only">{subtitle}</span>
         </button>
+        {volume && <div className={cx('hidden md:flex', fades)}>{volume}</div>}
         <div dir="ltr" className="flex items-center gap-1">
           <IconButton
             variant="primary"
             label={playing ? t('pause') : t('play')}
             onClick={onToggle}
+            className="quiet:bg-transparent quiet:text-accent"
             icon={
               busy ? (
                 <LoaderCircle
@@ -97,6 +117,7 @@ export function PlayerBar({
             label={t('nextSurah')}
             onClick={onNext}
             disabled={!canNext}
+            className={fades}
             icon={<SkipForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
           />
         </div>

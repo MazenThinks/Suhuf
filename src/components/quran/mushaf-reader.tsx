@@ -1,20 +1,13 @@
 'use client';
 
-import {
-  ArrowDownToLine,
-  Languages,
-  ListPlus,
-  LoaderCircle,
-  Pause,
-  Play,
-  Settings2,
-} from 'lucide-react';
+import { ArrowDownToLine, Languages, Settings2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -33,8 +26,9 @@ import { say } from '@/components/ui/toast';
 import { FocusToggle, PanelToggle } from '@/components/workspace/panel-toggle';
 import type { Locale } from '@/i18n/routing';
 import { ayahCopyText, ayahPath, type ReaderTarget, targetFromHash } from '@/lib/ayah-share';
+import { cx } from '@/lib/cx';
 import { ayahCountOf, type Place, unitBounds } from '@/lib/divisions';
-import { focusInPlace } from '@/lib/focus';
+import { focusInPlace, ownsArrowKeys } from '@/lib/focus';
 import { formatNumber, surahName } from '@/lib/format';
 import { bookmarkKey } from '@/lib/library/model';
 import {
@@ -229,14 +223,12 @@ export function MushafReader({
       status: s.status,
       error: s.error,
       sync: s.sync,
-      queued: s.queue.length,
     })),
   );
   const playing = player.item;
   const reciting = Boolean(playing) && player.status !== 'idle';
   const current: ReaderCurrent =
     playing && player.current !== null ? { surah: playing.surah, ayah: player.current } : null;
-  const isPlaying = player.status === 'playing' || player.status === 'loading';
 
   // The window of pages on screen, first to last.
   const first = initial[0]?.page ?? 1;
@@ -666,6 +658,24 @@ export function MushafReader({
     window.history.replaceState(null, '', `#${ayahId(next[0], next[1])}`);
   };
 
+  // One Ayah: Left and Right step like its previous and next buttons, whose arrows follow the
+  // interface direction (Right is the next Ayah in English, Left in Arabic). Never while a field,
+  // list, slider or radio group has focus (they use the arrows), with a modifier, or under a dialog.
+  const onArrow = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    if (ownsArrowKeys(event.target) || document.querySelector('dialog[open]')) return;
+    const rtl = document.documentElement.dir === 'rtl';
+    event.preventDefault();
+    step((event.key === 'ArrowRight') !== rtl ? 1 : -1);
+  });
+  useEffect(() => {
+    if (mode !== 'focus') return;
+    document.addEventListener('keydown', onArrow);
+    return () => document.removeEventListener('keydown', onArrow);
+  }, [mode]);
+
   // Translations: for the Surahs on screen, in the modes that show them.
   const translating = hydrated && showTranslation && saved !== null && mode !== 'flow';
   // biome-ignore lint/correctness/useExhaustiveDependencies: pages arriving (pagesVersion) add Surahs.
@@ -718,24 +728,6 @@ export function MushafReader({
     if (showTranslation && saved !== null) update({ showTranslation: false });
     else update({ showTranslation: true, translation: saved ?? DEFAULT_TRANSLATION });
   };
-
-  // Listen, per Surah (pressed before the catalog arrived: plays as soon as it does).
-  const [listenPending, setListenPending] = useState<number | null>(null);
-  const listen = (surah: number) => {
-    if (playing?.surah === surah && isPlaying) return withEngine((engine) => engine.pause());
-    if (playing?.surah === surah && reciting) return withEngine((engine) => engine.resume());
-    setFollowing(true);
-    const recitation = recitationFor(surah);
-    if (!recitation) return setListenPending(surah);
-    withEngine((engine) => engine.play({ recitation, surah }));
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: plays once the catalog is here.
-  useEffect(() => {
-    if (listenPending === null || !catalog) return;
-    const recitation = recitationFor(listenPending);
-    setListenPending(null);
-    if (recitation) withEngine((engine) => engine.play({ recitation, surah: listenPending }));
-  }, [listenPending, catalog]);
 
   const libraryStatus = useLibraryStatus();
   const offered = libraryStatus === 'unavailable' ? WITHOUT_LIBRARY : ACTIONS;
@@ -841,21 +833,7 @@ export function MushafReader({
     </Button>
   );
 
-  const surahHead = (surah: number) => (
-    <SurahTitle
-      surah={surah}
-      playingHere={playing?.surah === surah && isPlaying}
-      pending={listenPending === surah}
-      canQueue={Boolean(recitationFor(surah)) && player.queued > 0 && playing?.surah !== surah}
-      onListen={() => listen(surah)}
-      onQueue={() => {
-        const recitation = recitationFor(surah);
-        if (!recitation) return;
-        withEngine((engine) => engine.enqueue({ recitation, surah }));
-        say(t('addedToQueue', { name: nameOf(surah, locale) }));
-      }}
-    />
-  );
+  const surahHead = (surah: number) => <SurahTitle surah={surah} />;
 
   const pagesShown: MushafPage[] = [];
   for (let n = lo; n <= hi; n++) {
@@ -877,35 +855,48 @@ export function MushafReader({
       <section
         ref={toolbarRef}
         aria-label={t('toolbar')}
-        className="sticky top-(--header-height) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-2 sm:-mx-6 sm:px-6"
+        className="sticky top-(--header-height) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-1.5 sm:-mx-6 sm:px-6"
       >
-        <div className="flex items-center gap-1 sm:gap-2">
-          <PanelToggle panel="surahs" />
-          <div className="min-w-0 flex-1">
-            <AyahDisplaySwitch value={mode} onChange={changeMode} />
+        {/* Three zones: Surahs at the start, Reciters at the end, the reading controls centred
+            between them. Nothing changes size with the mode (the translation switch keeps its
+            place, hidden where no translation shows), so the bar never shifts. The row is the
+            container the display switch measures to show its labels. */}
+        <div className="@container">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-2">
+            <div className="flex justify-start">
+              <PanelToggle panel="surahs" />
+            </div>
+            <div className="flex items-center gap-1">
+              <AyahDisplaySwitch value={mode} onChange={changeMode} />
+              <IconButton
+                size="sm"
+                label={t('showTranslation')}
+                aria-pressed={translating}
+                onClick={toggleTranslation}
+                className={cx(
+                  'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                  mode === 'flow' && 'invisible',
+                )}
+                icon={<Languages aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+              />
+              <IconButton
+                size="sm"
+                id={settingsButtonId}
+                label={t('settings')}
+                aria-expanded={settingsOpen}
+                aria-controls={`${id}-settings`}
+                onClick={() => setSettingsOpen((open) => !open)}
+                onPointerEnter={() => void loadSettings()}
+                onFocus={() => void loadSettings()}
+                className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
+                icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+              />
+              <FocusToggle />
+            </div>
+            <div className="flex justify-end">
+              <PanelToggle panel="reciters" />
+            </div>
           </div>
-          {mode !== 'flow' && (
-            <IconButton
-              label={t('showTranslation')}
-              aria-pressed={translating}
-              onClick={toggleTranslation}
-              className="aria-pressed:bg-paper-sunken aria-pressed:text-accent"
-              icon={<Languages aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-            />
-          )}
-          <IconButton
-            id={settingsButtonId}
-            label={t('settings')}
-            aria-expanded={settingsOpen}
-            aria-controls={`${id}-settings`}
-            onClick={() => setSettingsOpen((open) => !open)}
-            onPointerEnter={() => void loadSettings()}
-            onFocus={() => void loadSettings()}
-            className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
-            icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-          />
-          <FocusToggle />
-          <PanelToggle panel="reciters" />
         </div>
         <div id={`${id}-settings`} hidden={!settingsOpen} className="max-h-[60vh] overflow-y-auto">
           {settingsOpen && (
@@ -1064,28 +1055,14 @@ function EdgeError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * Where a Surah begins in the Mushaf: its name (as a heading, in the interface language only), what
- * kind of Surah it is and how long, and Listen (the whole Surah, with the listener's reciter),
- * "Add to queue" while something else plays, and the Surah's bookmark.
+ * Where a Surah begins in the Mushaf: its name (as a heading, in the interface language only) and
+ * what kind of Surah it is and how long, kept quiet (owner, 2026-12-18: no Listen strip; a Surah
+ * plays from an Ayah's "Play from here" or the Reciters panel). The Surah's bookmark sits in the
+ * corner.
  */
-function SurahTitle({
-  surah,
-  playingHere,
-  pending,
-  canQueue,
-  onListen,
-  onQueue,
-}: {
-  surah: number;
-  playingHere: boolean;
-  pending: boolean;
-  canQueue: boolean;
-  onListen: () => void;
-  onQueue: () => void;
-}): ReactNode {
+function SurahTitle({ surah }: { surah: number }): ReactNode {
   const t = useTranslations('Reader');
   const ts = useTranslations('Surah');
-  const tPlayer = useTranslations('Player');
   const tLibrary = useTranslations('Library');
   const locale = useLocale() as Locale;
   const meta = surahs[surah - 1];
@@ -1094,7 +1071,7 @@ function SurahTitle({
   return (
     <header
       id={surahId(surah)}
-      className="mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-4 py-3 text-center"
+      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-12 py-3 text-center"
     >
       <h2
         className={locale === 'ar' ? 'font-quran text-2xl leading-normal' : 'text-xl font-semibold'}
@@ -1109,33 +1086,7 @@ function SurahTitle({
           formatted: formatNumber(meta.ayahCount, locale),
         })}
       </p>
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={onListen}
-          aria-label={playingHere ? t('pauseSurah', { name }) : t('listenTo', { name })}
-          aria-busy={pending || undefined}
-        >
-          {pending ? (
-            <LoaderCircle
-              aria-hidden="true"
-              strokeWidth={1.5}
-              className="size-4 motion-safe:animate-spin"
-            />
-          ) : playingHere ? (
-            <Pause aria-hidden="true" strokeWidth={1.5} className="size-4" />
-          ) : (
-            <Play aria-hidden="true" strokeWidth={1.5} className="size-4" />
-          )}
-          {playingHere ? tPlayer('pause') : t('listen')}
-        </Button>
-        {canQueue && (
-          <Button size="sm" onClick={onQueue}>
-            <ListPlus aria-hidden="true" strokeWidth={1.5} className="size-4" />
-            {t('addToQueue')}
-          </Button>
-        )}
+      <div className="absolute end-1 top-1">
         <BookmarkButton target={{ kind: 'surah', surah }} label={tLibrary('bookmarkSurah')} />
       </div>
     </header>

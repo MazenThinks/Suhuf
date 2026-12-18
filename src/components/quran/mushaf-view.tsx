@@ -341,11 +341,20 @@ export function AyahFocus({
         </div>
       )}
       <div className="mt-4 flex w-full items-center justify-between gap-3">
-        <Button onClick={() => onStep(-1)} disabled={!canStep.previous}>
+        {/* The arrow keys do the same (MushafReader), each pointing the way its button does. */}
+        <Button
+          onClick={() => onStep(-1)}
+          disabled={!canStep.previous}
+          aria-keyshortcuts={locale === 'ar' ? 'ArrowRight' : 'ArrowLeft'}
+        >
           <ChevronLeft aria-hidden="true" strokeWidth={1.5} className="size-5 rtl:rotate-180" />
           {t('focus.previous')}
         </Button>
-        <Button onClick={() => onStep(1)} disabled={!canStep.next}>
+        <Button
+          onClick={() => onStep(1)}
+          disabled={!canStep.next}
+          aria-keyshortcuts={locale === 'ar' ? 'ArrowLeft' : 'ArrowRight'}
+        >
           {t('focus.next')}
           <ChevronRight aria-hidden="true" strokeWidth={1.5} className="size-5 rtl:rotate-180" />
         </Button>

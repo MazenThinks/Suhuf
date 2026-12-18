@@ -7,6 +7,18 @@
 @custom-variant index-grid (&:where([data-index-view='grid'] *));
 
 /*
+ * The player bar's quiet state (components/player/player-bar.tsx): it applies while the bar is
+ * marked quiet and neither a pointer rests on it nor focus is inside it (a tap on a touch screen
+ * counts as hover until the next tap elsewhere).
+ */
+@custom-variant quiet (
+  &:where(
+    [data-player-quiet]:not(:hover, :focus-within),
+    [data-player-quiet]:not(:hover, :focus-within) *
+  )
+);
+
+/*
  * Design tokens: docs/DESIGN_SYSTEM.md §2. Components use these tokens only,
  * never raw colors. tests/design-tokens.test.ts checks the contrast of every
  * pair the design system relies on, in both themes.
@@ -136,13 +148,14 @@ html[data-quran-font='madina'] {
   --quran-word-spacing: 0.28em;
 }
 /*
- * The Quran workspace (components/workspace): a column the reader collapsed stays hidden from the
- * first paint, since the head script marks <html> before anything is drawn. Drawers on narrow
+ * The Quran workspace (components/workspace): a column stays as the reader left it from the first
+ * paint, since the head script marks <html> before anything is drawn. The Surahs column shows
+ * unless marked closed; the Reciters column is collapsed unless marked open. Drawers on narrow
  * screens slide in from their own edge (the start edge is the right one in Arabic), unless the
  * reader prefers reduced motion.
  */
 html[data-surahs-panel='closed'] .workspace-column[data-panel='surahs'],
-html[data-reciters-panel='closed'] .workspace-column[data-panel='reciters'] {
+html:not([data-reciters-panel='open']) .workspace-column[data-panel='reciters'] {
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {

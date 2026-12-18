@@ -32,3 +32,26 @@ export function revealInPlace(element: HTMLElement) {
   const box = element.getBoundingClientRect();
   if (box.top < 0 || box.bottom > window.innerHeight) element.scrollIntoView({ block: 'nearest' });
 }
+
+/**
+ * Elements that use the arrow keys themselves (fields, selects, sliders, radio groups, lists,
+ * menus, tabs, media). A page-wide arrow-key shortcut leaves these alone.
+ */
+const OWNS_ARROWS = [
+  'input',
+  'textarea',
+  'select',
+  'audio',
+  'video',
+  '[contenteditable]:not([contenteditable="false"])',
+  ...['listbox', 'slider', 'radiogroup', 'menu', 'menubar', 'tablist', 'grid', 'tree'].map(
+    (role) => `[role="${role}"]`,
+  ),
+  '[role="combobox"]',
+  '[role="spinbutton"]',
+].join(', ');
+
+/** True when the key event's target (or a container of it) uses the arrow keys itself. */
+export function ownsArrowKeys(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(OWNS_ARROWS) !== null;
+}

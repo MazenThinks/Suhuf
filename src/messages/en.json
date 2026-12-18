@@ -59,7 +59,7 @@
       "position": "Ayah {number} of {total}",
       "previous": "Previous Ayah",
       "next": "Next Ayah",
-      "idle": "Nothing is playing. Use the buttons to move between Ayahs; when a recitation plays, this view follows it."
+      "idle": "Nothing is playing. Use the buttons or the arrow keys to move between Ayahs; when a recitation plays, this view follows it."
     },
     "page": {
       "title": "Page {number}",
@@ -267,11 +267,6 @@
     "surahNav": "Surahs",
     "previousSurah": "Previous Surah",
     "nextSurah": "Next Surah",
-    "listen": "Listen",
-    "listenTo": "Listen to Surah {name}",
-    "pauseSurah": "Pause Surah {name}",
-    "addToQueue": "Add to queue",
-    "addedToQueue": "Surah {name} added to the queue",
     "recitedBy": "Recited by {reciter}",
     "recitationOption": "{reciter}, {style}",
     "styles": {

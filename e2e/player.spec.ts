@@ -6,9 +6,10 @@ import {
   hydrated,
   mediaState,
   message,
-  type SurahMeta,
+  openReciterPage,
+  playSurah,
   savePreferences,
-  surahs,
+  showReciters,
   surahTitle,
 } from './helpers';
 import { mockSources } from './mock-sources';
@@ -25,7 +26,7 @@ import { mockSources } from './mock-sources';
  * reached with the seek bar, not by waiting.
  */
 
-/** The Reciters column's "Your reciter" (beside the text from 1200px). */
+/** The Reciters column's "Your reciter" (beside the text from 1200px, once the column is open). */
 const yourReciter = (page: Page) =>
   page.locator('#reciters-panel').getByRole('region', { name: 'Your reciter' });
 const currentId = (page: Page) =>
@@ -51,8 +52,7 @@ for (const locale of ['en', 'ar'] as const) {
     await mockSources(context);
     await page.goto(`/${locale}/quran/112/`);
     await hydrated(page);
-    const name = locale === 'ar' ? (surahs[111] as SurahMeta).name : 'Al-Ikhlaas';
-    await page.getByRole('button', { name: message(locale, 'Reader.listenTo', { name }) }).click();
+    await playSurah(page, 112, locale);
 
     // The Bismillah heading, then each Ayah in turn, from the (mocked) published timings.
     await expectHighlights(page, ['bismillah-112', 'ayah-112-1', 'ayah-112-2']);
@@ -139,6 +139,7 @@ test('a VBR recording is followed from its start only, and says so when a move l
   await savePreferences(context, { recitation: 'abdullah-juhani/r1', ayahDisplay: 'lines' });
   await page.goto('/en/quran/112/');
   await hydrated(page);
+  await showReciters(page);
   await expect(yourReciter(page)).toContainText('Abdullah Al-Johany');
   const first = page.locator('#ayah-112-1');
   await first.hover();
@@ -151,7 +152,7 @@ test('a VBR recording is followed from its start only, and says so when a move l
   await expect(reciters.getByRole('group', { name: 'Recording' })).toHaveCount(0);
 
   // From the start, it is followed like any recording with timings.
-  await page.getByRole('button', { name: 'Listen to Surah Al-Ikhlaas' }).click();
+  await playSurah(page, 112);
   await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
   await bar(page)
     .getByRole('button', { name: /^Open player/ })
@@ -190,13 +191,14 @@ test('a recording without timings says so, offers no play-from-here, and switche
   await savePreferences(context, { recitation: 'muhammad-minshawi/r3', ayahDisplay: 'lines' });
   await page.goto('/en/quran/112/');
   await hydrated(page);
+  await showReciters(page);
   await expect(yourReciter(page)).toContainText('Mohammed Siddiq Al-Minshawi');
   const first = page.locator('#ayah-112-1');
   await first.hover();
   await expect(first.getByRole('button', { name: 'Copy' })).toBeVisible();
   await expect(first.getByRole('button', { name: 'Play from here' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Listen to Surah Al-Ikhlaas' }).click();
+  await playSurah(page, 112);
   const notice = page.getByText(message('en', 'Player.syncUnavailable'));
   await expect(notice).toBeVisible();
   await page.waitForTimeout(2000);
@@ -223,7 +225,8 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   await mockSources(context);
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  const reciters = page.locator('#reciters-panel');
+  // The column starts collapsed (2026-12-18); the toolbar's Reciters button opens it.
+  const reciters = await showReciters(page);
   // The default Sheikh, by name, with nothing to choose between (one recording).
   await expect(reciters.getByRole('region', { name: 'Your reciter' })).toContainText(
     'Mishary Alafasi',
@@ -281,10 +284,10 @@ test('without timings, the same reciter’s per-Ayah files play, Bismillah first
   const requested = await mockSources(context, { timings: false });
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  await page.getByRole('button', { name: 'Listen to Surah Al-Ikhlaas' }).click();
+  await playSurah(page, 112);
   await expectHighlights(page, ['bismillah-112', 'ayah-112-1', 'ayah-112-2']);
   // Each mocked file is one second long: pause before the Surah runs out.
-  await page.getByRole('button', { name: 'Pause Surah Al-Ikhlaas' }).click();
+  await bar(page).getByRole('button', { name: 'Pause' }).click();
   const files = requested.filter((url) => url.startsWith('https://everyayah.com/'));
   expect(files.slice(0, 2)).toEqual([
     'https://everyayah.com/data/Alafasy_128kbps/bismillah.mp3',
@@ -303,7 +306,7 @@ test('the player survives a language switch and comes back paused after a reload
   await mockSources(context);
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  await page.getByRole('button', { name: 'Listen to Surah Al-Ikhlaas' }).click();
+  await playSurah(page, 112);
   await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
 
   await page.getByRole('link', { name: 'العربية' }).click();
@@ -333,10 +336,11 @@ test('the queue: add a Surah, reorder, remove', async ({ page, context }) => {
   await mockSources(context);
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  await page.getByRole('button', { name: 'Listen to Surah Al-Ikhlaas' }).click();
+  await playSurah(page, 112);
   await expectHighlights(page, ['bismillah-112']);
-  // Al-Falaq is on the same Mushaf page, under its own title.
-  await page.locator('#surah-113').getByRole('button', { name: 'Add to queue' }).click();
+  // The reader's Surah titles have no queue button (2026-12-18): a reciter's page has one per Surah.
+  await openReciterPage(page, 'Mishary Alafasi');
+  await page.getByRole('button', { name: 'Add Surah Al-Falaq to the queue' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'added to the queue' })).toBeVisible();
 
   await bar(page)
@@ -362,7 +366,7 @@ test('the page follows the recitation until the reader scrolls away, then offers
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/quran/67/');
   await hydrated(page);
-  await page.getByRole('button', { name: 'Listen to Surah Al-Mulk' }).click();
+  await playSurah(page, 67);
   await expectHighlights(page, ['bismillah-67', 'ayah-67-1', 'ayah-67-2']);
   await page.mouse.move(200, 400);
   await page.mouse.wheel(0, 4000);
@@ -382,9 +386,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/en/quran/112/');
     await hydrated(page);
-    await page.getByRole('button', { name: 'Listen to Surah Al-Ikhlaas' }).click();
+    await playSurah(page, 112);
     await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
-    await page.getByRole('button', { name: 'Pause Surah Al-Ikhlaas' }).click();
+    await bar(page).getByRole('button', { name: 'Pause' }).click();
     await expectNoAxeViolations(page);
     await bar(page)
       .getByRole('button', { name: /^Open player/ })
@@ -409,9 +413,7 @@ const chooser = (page: Page, locale: 'en' | 'ar' = 'en') =>
  * the Surah, pause it, and open the chooser there. Nothing it highlighted so far is kept.
  */
 async function openChooser(page: Page, surah: number, locale: 'en' | 'ar' = 'en') {
-  const meta = surahs[surah - 1] as SurahMeta;
-  const name = locale === 'ar' ? meta.name : meta.transliteration;
-  await page.getByRole('button', { name: message(locale, 'Reader.listenTo', { name }) }).click();
+  await playSurah(page, surah, locale);
   // (A recording without timings highlights nothing: wait for the bar instead.)
   await expect(bar(page)).toContainText(surahTitle(locale, surah), { timeout: 10_000 });
   await bar(page)

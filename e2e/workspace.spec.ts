@@ -25,7 +25,8 @@ test.describe('wide screens', () => {
   }) => {
     const problems = watchConsole(page);
     await mockSources(context);
-    await savePreferences(context, { translation: null });
+    // The Reciters column starts collapsed (2026-12-18): this reader opened it before.
+    await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/en/quran/36/');
     await hydrated(page);
     await expect(surahs(page)).toBeVisible();
@@ -71,9 +72,14 @@ test.describe('wide screens', () => {
     const surahsToggle = page.getByRole('button', { name: 'Surahs', exact: true });
     const recitersToggle = page.getByRole('button', { name: 'Reciters', exact: true });
     const focus = page.getByRole('button', { name: 'Focus on the text' });
+    // The Surahs beside the text; the Reciters collapsed until the reader asks for them.
     await expect(surahsToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(recitersToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(reciters(page)).toBeHidden();
     await expect(focus).toHaveAttribute('aria-pressed', 'false');
 
+    await recitersToggle.click();
+    await expect(reciters(page)).toBeVisible();
     await page.getByRole('button', { name: 'Hide the Surahs' }).click();
     await expect(surahs(page)).toBeHidden();
     await expect(reciters(page)).toBeVisible();
@@ -94,7 +100,7 @@ test.describe('wide screens', () => {
     await page.route(APP_SCRIPTS, (route) => route.abort());
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-surahs-panel', 'closed');
-    await expect(page.locator('html')).toHaveAttribute('data-reciters-panel', 'closed');
+    await expect(page.locator('html')).not.toHaveAttribute('data-reciters-panel', 'open');
     await expect(surahs(page)).toBeHidden();
     await expect(reciters(page)).toBeHidden();
     await page.unroute(APP_SCRIPTS);
@@ -110,6 +116,7 @@ test.describe('wide screens', () => {
     context,
   }) => {
     await mockSources(context);
+    await savePreferences(context, { recitersPanel: true });
     await page.goto('/en/quran/surahs/');
     await hydrated(page, 'main input[type="search"]');
     await expect(surahs(page)).toHaveCount(0);
@@ -129,7 +136,7 @@ test.describe('wide screens', () => {
   }) => {
     const problems = watchConsole(page);
     await mockSources(context);
-    await savePreferences(context, { translation: null });
+    await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/en/quran/112/');
     await hydrated(page);
     const list = reciters(page).getByRole('listbox', { name: 'Reciters by name' });
@@ -176,7 +183,7 @@ test.describe('wide screens', () => {
 
   test('names in one language: Arabic in Arabic, English in English', async ({ page, context }) => {
     await mockSources(context);
-    await savePreferences(context, { translation: null });
+    await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/ar/quran/112/');
     await hydrated(page);
     await expect(reciters(page).getByRole('listbox')).toContainText('مشاري العفاسي');
@@ -195,7 +202,7 @@ test.describe('wide screens', () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       test(`${locale}, ${colorScheme}: no axe violations with both columns`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
-        await savePreferences(page.context(), { translation: null });
+        await savePreferences(page.context(), { translation: null, recitersPanel: true });
         await page.goto(`/${locale}/quran/18/`);
         await hydrated(page);
         await page.evaluate((theme) => {

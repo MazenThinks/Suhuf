@@ -143,6 +143,8 @@ describe('the first-paint script', () => {
     { surahsPanel: false },
     { recitersPanel: false, ayahDisplay: 'focus' },
     { surahsPanel: false, recitersPanel: false },
+    { recitersPanel: true },
+    { surahsPanel: false, recitersPanel: true },
   ])('marks <html> exactly as the app does after hydration: %o', (change) => {
     const preferences = { ...DEFAULT_PREFERENCES, ...change };
     const stored = JSON.stringify({ state: preferences, version: PREFERENCES_VERSION });
@@ -171,6 +173,23 @@ describe('the first-paint script', () => {
     expect(runInitScript(JSON.stringify({ state, version: 3 })).dataset).toEqual({
       ayahDisplay: 'lines',
     });
+  });
+
+  it('starts the Reciters column collapsed, except for a reader who opened it since version 4', () => {
+    expect(DEFAULT_PREFERENCES.recitersPanel).toBe(false);
+    // Version 3 saved the old default (shown) for everyone who changed any setting.
+    const state = { ...DEFAULT_PREFERENCES, recitersPanel: true };
+    expect(migratePreferences(state, 3).recitersPanel).toBe(false);
+    expect(runInitScript(JSON.stringify({ state, version: 3 }))).toEqual(
+      runApply(migratePreferences(state, 3)),
+    );
+    expect(runInitScript(JSON.stringify({ state, version: 3 })).dataset).toEqual({});
+    // Opened under version 4, it stays open; a collapse saved by any version stays collapsed.
+    expect(migratePreferences(state, 4).recitersPanel).toBe(true);
+    expect(runInitScript(JSON.stringify({ state, version: 4 })).dataset).toEqual({
+      recitersPanel: 'open',
+    });
+    expect(migratePreferences({ recitersPanel: false }, 3).recitersPanel).toBe(false);
   });
 
   it('does nothing, and never throws, without valid saved data', () => {

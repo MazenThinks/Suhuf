@@ -171,7 +171,7 @@ export function SheikhList({
           }
         }}
         onFocus={() => setActive(option)}
-        className="group flex w-full cursor-pointer items-baseline gap-2 rounded-control px-3 py-1.5 text-start transition-colors duration-150 hover:bg-paper-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-selected:bg-accent-soft"
+        className="group flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-control px-3 py-1.5 text-start transition-colors duration-150 hover:bg-paper-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-selected:bg-accent-soft"
       >
         <span className="min-w-0 flex-1 group-aria-selected:font-semibold">
           {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
@@ -182,11 +182,7 @@ export function SheikhList({
           </span>
         )}
         {isCurrent && (
-          <Check
-            aria-hidden="true"
-            strokeWidth={1.5}
-            className="size-5 shrink-0 self-center text-accent"
-          />
+          <Check aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 text-accent" />
         )}
       </div>
     );

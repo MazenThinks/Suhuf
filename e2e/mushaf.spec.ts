@@ -151,7 +151,11 @@ test.describe('Mushaf pages', () => {
       page,
       context,
     }) => {
-      await savePreferences(context, { translation: null, ayahDisplay: 'flow' });
+      await savePreferences(context, {
+        translation: null,
+        ayahDisplay: 'flow',
+        recitersPanel: true,
+      });
       await page.emulateMedia({ colorScheme });
       await page.goto('/ar/quran/107/');
       await hydrated(page);
@@ -177,7 +181,7 @@ test.describe('play to the end of…', () => {
   }) => {
     const problems = watchConsole(page);
     await mockSources(context);
-    await savePreferences(context, { translation: null });
+    await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/en/quran/62/#ayah-9');
     await hydrated(page);
     await expect(page.locator('#ayah-62-9')).toBeInViewport();
@@ -221,7 +225,11 @@ test.describe('play to the end of…', () => {
     context,
   }) => {
     await mockSources(context);
-    await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+    await savePreferences(context, {
+      translation: null,
+      ayahDisplay: 'lines',
+      recitersPanel: true,
+    });
     await page.goto('/en/quran/67/');
     await hydrated(page);
     const playback = reciters(page).getByRole('region', { name: 'Playback' });
@@ -257,7 +265,11 @@ test.describe('play to the end of…', () => {
     context,
   }) => {
     await mockSources(context);
-    await savePreferences(context, { translation: null, recitation: 'muhammad-minshawi/r3' });
+    await savePreferences(context, {
+      translation: null,
+      recitation: 'muhammad-minshawi/r3',
+      recitersPanel: true,
+    });
     await page.goto('/en/quran/2/');
     await hydrated(page);
     const playback = reciters(page).getByRole('region', { name: 'Playback' });
@@ -279,7 +291,7 @@ test.describe("a range of the listener's choosing", () => {
   }) => {
     const problems = watchConsole(page);
     await mockSources(context);
-    await savePreferences(context, { translation: null });
+    await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/en/quran/');
     await hydrated(page);
     const playback = reciters(page).getByRole('region', { name: 'Playback' });
@@ -341,7 +353,7 @@ test.describe("a range of the listener's choosing", () => {
     context,
   }) => {
     await mockSources(context);
-    await savePreferences(context, { translation: null, theme: 'dark' });
+    await savePreferences(context, { translation: null, theme: 'dark', recitersPanel: true });
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/ar/quran/');
     await hydrated(page);

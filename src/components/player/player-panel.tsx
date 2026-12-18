@@ -20,8 +20,6 @@ import {
   SkipForward,
   StepBack,
   StepForward,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -31,6 +29,7 @@ import { SegmentedControl } from '@/components/ui/segmented';
 import { cx } from '@/lib/cx';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { REPEAT_MODES, type RepeatMode, SPEEDS } from '@/stores/player';
+import { VolumeControl } from './volume-control';
 
 export type { RepeatMode };
 /**
@@ -179,7 +178,6 @@ export function PlayerPanel({
   const modes = REPEAT_MODES.filter((mode) => mode !== 'ayah' || canStepAyah || repeat === 'ayah');
   const nextRepeat = modes[(modes.indexOf(repeat) + 1) % modes.length] ?? 'off';
   const RepeatIcon = repeat === 'ayah' ? Repeat1 : Repeat;
-  const silent = muted || volume === 0;
   const playedShare = duration > 0 ? Math.min(1, position / duration) : 0;
   const bufferedShare = duration > 0 ? Math.min(1, (position + buffered) / duration) : 0;
 
@@ -331,29 +329,13 @@ export function PlayerPanel({
           className="aria-pressed:text-accent"
           icon={<RepeatIcon aria-hidden="true" strokeWidth={1.5} className={smallIcon} />}
         />
-        <div dir="ltr" className="hidden items-center gap-1 md:inline-flex">
-          <IconButton
-            label={silent ? t('unmute') : t('mute')}
-            aria-pressed={silent}
-            onClick={() => onMute?.(!muted)}
-            icon={
-              silent ? (
-                <VolumeX aria-hidden="true" strokeWidth={1.5} className={smallIcon} />
-              ) : (
-                <Volume2 aria-hidden="true" strokeWidth={1.5} className={smallIcon} />
-              )
-            }
-          />
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round((muted ? 0 : volume) * 100)}
-            onChange={(event) => onVolume?.(Number(event.target.value) / 100)}
-            aria-label={t('volume')}
-            className="w-24 accent-accent"
-          />
-        </div>
+        <VolumeControl
+          volume={volume}
+          muted={muted}
+          onVolume={onVolume}
+          onMute={onMute}
+          className="hidden md:inline-flex"
+        />
         {queue && (
           <IconButton
             label={t('queue')}

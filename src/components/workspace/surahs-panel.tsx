@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { Link } from '@/i18n/navigation';
+import { cx } from '@/lib/cx';
 import {
   ayahCountOf,
   type Place,
@@ -94,8 +95,9 @@ function divisionHash(division: Division): string {
     : `ayah-${division.start[0]}-${division.start[1]}`;
 }
 
+// 40px rows; the marked row also reads in semibold, so it never depends on color alone.
 const rowClasses =
-  'flex items-center gap-3 rounded-control px-2 py-1.5 transition-colors duration-150 hover:bg-paper-sunken aria-[current]:bg-accent-soft aria-[current]:text-accent';
+  'flex min-h-10 items-center gap-3 rounded-control px-3 py-1.5 transition-colors duration-150 hover:bg-paper-sunken aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
 
 /**
  * The workspace's Surahs panel (spec §4.1), in its column or its drawer: one search over four
@@ -379,7 +381,11 @@ export default function SurahsPanel({
             ]}
           />
         )}
-        <p role="status" className="text-sm text-ink-muted">
+        {/* The count matters only while narrowing the list: otherwise it is for screen readers. */}
+        <p
+          role="status"
+          className={cx('text-sm text-ink-muted', !query.trim() && filter === 'all' && 'sr-only')}
+        >
           {unit
             ? tw('divisionCount', { count, formatted: number(count) })
             : t('count', { count, formatted: number(count) })}

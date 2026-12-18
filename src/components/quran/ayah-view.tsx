@@ -110,19 +110,33 @@ export function AyahDisplaySwitch({
 }) {
   const t = useTranslations('Quran.display');
   return (
-    <fieldset className="min-w-0 max-sm:text-center">
+    <fieldset className="min-w-0">
       <legend className="sr-only">{t('legend')}</legend>
-      {/* On phones the modes are icons only (the chosen one raised), so the toolbar keeps one row
-          with room for the panels' names; from 640px each shows its label under its icon. */}
-      <div className="inline-flex gap-1 rounded-sheet border border-rule bg-paper-sunken p-1 sm:grid sm:w-full sm:grid-cols-3">
+      {/* The switch keeps its own width in every mode, so nothing beside it moves when the mode
+          changes, and a label never wraps. In a narrow toolbar the modes are icons only (labels
+          kept for screen readers and as tooltips); in a toolbar 39rem wide or more (the nearest
+          @container) each label sits under its icon. */}
+      <div className="flex gap-0.5 rounded-sheet border border-rule bg-paper-sunken p-0.5">
         {AYAH_DISPLAY_MODES.map((mode) => {
           const Icon = modeIcons[mode];
           return (
+            // A mode picked with a pointer lets go of its radio once the label has focused it: the
+            // radios own the arrow keys, and a reader who clicked "One Ayah" expects the arrows
+            // to step Ayahs (in the other modes, to scroll). Chosen from the keyboard (a click
+            // without a pointer, detail 0), focus stays where the reader put it.
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the radio inside answers the keyboard; this only undoes a pointer's focus.
             <label
               key={mode}
               title={t(mode)}
+              onClick={(event) => {
+                if (event.detail === 0) return;
+                const input = event.currentTarget.querySelector('input');
+                window.setTimeout(() => {
+                  if (input && document.activeElement === input) input.blur();
+                });
+              }}
               className={cx(
-                'flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 py-1.5 text-center text-sm text-ink-muted sm:flex-col sm:gap-0.5 sm:px-1',
+                'flex min-h-9 min-w-10 cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-control px-2 py-1 text-center text-xs text-ink-muted @min-[39rem]:min-w-19',
                 'transition-colors duration-150 hover:text-ink',
                 'has-checked:bg-paper-raised has-checked:text-accent',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
@@ -136,8 +150,12 @@ export function AyahDisplaySwitch({
                 onChange={() => onChange(mode)}
                 className="sr-only"
               />
-              <Icon aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
-              <span className="max-sm:sr-only">{t(mode)}</span>
+              <Icon
+                aria-hidden="true"
+                strokeWidth={1.5}
+                className="size-5 shrink-0 @min-[39rem]:size-4"
+              />
+              <span className="sr-only @min-[39rem]:not-sr-only">{t(mode)}</span>
             </label>
           );
         })}

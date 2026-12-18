@@ -42,7 +42,10 @@ export type Preferences = {
   indexGroup: IndexGroup;
   /** mp3quran v4 recitation code the reader listens to, or null for the default (Alafasy). */
   recitation: string | null;
-  /** The Quran workspace's side columns on wide screens: shown (true) or collapsed. */
+  /**
+   * The Quran workspace's side columns on wide screens: shown (true) or collapsed. The Reciters
+   * column starts collapsed, so the Mushaf opens clean (owner, 2026-12-18).
+   */
   surahsPanel: boolean;
   recitersPanel: boolean;
   /** Where playing from the reader's place stops ("Play to the end of…"). */
@@ -65,7 +68,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   indexGroup: 'surah',
   recitation: null,
   surahsPanel: true,
-  recitersPanel: true,
+  recitersPanel: false,
   // On from Ayah to Surah to the end, as playback went before the choice existed.
   playScope: 'quran',
   showTranslation: true,
@@ -78,8 +81,10 @@ export const PREFERENCES_STORAGE_KEY = 'suhuf.preferences';
  * who changed any setting, chosen or not, so that value is not carried over (migratePreferences).
  * 3: the Mushaf flow became the default mode. Version 2 saved `ayahDisplay: 'lines'` (the old
  * default) for everyone who changed any setting, so that value is not carried over either.
+ * 4: the Reciters column starts collapsed. Version 3 saved `recitersPanel: true` (the old default)
+ * for everyone who changed any setting, so only a collapse (false) is carried over.
  */
-export const PREFERENCES_VERSION = 3;
+export const PREFERENCES_VERSION = 4;
 
 const EDITION_ID = /^[a-z]{2,3}\.[a-z0-9-]+$/;
 const RECITATION_CODE = /^[a-z0-9-]+\/r\d+$/;
@@ -137,16 +142,18 @@ export function migratePreferences(stored: unknown, version: number): Preference
   >;
   if (version < 2 && s.quranFont === 'amiri') delete s.quranFont;
   if (version < 3 && s.ayahDisplay === 'lines') delete s.ayahDisplay;
+  if (version < 4 && s.recitersPanel === true) delete s.recitersPanel;
   return sanitizePreferences(s);
 }
 
 /**
  * Runs in <head> before the first paint: applies the saved Quran face, size, display mode, Surah
- * index layout and collapsed workspace columns to <html>, so a reader who changed them never sees
- * the defaults flash first. It reads the same storage as the store (Zustand's persist format:
+ * index layout and workspace columns to <html>, so a reader who changed them never sees the
+ * defaults flash first (the Surahs column is marked when collapsed, the Reciters column when shown,
+ * each against its default). It reads the same storage as the store (Zustand's persist format:
  * { state, version }). Keep it in step with `applyPreferencesToDocument` below.
  */
-export const preferencesInitScript = `(function(){try{var r=localStorage.getItem(${JSON.stringify(PREFERENCES_STORAGE_KEY)});if(!r)return;var p=JSON.parse(r)||{},s=p.state||{},h=document.documentElement;if(p.version>=${PREFERENCES_VERSION}&&(s.quranFont==="amiri"||s.quranFont==="madina"))h.dataset.quranFont=s.quranFont;var z=s.quranSize;if(typeof z==="number"&&z%1===0&&z>=${QURAN_SIZE.min}&&z<=${QURAN_SIZE.max})h.style.setProperty("--quran-user-size",z+"px");if((s.ayahDisplay==="lines"&&p.version>=3)||s.ayahDisplay==="focus")h.dataset.ayahDisplay=s.ayahDisplay;if(s.indexView==="grid")h.dataset.indexView="grid";if(s.indexGroup==="juz"||s.indexGroup==="hizb")h.dataset.indexGroup=s.indexGroup;if(s.surahsPanel===false)h.dataset.surahsPanel="closed";if(s.recitersPanel===false)h.dataset.recitersPanel="closed"}catch(e){}})()`;
+export const preferencesInitScript = `(function(){try{var r=localStorage.getItem(${JSON.stringify(PREFERENCES_STORAGE_KEY)});if(!r)return;var p=JSON.parse(r)||{},s=p.state||{},h=document.documentElement;if(p.version>=${PREFERENCES_VERSION}&&(s.quranFont==="amiri"||s.quranFont==="madina"))h.dataset.quranFont=s.quranFont;var z=s.quranSize;if(typeof z==="number"&&z%1===0&&z>=${QURAN_SIZE.min}&&z<=${QURAN_SIZE.max})h.style.setProperty("--quran-user-size",z+"px");if((s.ayahDisplay==="lines"&&p.version>=3)||s.ayahDisplay==="focus")h.dataset.ayahDisplay=s.ayahDisplay;if(s.indexView==="grid")h.dataset.indexView="grid";if(s.indexGroup==="juz"||s.indexGroup==="hizb")h.dataset.indexGroup=s.indexGroup;if(s.surahsPanel===false)h.dataset.surahsPanel="closed";if(s.recitersPanel===true&&p.version>=4)h.dataset.recitersPanel="open"}catch(e){}})()`;
 
 /**
  * Applies the Quran face, size, display mode, index layout and collapsed workspace columns to
@@ -177,6 +184,6 @@ export function applyPreferencesToDocument(
   else html.dataset.indexGroup = p.indexGroup;
   if (p.surahsPanel) delete html.dataset.surahsPanel;
   else html.dataset.surahsPanel = 'closed';
-  if (p.recitersPanel) delete html.dataset.recitersPanel;
-  else html.dataset.recitersPanel = 'closed';
+  if (p.recitersPanel) html.dataset.recitersPanel = 'open';
+  else delete html.dataset.recitersPanel;
 }

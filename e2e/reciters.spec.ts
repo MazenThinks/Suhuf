@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
+import { READER_READY, showReciters } from './helpers';
 import { mockSources } from './mock-sources';
 
 /*
@@ -194,8 +195,10 @@ test.describe('reciter page', () => {
     await page.getByRole('radio', { name: 'Murattal' }).check({ force: true });
     await page.getByRole('link', { name: 'Open in the Quran' }).click();
     await expect(page).toHaveURL(/\/en\/quran\/$/);
-    // The Mushaf, with this Sheikh and recording chosen in the Reciters column.
-    const reciters = page.locator('#reciters-panel');
+    // The Mushaf, with this Sheikh and recording chosen in the Reciters column (collapsed until the
+    // reader opens it, 2026-12-18).
+    await hydrated(page, READER_READY);
+    const reciters = await showReciters(page);
     await expect(reciters.getByRole('region', { name: 'Your reciter' })).toContainText(basit.en);
     await expect(
       reciters.getByRole('group', { name: 'Recording' }).getByRole('radio', { name: 'Murattal' }),
@@ -209,6 +212,8 @@ test.describe('reciter page', () => {
     await page.getByRole('radio', { name: 'Mujawwad' }).check({ force: true });
     await page.getByRole('link', { name: /Al-Ikhlaas/ }).click();
     await expect(page).toHaveURL(/\/en\/quran\/112\/$/);
+    await hydrated(page, READER_READY);
+    // Opened once, the column is remembered.
     await expect(
       page
         .locator('#reciters-panel')

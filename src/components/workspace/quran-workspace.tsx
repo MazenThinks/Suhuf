@@ -138,7 +138,8 @@ function Column({
       className={cx(
         // Docked to the window's edge, below the pinned header and above the docked player bar.
         'workspace-column hidden border-rule bg-paper lg:sticky lg:top-(--header-height) lg:row-start-1 lg:flex lg:h-[calc(100dvh-var(--header-height)-var(--player-height,0px))] lg:flex-col',
-        start ? 'lg:col-start-1 lg:w-64 lg:border-e' : 'lg:col-start-3 lg:w-72 lg:border-s',
+        // 288px and 320px: room for the controls without crowding the text (2026-12-18).
+        start ? 'lg:col-start-1 lg:w-72 lg:border-e' : 'lg:col-start-3 lg:w-80 lg:border-s',
       )}
       data-panel={panel}
     >
