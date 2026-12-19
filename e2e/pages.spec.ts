@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 
@@ -53,6 +53,17 @@ async function expectQuranFace(page: Page, quranFont: string) {
       }, quranFont),
     )
     .toBe(true);
+}
+
+/**
+ * On /design: chooses a display mode the way a pointer does, with a press on its label (the radio
+ * itself is visually hidden). Unlike a forced check, the click waits until the switch is still and
+ * nothing covers it, so it can't land where the switch was while the page follows an Ayah.
+ */
+async function chooseMode(preview: Locator, mode: string) {
+  const radio = preview.page().getByRole('radio', { name: mode, exact: true });
+  await preview.locator('label').filter({ has: radio }).click();
+  await expect(preview.getByRole('radio', { name: mode, exact: true })).toBeChecked();
 }
 
 /** On /design: Al-Mulk in the preview, with Ayah `ayah` (3 by default) being recited. */
@@ -211,8 +222,7 @@ test.describe('/design review page', () => {
         ).toBeVisible();
         const preview = page.locator('section[aria-labelledby="display-modes"]');
         for (const mode of modes) {
-          await preview.getByRole('radio', { name: mode, exact: true }).check({ force: true });
-          await expect(preview.getByRole('radio', { name: mode })).toBeChecked();
+          await chooseMode(preview, mode);
           // The Ayah being recited is marked for assistive technology, not only by color.
           await expect(preview.locator('[aria-current="true"]')).toHaveCount(1);
           await expect(preview.locator('#ayah-1-2')).toHaveAttribute('aria-current', 'true');
@@ -242,7 +252,7 @@ test.describe('/design review page', () => {
       await expect(preview.getByRole('status')).toHaveText('Reciting Ayah 3');
 
       // Mushaf flow: the Ayahs run inline in one right-to-left paragraph, Arabic only.
-      await preview.getByRole('radio', { name: 'Mushaf flow', exact: true }).check({ force: true });
+      await chooseMode(preview, 'Mushaf flow');
       const flow = preview.locator('p[dir="rtl"]').filter({ has: page.locator('#ayah-1-1') });
       await expect(flow.locator('span[id^="ayah-"]')).toHaveCount(7);
       await expect(current).toHaveAttribute('id', 'ayah-1-3');
@@ -250,7 +260,7 @@ test.describe('/design review page', () => {
       await expect(current).toHaveAttribute('id', 'ayah-1-4');
 
       // One Ayah: only the recited Ayah, with its translation, and where it is in the Surah.
-      await preview.getByRole('radio', { name: 'One Ayah', exact: true }).check({ force: true });
+      await chooseMode(preview, 'One Ayah');
       await expect(preview.locator('[id^="ayah-"]')).toHaveCount(1);
       await expect(current).toHaveAttribute('id', 'ayah-1-4');
       await expect(preview.getByText('Ayah 4 of 7')).toBeVisible();
@@ -264,7 +274,7 @@ test.describe('/design review page', () => {
     }) => {
       await page.goto('/en/design/');
       const preview = page.locator('section[aria-labelledby="display-modes"]');
-      await preview.getByRole('radio', { name: 'One Ayah', exact: true }).check({ force: true });
+      await chooseMode(preview, 'One Ayah');
       await preview.getByLabel('Recitation playing').uncheck();
 
       await expect(preview.getByRole('status')).toHaveText('Not playing');
@@ -282,9 +292,7 @@ test.describe('/design review page', () => {
       await expect(next).toBeDisabled();
 
       // Back to the list: nothing is highlighted, and the place is the Ayah stepped to.
-      await preview
-        .getByRole('radio', { name: 'Ayah per line', exact: true })
-        .check({ force: true });
+      await chooseMode(preview, 'Ayah per line');
       await expect(preview.locator('[aria-current="true"]')).toHaveCount(0);
       await expect(preview.locator('#ayah-1-7')).toBeInViewport();
     });
@@ -304,7 +312,7 @@ test.describe('/design review page', () => {
       };
       const ayahOne = quran.surahs[111]![0]!;
       for (const mode of ['Ayah per line', 'Mushaf flow', 'One Ayah']) {
-        await preview.getByRole('radio', { name: mode, exact: true }).check({ force: true });
+        await chooseMode(preview, mode);
         const heading = preview.locator('#bismillah-112');
         await expect(heading).toHaveAttribute('aria-current', 'true');
         const text = (await heading.textContent()) ?? '';
@@ -316,12 +324,45 @@ test.describe('/design review page', () => {
       await expect(preview.locator('#ayah-112-1')).not.toHaveAttribute('aria-current', 'true');
     });
 
+    for (const width of [390, 1280]) {
+      test(`at ${width}px the display switch sticks below the pinned header, not under it`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/en/design/');
+        const preview = await showAlMulkAyah(page, 1);
+        const header = await page.getByRole('banner').boundingBox();
+        if (!header) throw new Error('the site header is not rendered');
+        const top = (radio: Locator) =>
+          radio.evaluate((input) => Math.round(input.closest('label')!.getBoundingClientRect().y));
+        // Deep in Al-Mulk, the preview's bar is stuck: scrolling further doesn't move the switch.
+        await preview.locator('#ayah-67-15').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        const first = preview.getByRole('radio', { name: 'Ayah per line', exact: true });
+        const stuckAt = await top(first);
+        await page.evaluate(() => window.scrollBy(0, 300));
+        expect(await top(first)).toBe(stuckAt);
+        expect(stuckAt).toBeGreaterThanOrEqual(Math.round(header.y + header.height));
+        for (const mode of ['Ayah per line', 'Mushaf flow', 'One Ayah']) {
+          const radio = preview.getByRole('radio', { name: mode, exact: true });
+          // A press on the radio reaches its own label, not the header drawn over it.
+          const reached = await radio.evaluate((input) => {
+            const box = input.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return Boolean(hit && input.closest('label')?.contains(hit));
+          });
+          expect(reached, mode).toBe(true);
+        }
+        await chooseMode(preview, 'Mushaf flow');
+        await expect(preview.locator('#ayah-67-1')).toHaveJSProperty('tagName', 'SPAN');
+      });
+    }
+
     test('Arabic: Eastern Arabic digits, right-to-left Quran text, mirrored arrows', async ({
       page,
     }) => {
       await page.goto('/ar/design/');
       const preview = page.locator('section[aria-labelledby="display-modes"]');
-      await preview.getByRole('radio', { name: 'آية واحدة', exact: true }).check({ force: true });
+      await chooseMode(preview, 'آية واحدة');
       await expect(preview.getByText('الآية ٢ من ٧')).toBeVisible();
       await expect(preview.locator('#ayah-1-2 p[lang="ar"]')).toHaveAttribute('dir', 'rtl');
       const next = preview.getByRole('button', { name: 'الآية التالية', exact: true });
@@ -344,7 +385,7 @@ test.describe('/design review page', () => {
         const signs = quran.surahs[66]![2]!.split(' ').filter((t) => SIGN_TOKEN.test(t)).length;
         expect(signs).toBeGreaterThan(0);
         for (const mode of ['Ayah per line', 'Mushaf flow', 'One Ayah']) {
-          await preview.getByRole('radio', { name: mode, exact: true }).check({ force: true });
+          await chooseMode(preview, mode);
           const lineCounts = await preview
             .locator('#ayah-67-3')
             .evaluate((ayah) =>
@@ -376,9 +417,7 @@ test.describe('/design review page', () => {
           await page.goto('/en/design/');
           const preview = await showAlMulkAyah(page, n);
           await expectQuranFace(page, face.quranFont);
-          await preview
-            .getByRole('radio', { name: 'Mushaf flow', exact: true })
-            .check({ force: true });
+          await chooseMode(preview, 'Mushaf flow');
           const ayah = preview.locator(`#ayah-67-${n}`);
           await expect(ayah).toHaveAttribute('aria-current', 'true');
           await ayah.evaluate((el) => el.scrollIntoView({ block: 'center' }));

@@ -5,6 +5,7 @@ import { AyahText } from '@/components/quran/ayah-text';
 import { IconButton } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { mushafNumber } from '@/lib/format';
+import { ayahId, bismillahId } from '@/lib/mushaf';
 
 export type AyahTranslation = { text: string; lang: string; dir: 'ltr' | 'rtl' };
 
@@ -19,27 +20,27 @@ export function bandClasses(current: boolean) {
 /**
  * One Ayah in the reader (design system §5). `text` is rendered exactly as given:
  * pass Tanzil's text unchanged. The end-of-Ayah sign and number follow it, as in a Mushaf.
+ * Its id is the Mushaf's (`ayahId`, "ayah-67-2"), shared by every view of the text.
  */
 export function AyahBlock({
+  surah,
   number,
   text,
   translation,
   current = false,
   actions,
-  id = `ayah-${number}`,
 }: {
+  surah: number;
   number: number;
   text: string;
   translation?: AyahTranslation;
   current?: boolean;
   actions?: ReactNode;
-  /** Anchor for links to this Ayah. Override only when a page shows more than one Surah. */
-  id?: string;
 }) {
   const t = useTranslations('Quran');
   return (
     <li
-      id={id}
+      id={ayahId(surah, number)}
       aria-current={current ? 'true' : undefined}
       className={cx('group relative scroll-mt-40 scroll-mb-24 px-4 py-4', bandClasses(current))}
     >
@@ -85,23 +86,23 @@ export function AyahBlock({
 
 /**
  * The Bismillah shown as a heading. Pass the text split from this Surah's own Ayah 1
- * (`splitBismillah`), never a shared string.
+ * (`splitBismillah`), never a shared string. Its id is the Mushaf's (`bismillahId`).
  */
 export function BismillahHeading({
+  surah,
   text,
   current = false,
   band = true,
-  id,
 }: {
+  surah: number;
   text: string;
   current?: boolean;
   /** The band marks it while recited; One Ayah has none (it is alone on screen). */
   band?: boolean;
-  id?: string;
 }) {
   return (
     <div
-      id={id}
+      id={bismillahId(surah)}
       aria-current={current ? 'true' : undefined}
       className={cx('scroll-mt-40 scroll-mb-24 px-4 py-2', bandClasses(current && band))}
     >

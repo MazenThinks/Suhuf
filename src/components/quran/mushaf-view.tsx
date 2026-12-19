@@ -7,7 +7,7 @@ import { AyahText } from '@/components/quran/ayah-text';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { formatNumber, mushafNumber } from '@/lib/format';
-import { ayahId, bismillahId, type MushafPage, type MushafSegment, pageId } from '@/lib/mushaf';
+import { ayahId, type MushafPage, type MushafSegment, pageId } from '@/lib/mushaf';
 import {
   type AyahAction,
   AyahActions,
@@ -101,7 +101,7 @@ export function MushafPageView({
         {handlers.surahHead?.(segment.surah)}
         {segment.bismillah && (
           <BismillahHeading
-            id={bismillahId(segment.surah)}
+            surah={segment.surah}
             text={segment.bismillah}
             current={isCurrent(segment.surah, 0)}
           />
@@ -127,7 +127,7 @@ export function MushafPageView({
                 {numbers(segment.from, segment.to).map((number) => (
                   <AyahBlock
                     key={number}
-                    id={ayahId(segment.surah, number)}
+                    surah={segment.surah}
                     number={number}
                     text={segment.ayahs[number - segment.from] ?? ''}
                     translation={handlers.translationOf?.(segment.surah, number)}
@@ -308,7 +308,7 @@ export function AyahFocus({
       >
         {ayah === 1 && bismillah && (
           <BismillahHeading
-            id={bismillahId(surah)}
+            surah={surah}
             text={bismillah}
             current={current === 'bismillah'}
             band={false}

@@ -73,7 +73,9 @@ export function AyahDisplayPreview({ surahs }: { surahs: PreviewSurah[] }) {
         </label>
       </div>
 
-      <div className="sticky top-0 z-20 -mx-4 mt-4 border-b border-rule bg-paper px-4 py-2 sm:-mx-6 sm:px-6">
+      {/* Sticks below the site's pinned header, as the reader's toolbar does: at top-0 the header
+          would cover the display switch. */}
+      <div className="sticky top-(--header-height) z-20 -mx-4 mt-4 border-b border-rule bg-paper px-4 py-2 sm:-mx-6 sm:px-6">
         <div className="flex max-w-reading flex-col gap-2">
           {/* The switch shows its labels by the width of its container, as in the toolbar. */}
           <div className="@container">
