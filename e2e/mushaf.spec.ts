@@ -170,11 +170,7 @@ test.describe('Mushaf pages', () => {
       page,
       context,
     }) => {
-      await savePreferences(context, {
-        translation: null,
-        ayahDisplay: 'flow',
-        recitersPanel: true,
-      });
+      await savePreferences(context, { translation: null, ayahDisplay: 'flow' });
       await page.emulateMedia({ colorScheme });
       await page.goto('/ar/quran/107/');
       await hydrated(page);

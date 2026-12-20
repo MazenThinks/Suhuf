@@ -9,16 +9,15 @@ import {
   playerTitle,
   playSurah,
   savePreferences,
-  showReciters,
   toolbar,
 } from './helpers';
 import { mockSources } from './mock-sources';
 
 /**
  * Getting around while reading (design system §4, Navigation; §5, Quran workspace and player bar):
- * the header is pinned to the top of the window; the reader's toolbar and the workspace's columns
- * stick below it; the columns sit against the window's edges, the Reciters column collapsed until
- * the reader opens it; the panels' buttons say what they open; the toolbar never shifts between
+ * the header is pinned to the top of the window; the reader's toolbar and the Surahs column stick
+ * below it; the column sits against the window's edge; its button says what it opens (the reciter
+ * is chosen in the player bar, ninth pass); the toolbar never shifts between
  * display modes; the volume is in the player bar, which recedes into a quiet strip while a
  * recitation plays; in One Ayah the arrow keys step; a Surah's heading is quiet (no Listen strip).
  */
@@ -35,7 +34,7 @@ const savedPlayer = (page: Page) =>
 test.describe('wide screens', () => {
   test.use({ viewport: { width: 1920, height: 1000 } });
 
-  test('the header stays at the top while the Mushaf scrolls; the toolbar and columns stick below it, at the edges', async ({
+  test('the header stays at the top while the Mushaf scrolls; the toolbar and the column stick below it, at the edge', async ({
     page,
     context,
   }) => {
@@ -45,12 +44,8 @@ test.describe('wide screens', () => {
     await page.goto('/en/quran/2/');
     await hydrated(page);
 
-    // The Mushaf opens clean: the Reciters column waits for its button.
-    const recitersButton = toolbar(page).getByRole('button', { name: 'Reciters' });
-    await expect(recitersButton).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#reciters-panel')).toBeHidden();
-    await showReciters(page);
-    await expect(recitersButton).toHaveAttribute('aria-expanded', 'true');
+    // The Mushaf opens clean: the Surahs beside it, nothing at its other side.
+    await expect(page.getByRole('complementary')).toHaveCount(1);
 
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 1500);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(5000);
@@ -63,27 +58,15 @@ test.describe('wide screens', () => {
     const below = top.y + top.height;
     expect(Math.abs((await box(toolbar(page))).y - below)).toBeLessThan(1);
 
-    // The columns: flush with the window's edges, from the header down, 320px and 368px wide here.
+    // The column: flush with the window's edge, from the header down, 320px wide here.
     const start = await box(page.locator('#surahs-panel'));
-    const end = await box(page.locator('#reciters-panel'));
     expect(start.x).toBe(0);
-    expect(Math.abs(end.x + end.width - 1920)).toBeLessThan(1);
     expect(Math.abs(start.y - below)).toBeLessThan(1);
-    expect(Math.abs(end.y - below)).toBeLessThan(1);
     expect(Math.round(start.width)).toBe(320);
-    expect(Math.round(end.width)).toBe(368);
-
-    // Opened, it is saved (and marked on <html> before the first paint of the next visit).
-    await expect(page.locator('html')).toHaveAttribute('data-reciters-panel', 'open');
-    expect(
-      await page.evaluate(
-        () => JSON.parse(localStorage.getItem('suhuf.preferences') ?? '{}').state?.recitersPanel,
-      ),
-    ).toBe(true);
     expect(problems).toEqual([]);
   });
 
-  test('in Arabic the Surahs are at the right edge and the Reciters at the left', async ({
+  test("in Arabic the Surahs are at the right edge, their button at the toolbar's right", async ({
     page,
     context,
   }) => {
@@ -91,17 +74,16 @@ test.describe('wide screens', () => {
     await savePreferences(context, { translation: null });
     await page.goto('/ar/quran/18/');
     await hydrated(page);
-    await showReciters(page, 'ar');
     const start = await box(page.locator('#surahs-panel'));
-    const end = await box(page.locator('#reciters-panel'));
     expect(Math.abs(start.x + start.width - 1920)).toBeLessThan(1);
-    expect(end.x).toBe(0);
-    // The toolbar's buttons sit at their panel's side, named.
+    // The toolbar's button sits at its panel's side, named; Play at the other end.
     const surahsButton = toolbar(page, 'ar').getByRole('button', { name: 'السور' });
-    const recitersButton = toolbar(page, 'ar').getByRole('button', { name: 'القرّاء' });
     await expect(surahsButton).toHaveText('السور');
-    await expect(recitersButton).toHaveText('القرّاء');
-    expect((await box(surahsButton)).x).toBeGreaterThan((await box(recitersButton)).x);
+    await expect(toolbar(page, 'ar').getByRole('button', { name: 'القرّاء' })).toHaveCount(0);
+    const play = toolbar(page, 'ar').getByRole('button', {
+      name: new RegExp(`^${message('ar', 'Range.playSpan', { startSurah: '{' }).split('{')[0]}`),
+    });
+    expect((await box(surahsButton)).x).toBeGreaterThan((await box(play)).x);
   });
 
   test('a Surah begins quietly: its name and details, its bookmark, no Listen strip', async ({
@@ -415,7 +397,7 @@ test.describe('the toolbar’s Play', () => {
 });
 
 test.describe('tablets and phones', () => {
-  test('the panel buttons are named on screen; the volume stays with the full player', async ({
+  test('the Surahs button is named on screen; the volume stays with the full player', async ({
     page,
     context,
   }) => {
@@ -425,7 +407,6 @@ test.describe('tablets and phones', () => {
     await page.goto('/en/quran/112/');
     await hydrated(page);
     await expect(toolbar(page).getByRole('button', { name: 'Surahs' })).toHaveText('Surahs');
-    await expect(toolbar(page).getByRole('button', { name: 'Reciters' })).toHaveText('Reciters');
     await playSurah(page, 112);
     await expect(bar(page)).toBeVisible();
     // Below 900px no volume in the bar: phones keep their own buttons.
@@ -461,7 +442,7 @@ test.describe('tablets and phones', () => {
 test.describe('the toolbar’s Play on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('(ar) named in Arabic, it plays without opening the Reciters drawer', async ({
+  test('(ar) named in Arabic, it plays without opening anything over the text', async ({
     page,
     context,
   }) => {

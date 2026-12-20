@@ -41,7 +41,6 @@ export function PreferencesSync() {
       indexView: s.indexView,
       indexGroup: s.indexGroup,
       surahsPanel: s.surahsPanel,
-      recitersPanel: s.recitersPanel,
     })),
   );
   useLayoutEffect(() => {

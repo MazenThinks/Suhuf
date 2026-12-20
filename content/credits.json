@@ -152,12 +152,24 @@
       },
       "url": "https://fontlibrary.org/en/font/layla-thuluth",
       "provides": {
-        "ar": "خط الثلث لأسماء السور، من محمد عصام؛ يُستعمل جزء منه باسم «Suhuf Surah Names» كما تشترط رخصته.",
-        "en": "The Thuluth lettering of the Surah names, by Mohammed Isam; a subset is used, under the name “Suhuf Surah Names” as its licence requires."
+        "ar": "خط الثلث لأسماء السور في القوائم، من محمد عصام؛ يُستعمل جزء منه باسم «Suhuf Surah Names» كما تشترط رخصته.",
+        "en": "The Thuluth lettering of the Surah names in the lists, by Mohammed Isam; a subset is used, under the name “Suhuf Surah Names” as its licence requires."
       },
       "license": {
         "name": "SIL Open Font License 1.1",
         "url": "https://openfontlicense.org/"
+      }
+    },
+    {
+      "id": "kfgqpc-surah-titles",
+      "name": {
+        "ar": "مجمع الملك فهد لطباعة المصحف الشريف",
+        "en": "King Fahd Glorious Quran Printing Complex"
+      },
+      "url": "https://qurancomplex.gov.sa/",
+      "provides": {
+        "ar": "خط عناوين السور بالثلث في رأس كل سورة، كما في مصحف المدينة النبوية، منقولًا دون تغيير من خط عناوين السور في المصحف الرقمي للمجمع (QCF الإصدار الرابع)، على ما يأذن به المجمع من استعمال خطوطه في المواقع والبرامج.",
+        "en": "The Thuluth calligraphy of the Surah titles where each Surah begins, as in the Madinah Mushaf, copied unchanged from the Surah-header font of the Complex's digital Mushaf (QCF version 4), as the Complex allows its fonts to be used in websites and software."
       }
     },
     {

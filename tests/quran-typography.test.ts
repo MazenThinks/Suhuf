@@ -1,7 +1,6 @@
 import quran from '@content/quran-uthmani.json';
 import surahFile from '@content/surahs.json';
 import { describe, expect, it } from 'vitest';
-import ar from '@/messages/ar.json';
 import { fontCharacters } from './lib/font-cmap';
 
 /**
@@ -88,8 +87,8 @@ describe('the bundled faces draw every character', () => {
     expect(missing(font('AmiriQuran.ttf'), [...used, ...'۝٠١٢٣٤٥٦٧٨٩'])).toEqual([]);
   });
 
-  it('the Thuluth subset (Suhuf Surah Names): every Surah name, and the Arabic heading around it', () => {
-    const names = surahFile.surahs.map((s) => ar.Reader.heading.replace('{name}', s.name));
+  it('the Thuluth subset (Suhuf Surah Names): every Surah name in the lists', () => {
+    const names = surahFile.surahs.map((s) => s.name);
     expect(missing(font('SuhufSurahNames.woff2'), names.join(''))).toEqual([]);
   });
 });

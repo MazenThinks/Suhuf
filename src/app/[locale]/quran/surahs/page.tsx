@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { SurahIndex } from '@/components/quran/surah-index';
-import { IndexReciterChip } from '@/components/workspace/panel-toggle';
+import { IndexReciter } from '@/components/reciters/index-reciter';
 import { requireLocale } from '@/i18n/locale';
 import { getHizbStarts, getJuzStarts, getSurahs } from '@/lib/quran';
 
@@ -24,7 +24,7 @@ export default async function SurahIndexPage({ params }: { params: Params }) {
       <h1 className="text-xl font-semibold md:text-2xl">{t('title')}</h1>
       <p className="mt-3 max-w-reading text-ink-muted">{t('intro')}</p>
       <div className="mt-3">
-        <IndexReciterChip />
+        <IndexReciter />
       </div>
       <SurahIndex surahs={getSurahs()} juzStarts={getJuzStarts()} hizbStarts={getHizbStarts()} />
     </main>

@@ -7,19 +7,20 @@ import { currentItem, playerStore, withEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
 
 /**
- * The Quran workspace (design system §5): the Surahs column, the text, the Reciters column. On wide
- * screens the side columns sit beside the text and each can be collapsed (a saved preference);
- * below that width they open as drawers over the text, one at a time, never saved.
+ * The Quran workspace (design system §5): the Surahs column beside the text. On wide screens it
+ * sits at the text's start and can be collapsed (a saved preference); below that width it opens as
+ * a drawer over the text, never saved. (The Reciters column it had until the owner's ninth pass is
+ * now the reciter picker in the player bar.)
  */
-export type Panel = 'surahs' | 'reciters';
+export type Panel = 'surahs';
 
-/** The ids of the columns (and, with "-drawer", of the drawers). */
-export const panelIds = { surahs: 'surahs-panel', reciters: 'reciters-panel' } as const;
+/** The ids of the column (and, with "-drawer", of the drawer). */
+export const panelIds = { surahs: 'surahs-panel' } as const;
 
 /** The workspace's breakpoint (xl, 1440px): side columns from here, drawers below (design system §5). */
 export const WIDE_QUERY = '(width >= 90rem)';
 
-const PREFERENCE = { surahs: 'surahsPanel', reciters: 'recitersPanel' } as const;
+const PREFERENCE = { surahs: 'surahsPanel' } as const;
 
 /** The Surahs panel's lists: the Surahs, or where each Juz', Hizb or page begins. */
 export const SURAH_TABS = ['surahs', 'juz', 'hizb', 'page'] as const;
@@ -32,7 +33,7 @@ type WorkspaceState = {
   focusRequest: Panel | null;
   /**
    * Where the reader is in the open Surah: the first Ayah in view (in "One Ayah", the Ayah shown).
-   * The Surahs panel marks its Juz', Hizb and page; the Reciters panel plays from it.
+   * The Surahs panel marks its Juz', Hizb and page; the player's range starts there.
    */
   place: { surah: number; ayah: number } | null;
   /** The Surahs panel's list (kept while the visit lasts, not saved). */
@@ -101,11 +102,6 @@ export function hidePanel(panel: Panel) {
 
 export function closeDrawer() {
   useWorkspace.setState({ drawer: null });
-}
-
-/** Reading without distraction: both side columns collapsed. Pressed again, both come back. */
-export function setFocusReading(on: boolean) {
-  usePreferences.getState().update({ surahsPanel: !on, recitersPanel: !on });
 }
 
 /**

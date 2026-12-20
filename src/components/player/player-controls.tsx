@@ -46,8 +46,9 @@ const icon = 'size-5';
  * row when it expands (PlayerBar; owner, 2026-12-18: no side panel). Top to bottom: why playback
  * stopped or failed (with Try again), the seek bar and times with "Ayah 3 of 30", the controls
  * (previous Surah, previous/next Ayah when the recording can be followed, speed, repeat, the queue,
- * the bookmark, stop), the queue under its button, the range (RangeEditor: from where to where the
- * next recitation plays), then what happens when the queue ends and the sync status, said plainly.
+ * the bookmark, stop), the queue under its button, the reciter (ReciterPicker: who recites, and in
+ * which recording), the range (RangeEditor: from where to where the next recitation plays), then
+ * what happens when the queue ends and the sync status, said plainly.
  * Play, pause, next Surah and the volume stay in the bar's own row.
  *
  * Without handlers it is a static specimen (the design review page).
@@ -61,6 +62,7 @@ export function PlayerControls({
   ranged = false,
   partOfSelection = false,
   notice,
+  reciter,
   range,
   speed = 1,
   repeat = 'off',
@@ -101,7 +103,9 @@ export function PlayerControls({
   partOfSelection?: boolean;
   /** Why playback stopped, when it stopped by itself. */
   notice?: string;
-  /** The range (RangeEditor), under the controls. */
+  /** Who recites (ReciterPicker), under the controls. */
+  reciter?: ReactNode;
+  /** The range (RangeEditor), under the reciter. */
   range?: ReactNode;
   speed?: number;
   repeat?: RepeatMode;
@@ -341,6 +345,8 @@ export function PlayerControls({
           </ol>
         </div>
       )}
+
+      {reciter && <div className="border-t border-rule pt-3">{reciter}</div>}
 
       {range && <div className="border-t border-rule pt-3">{range}</div>}
 

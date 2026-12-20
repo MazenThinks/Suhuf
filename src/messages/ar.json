@@ -460,11 +460,8 @@
   },
   "Workspace": {
     "surahsTitle": "السور",
-    "recitersTitle": "القرّاء",
     "hideSurahs": "إخفاء السور",
-    "hideReciters": "إخفاء القرّاء",
     "close": "إغلاق",
-    "focusReading": "التركيز على النص",
     "change": "تغيير",
     "currentReciter": "القارئ المختار",
     "reciterChosen": "التلاوة الآن بصوت {reciter}",

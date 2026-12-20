@@ -74,14 +74,6 @@
   --text-xl--line-height: 1.3;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 1.3;
-  /* A Surah's name where it begins, in Thuluth (font-surah): its letters are small for their size
-     (they reach 0.71em above the baseline and 0.38em below), so the name is set larger than any
-     other text, and a line of 1.4 still leaves room around them. */
-  --text-surah: 2.75rem;
-  --text-surah--line-height: 1.4;
-  /* The Arabic name in Thuluth after an English Surah heading (font-surah, "Al-Faatiha – الفاتحة"). */
-  --text-surah-pair: 2.125rem;
-  --text-surah-pair--line-height: 1.4;
   /* Translation under an Ayah: 17px */
   --text-translation: 1.0625rem;
   --text-translation--line-height: 1.7;
@@ -231,14 +223,12 @@ html[data-quran-font='amiri'] {
   --quran-word-spacing: normal;
 }
 /*
- * The Quran workspace (components/workspace): a column stays as the reader left it from the first
- * paint, since the head script marks <html> before anything is drawn. The Surahs column shows
- * unless marked closed; the Reciters column is collapsed unless marked open. Drawers on narrow
- * screens slide in from their own edge (the start edge is the right one in Arabic), unless the
- * reader prefers reduced motion.
+ * The Quran workspace (components/workspace): the Surahs column stays as the reader left it from
+ * the first paint, since the head script marks <html> before anything is drawn: shown unless marked
+ * closed. On narrow screens its drawer slides in from the start edge (the right one in Arabic),
+ * unless the reader prefers reduced motion.
  */
-html[data-surahs-panel='closed'] .workspace-column[data-panel='surahs'],
-html:not([data-reciters-panel='open']) .workspace-column[data-panel='reciters'] {
+html[data-surahs-panel='closed'] .workspace-column[data-panel='surahs'] {
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -246,12 +236,10 @@ html:not([data-reciters-panel='open']) .workspace-column[data-panel='reciters'] 
     transition: translate 200ms var(--ease-enter, cubic-bezier(0.2, 0, 0, 1));
   }
   @starting-style {
-    [dir='ltr'] .workspace-drawer[open][data-side='start'],
-    [dir='rtl'] .workspace-drawer[open][data-side='end'] {
+    [dir='ltr'] .workspace-drawer[open] {
       translate: -100% 0;
     }
-    [dir='ltr'] .workspace-drawer[open][data-side='end'],
-    [dir='rtl'] .workspace-drawer[open][data-side='start'] {
+    [dir='rtl'] .workspace-drawer[open] {
       translate: 100% 0;
     }
   }
@@ -289,6 +277,155 @@ html:not([data-reciters-panel='open']) .workspace-column[data-panel='reciters'] 
 .font-surah {
   -webkit-text-stroke: 0.025em currentColor;
   font-synthesis-weight: none;
+}
+
+/*
+ * A Surah's title in calligraphy (SurahCalligraphy): the Complex's drawing as a mask over the text's
+ * colour, so it is ink in either theme. Its height is set where it is used; its width follows.
+ */
+.surah-calligraphy {
+  display: block;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+/*
+ * The Surah banner (components/quran/surah-banner.tsx; design system §5; the owner's ninth pass,
+ * 2026-12-20): a Mushaf's illuminated Surah header, drawn in CSS. Inside a double rule, a cartouche
+ * holds the Surah's title in calligraphy; at each end, its pointed tip leads to an eight-petalled
+ * rosette between arabesque scrolls. Original artwork, in three masks (SVG paths, no raster): the
+ * end-piece's line art and its cartouche's inside (both 200 x 100, the start side's; the end
+ * side's is the same, mirrored) and the cartouche's rules between them (stretched sideways, so
+ * they keep the end-pieces' weight and height). The colours are the theme's: gilt line art over a
+ * field tinted with the accent, the cartouche paper-white, the title in ink.
+ *
+ * It keeps its proportions as it narrows: lower (64px at a phone's 320px, 88px from 576px), its
+ * end-pieces cut at their outer side (the scrolls go first, then the rosette's outer half would,
+ * so it never gets that narrow: it stops at 1.66 times its height). The end-pieces are as wide as
+ * the scrolls allow, so the cartouche is the rest; a long title reaches into the tips.
+ */
+.surah-banner {
+  --banner-height: 4rem;
+  --banner-cap: 1.66;
+  display: grid;
+  grid-template-columns:
+    calc(var(--banner-height) * var(--banner-cap)) minmax(0, 1fr)
+    calc(var(--banner-height) * var(--banner-cap));
+  box-sizing: content-box;
+  height: var(--banner-height);
+  padding: 4px;
+  direction: ltr;
+  border: 1px solid color-mix(in oklab, var(--gilt) 75%, transparent);
+  border-radius: 6px;
+  background-color: color-mix(in oklab, var(--accent-soft) 60%, var(--paper-raised));
+  box-shadow:
+    inset 0 0 0 2px var(--paper),
+    inset 0 0 0 3px color-mix(in oklab, var(--gilt) 55%, transparent);
+}
+@container (width >= 26rem) {
+  .surah-banner {
+    --banner-height: 4.75rem;
+    --banner-cap: 1.85;
+  }
+}
+@container (width >= 36rem) {
+  .surah-banner {
+    --banner-height: 5.5rem;
+    --banner-cap: 2;
+  }
+}
+.surah-banner-cap {
+  position: relative;
+}
+/* Above the end-pieces, so where they meet, its rules (a pixel longer) cover theirs. */
+.surah-banner-middle {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.surah-banner-middle > * {
+  position: relative;
+  z-index: 1;
+}
+.surah-banner-cap::before,
+.surah-banner-cap::after,
+.surah-banner-middle::before,
+.surah-banner-middle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+.surah-banner-cap::before {
+  background-color: var(--paper-raised);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMaxYMid slice'%3E%3Cpath d='M200 15.5H160C148.5 15.5 143.5 20.5 139 27C134.5 34 129 44 116 50C129 56 134.5 66 139 73C143.5 79.5 148.5 84.5 160 84.5H200Z'/%3E%3C/svg%3E");
+}
+.surah-banner-cap::after {
+  background-color: var(--gilt);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMaxYMid slice'%3E%3Cg stroke='%23000'%3E%3Cpath fill='none' stroke-width='1.6' d='M200 12H160C146 12 140 18 135 25C130 33 123 44 106 50C123 56 130 67 135 75C140 82 146 88 160 88H200'/%3E%3Cpath fill='none' stroke-width='.9' d='M200 15.5H160C148.5 15.5 143.5 20.5 139 27C134.5 34 129 44 116 50C129 56 134.5 66 139 73C143.5 79.5 148.5 84.5 160 84.5H200'/%3E%3Ccircle cx='99' cy='50' r='2.6'/%3E%3Cpath fill='none' stroke-width='1.1' d='M83 50H96.4'/%3E%3Ccircle cx='62' cy='50' r='21' fill='none' stroke-width='1.2'/%3E%3Ccircle cx='62' cy='50' r='18' fill='none' stroke-width='.7'/%3E%3Cg transform='translate(62 50)' fill-opacity='.35' stroke-width='.8'%3E%3Cpath transform='rotate(0)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3Cpath transform='rotate(45)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3Cpath transform='rotate(90)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3Cpath transform='rotate(135)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3Cpath transform='rotate(180)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3Cpath transform='rotate(225)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3Cpath transform='rotate(270)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3Cpath transform='rotate(315)' d='M0-4.5C4-7.5 5.2-12.5 0-16.5C-5.2-12.5-4-7.5 0-4.5Z'/%3E%3C/g%3E%3Ccircle cx='62' cy='50' r='3'/%3E%3Cg id='h'%3E%3Cpath fill='none' stroke-width='1.1' d='M72.5 31.8C80 19 95 11 116 10'/%3E%3Cpath fill-opacity='.3' stroke-width='.8' d='M116 10C126 4 140 3 152 5.5C142 7 134 9.5 128 13C124 15.5 120 14 116 10Z'/%3E%3Cpath fill='none' stroke-width='.9' d='M90 16.5C88 9 80 7 76 11C73 14 75 18.5 79 18'/%3E%3Cpath fill='none' stroke-width='1.1' d='M51.5 31.8C44 20 30 14 18 16C8 18 6 28 13 31C19 33.5 23 28 20 24'/%3E%3Cpath fill-opacity='.3' stroke-width='.8' d='M33 16C28 8 18 5 8 7C16 9 22 13 25 18Z'/%3E%3C/g%3E%3Cuse href='%23h' transform='matrix(1 0 0 -1 0 100)'/%3E%3Cpath fill-opacity='.3' stroke-width='.8' d='M41 50C34 45 26 46 18 50C26 54 34 55 41 50Z'/%3E%3Ccircle cx='12' cy='50' r='2'/%3E%3C/g%3E%3C/svg%3E");
+}
+.surah-banner-cap:last-child {
+  scale: -1 1;
+}
+.surah-banner-middle::before {
+  inset: 15.5% -1px;
+  background-color: var(--paper-raised);
+}
+.surah-banner-middle::after {
+  inset-inline: -1px;
+  background-color: var(--gilt);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 100' preserveAspectRatio='none'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M0 12H10M0 88H10'/%3E%3Cpath fill='none' stroke='%23000' stroke-width='.9' d='M0 15.5H10M0 84.5H10'/%3E%3C/svg%3E");
+}
+.surah-banner .surah-calligraphy {
+  height: calc(var(--banner-height) * 0.68);
+}
+
+/*
+ * English pages pair the English name with the calligraphy: "Surah Al-Faatiha – [calligraphy]"
+ * inside the cartouche where there is room for both (from 576px, the end-pieces then no wider than
+ * on a phone), the English name above the banner where there isn't.
+ */
+.surah-title-inline {
+  display: none;
+  white-space: nowrap;
+}
+.surah-title-above {
+  display: block;
+  margin-block-end: 0.5rem;
+}
+@container (width >= 36rem) {
+  .surah-banner-paired {
+    --banner-cap: 1.66;
+  }
+  .surah-banner-paired .surah-title-inline {
+    display: inline;
+  }
+  .surah-title-above {
+    display: none;
+  }
+  .surah-banner-paired .surah-calligraphy {
+    height: calc(var(--banner-height) * 0.6);
+  }
+}
+
+/*
+ * Forced colours (Windows High Contrast): backgrounds become the page's colour, which would erase
+ * what the masks draw. The title and the line art are drawn in the text's colour instead; the
+ * field and the cartouche take the page's, and the frame the system's.
+ */
+@media (forced-colors: active) {
+  .surah-calligraphy,
+  .surah-banner-cap::after,
+  .surah-banner-middle::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
 }
 
 /*

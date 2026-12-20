@@ -12,7 +12,9 @@
       "!**/*.md",
       "!content/quran-uthmani.json",
       "!content/surahs.json",
-      "!content/raw"
+      "!content/raw",
+      "!content/surah-calligraphy.json",
+      "!public/surah-names"
     ]
   },
   "overrides": [

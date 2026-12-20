@@ -15,8 +15,8 @@ import {
   rangeEnd,
   rangePlay,
   rangeSection,
+  reciterPicker,
   savePreferences,
-  showReciters,
   span,
   surahTitle,
 } from './helpers';
@@ -34,9 +34,8 @@ import { mockSources } from './mock-sources';
  * reached with the seek bar, not by waiting.
  */
 
-/** The Reciters column's "Your reciter" (beside the text from 1440px, once the column is open). */
-const yourReciter = (page: Page) =>
-  page.locator('#reciters-panel').getByRole('region', { name: 'Your reciter' });
+/** The player bar's "Your reciter" (ReciterPicker, in the bar's expanded controls). */
+const yourReciter = (page: Page) => bar(page).getByRole('region', { name: 'Your reciter' });
 const currentId = (page: Page) =>
   page.locator('main [aria-current="true"]').first().getAttribute('id', { timeout: 500 });
 type Recorded = { __highlights: string[] };
@@ -58,7 +57,7 @@ async function openRange(page: Page, locale: 'en' | 'ar' = 'en') {
   return { from: rangeEnd(page, 'from', locale), to: rangeEnd(page, 'to', locale) };
 }
 
-// Wide enough for the columns beside the text (1440px), where the reader opens the Reciters panel.
+// Wide enough for the Surahs column beside the text (1440px).
 test.use({ viewport: { width: 1440, height: 720 } });
 
 for (const locale of ['en', 'ar'] as const) {
@@ -151,13 +150,13 @@ test('a VBR recording is followed from its start only, and says so when a move l
   await savePreferences(context, { recitation: 'abdullah-juhani/r1', ayahDisplay: 'lines' });
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  await showReciters(page);
-  await expect(yourReciter(page)).toContainText('Abdullah Al-Johany');
+  const reciters = await reciterPicker(page);
+  await expect(reciters).toContainText('Abdullah Al-Johany');
 
-  // The Reciters column says how this recording is followed; one recording, nothing to choose.
-  const reciters = page.locator('#reciters-panel');
+  // The picker says how this recording is followed; one recording, nothing to choose.
   await expect(reciters).toContainText(message('en', 'Reader.followStart'));
   await expect(reciters.getByRole('group', { name: 'Recording' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // From the start, it is followed like any recording with timings.
   await playSurah(page, 112);
@@ -197,8 +196,8 @@ test('a recording without timings says so, and switches in one press', async ({
   await savePreferences(context, { recitation: 'muhammad-minshawi/r3', ayahDisplay: 'lines' });
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  await showReciters(page);
-  await expect(yourReciter(page)).toContainText('Mohammed Siddiq Al-Minshawi');
+  await expect(await reciterPicker(page)).toContainText('Mohammed Siddiq Al-Minshawi');
+  await page.keyboard.press('Escape');
 
   await playSurah(page, 112);
   const notice = page.locator('main').getByText(message('en', 'Player.syncUnavailable'));
@@ -210,7 +209,7 @@ test('a recording without timings says so, and switches in one press', async ({
   await expect(notice).toBeHidden();
   await expect(page.locator('main [aria-current="true"]')).toHaveCount(1, { timeout: 5000 });
   // The same reciter's recording with timings, now the reader's choice.
-  const reciters = page.locator('#reciters-panel');
+  const reciters = await reciterPicker(page);
   const recording = reciters.getByRole('group', { name: 'Recording' });
   await expect(recording.getByRole('radio', { name: 'Murattal' })).toBeChecked();
   // Followed verse by verse, the usual case: the warning is gone and nothing else needs saying.
@@ -227,15 +226,13 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   await mockSources(context);
   await page.goto('/en/quran/112/');
   await hydrated(page);
-  // The column starts collapsed (2026-12-18); the toolbar's Reciters button opens it.
-  const reciters = await showReciters(page);
+  // In the player bar's expanded controls (the owner's ninth pass, in place of a column).
+  const reciters = await reciterPicker(page);
   // The default Sheikh, by name, with nothing to choose between (one recording).
-  await expect(reciters.getByRole('region', { name: 'Your reciter' })).toContainText(
-    'Mishary Alafasi',
-  );
+  await expect(reciters).toContainText('Mishary Alafasi');
   await expect(reciters.getByRole('group', { name: 'Recording' })).toHaveCount(0);
 
-  // The list waits behind "Change reciter", so the panel is the reciter and what to play.
+  // The list waits behind "Change reciter", so the section is the reciter.
   const change = reciters.getByRole('button', { name: 'Change reciter' });
   await expect(change).toHaveAttribute('aria-expanded', 'false');
   await expect(reciters.getByRole('searchbox')).toHaveCount(0);
@@ -246,7 +243,7 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   await expect(reciters.getByRole('listbox', { name: 'Reciters by name' })).toBeVisible();
   await expect(reciters.getByRole('group', { name: 'Featured reciters' })).toBeVisible();
   // People only: no recording style in any name of the list.
-  const list = reciters.locator('ul');
+  const list = reciters.getByRole('listbox');
   for (const style of ['Murattal', 'Mujawwad', 'Teaching', 'Archival']) {
     await expect(list.getByText(style)).toHaveCount(0);
   }
@@ -280,8 +277,7 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   await page.reload();
   await hydrated(page);
   await expect(
-    page
-      .locator('#reciters-panel')
+    (await reciterPicker(page))
       .getByRole('group', { name: 'Recording' })
       .getByRole('radio', { name: 'Teaching (Muallim)' }),
   ).toBeChecked();

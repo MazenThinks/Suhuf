@@ -690,16 +690,23 @@ test.describe('reader', () => {
   test('each Surah has its title, and the Bismillah split from its own Ayah 1', async ({
     page,
   }) => {
+    const drawn = page.waitForResponse(
+      (response) => response.url().endsWith('/surah-names/001.svg') && response.ok(),
+    );
     await page.goto('/en/quran/1/');
     await hydrated(page, READER_READY);
-    // In English the title is the English name, then " – " and the Arabic name in Thuluth (owner,
-    // 2026-12-20), which screen readers skip: the heading reads once.
+    await drawn;
+    // The heading reads once, as the English name. What shows is the English name, " – " and the
+    // Surah's title as the Madinah Mushaf draws it, in Thuluth (the King Fahd Complex's
+    // calligraphy, the owner's ninth pass), in an illuminated banner; screen readers skip both.
     const title = page.locator('#surah-1').getByRole('heading', { level: 2 });
-    await expect(title).toHaveText(`Surah ${transliteration(1)} – ${surahNames[0]?.name}`);
     await expect(title).toHaveAccessibleName(`Surah ${transliteration(1)}`);
-    await expect(title.locator('[aria-hidden="true"] [lang="ar"].font-surah')).toHaveText(
-      surahNames[0]?.name ?? '-',
-    );
+    await expect(title.locator('.surah-title-inline')).toBeVisible();
+    await expect(title.locator('.surah-title-inline')).toHaveText(`Surah ${transliteration(1)}–`);
+    await expect(title.locator('.surah-title-above')).toBeHidden();
+    const art = title.locator('[aria-hidden="true"] .surah-calligraphy');
+    await expect(art).toBeVisible();
+    await expect(art).toHaveCSS('mask-image', /\/surah-names\/001\.svg/);
     // Al-Fatiha's Ayah 1 is the Bismillah: no heading.
     await expect(page.locator('#bismillah-1')).toHaveCount(0);
 
@@ -714,10 +721,36 @@ test.describe('reader', () => {
     expect(bismillah95.replace('ّ', '')).toBe(tanzil(1, 1));
     await expect(page.locator('#bismillah-95')).toHaveText(bismillah95);
     await expect(page.locator('#ayah-95-1')).toContainText(shown(95, 1));
-    await expect(page.locator('#surah-95 [lang="ar"].font-surah')).toHaveText(
-      surahNames[94]?.name ?? '-',
+    await expect(page.locator('#surah-95 .surah-calligraphy')).toHaveCSS(
+      'mask-image',
+      /\/surah-names\/095\.svg/,
     );
   });
+
+  for (const [locale, width] of [
+    ['en', 390],
+    ['ar', 320],
+  ] as const) {
+    test(`the Surah banner fits a ${width}px phone (${locale})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await savePreferences(page.context(), { translation: null });
+      await page.goto(`/${locale}/quran/109/`);
+      await hydrated(page, READER_READY);
+      const head = page.locator('#surah-109');
+      const banner = head.locator('.surah-banner');
+      await expect(banner).toBeVisible();
+      const box = await banner.boundingBox();
+      expect((box?.x ?? 0) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= width).toBe(true);
+      // The widest title of all (Al-Kafirun) stays inside the banner.
+      const art = await head.locator('.surah-calligraphy').boundingBox();
+      expect((art?.x ?? 0) >= (box?.x ?? 0)).toBe(true);
+      expect((art?.x ?? 0) + (art?.width ?? 0) <= (box?.x ?? 0) + (box?.width ?? 0)).toBe(true);
+      // On a phone, an English page names the Surah above the banner.
+      await expect(head.locator('.surah-title-above')).toHaveCount(locale === 'en' ? 1 : 0);
+      if (locale === 'en') await expect(head.locator('.surah-title-above')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+  }
 
   test('a guide for first-time readers: dismissed once, gone for good', async ({ page }) => {
     await page.goto('/en/quran/');
@@ -820,16 +853,15 @@ test.describe('the tashkeel, as the browser draws it', () => {
       }
       expect(characters.size).toBe(70);
 
-      // The Surah names: the title where Surah 52 begins, and all 114 in the Surahs column.
+      // The Surah names in the Surahs column, all 114 (the titles where Surahs begin are the
+      // Complex's calligraphy, drawn, not set in a face).
       await expect(page.locator('.workspace-column .font-surah')).toHaveCount(114);
       await page.evaluate(() => {
-        for (const [i, name] of document
-          .querySelectorAll('header h2.font-surah, .font-surah')
-          .entries())
+        for (const [i, name] of document.querySelectorAll('.font-surah').entries())
           name.setAttribute('data-name-check', String(i));
       });
       const names = await facesOf('data-name-check');
-      expect(Object.keys(names).length).toBeGreaterThanOrEqual(115);
+      expect(Object.keys(names).length).toBeGreaterThanOrEqual(114);
       for (const used of Object.values(names))
         expect(Object.keys(used)).toEqual(['Suhuf Surah Names']);
     });

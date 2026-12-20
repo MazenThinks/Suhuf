@@ -460,11 +460,8 @@
   },
   "Workspace": {
     "surahsTitle": "Surahs",
-    "recitersTitle": "Reciters",
     "hideSurahs": "Hide the Surahs",
-    "hideReciters": "Hide the reciters",
     "close": "Close",
-    "focusReading": "Focus on the text",
     "change": "Change",
     "currentReciter": "Your reciter",
     "reciterChosen": "Now recited by {reciter}",

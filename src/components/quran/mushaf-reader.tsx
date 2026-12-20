@@ -4,7 +4,6 @@ import { ArrowDownToLine, Languages, Settings2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import {
-  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -15,7 +14,6 @@ import {
   useState,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { BookmarkButton } from '@/components/library/bookmark-button';
 import { useLibraryStatus, useToggleBookmark } from '@/components/library/use-library';
 import { type AyahAction, QuranCredits } from '@/components/quran/ayah-block';
 import { type AyahDisplayMode, AyahDisplaySwitch } from '@/components/quran/ayah-view';
@@ -23,7 +21,7 @@ import { Button, IconButton } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { Notice } from '@/components/ui/notice';
 import { say } from '@/components/ui/toast';
-import { FocusToggle, PanelToggle } from '@/components/workspace/panel-toggle';
+import { PanelToggle } from '@/components/workspace/panel-toggle';
 import type { Locale } from '@/i18n/routing';
 import { ayahCopyText, ayahPath, type ReaderTarget, targetFromHash } from '@/lib/ayah-share';
 import { cx } from '@/lib/cx';
@@ -53,6 +51,7 @@ import { usePreferences } from '@/stores/preferences';
 import { chooseRecitation, setPlace, useWorkspace } from '@/stores/workspace';
 import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
 import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
+import { SurahTitle } from './surah-banner';
 import { ToolbarPlay } from './toolbar-play';
 import type { SurahTexts, TranslationReport } from './translation-source';
 
@@ -942,13 +941,13 @@ export function MushafReader({
   return (
     <>
       {/* No "Recited by" line above the text: in one scrolling Mushaf it could only be reached from
-          page 1. The reciter is in the Reciters column or drawer, and in the player bar. */}
+          page 1. The reciter is in the player bar, with the range (the owner's ninth pass). */}
       <section
         ref={toolbarRef}
         aria-label={t('toolbar')}
         className="sticky top-(--header-height) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-1.5 sm:-mx-6 sm:px-6"
       >
-        {/* Three zones: Surahs at the start, Reciters at the end, the reading controls centred
+        {/* Three zones: Surahs at the start, Play at the end, the reading controls centred
             between them. Nothing changes size with the mode (the translation switch keeps its
             place, hidden where no translation shows), so the bar never shifts. The row is the
             container the display switch measures to show its labels. */}
@@ -983,7 +982,6 @@ export function MushafReader({
                 className={cx('aria-expanded:bg-paper-sunken aria-expanded:text-accent', NARROWEST)}
                 icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
               />
-              <FocusToggle />
             </div>
             <div className="flex items-center justify-end gap-1">
               <ToolbarPlay
@@ -1004,7 +1002,6 @@ export function MushafReader({
                 }}
                 className={NARROWEST}
               />
-              <PanelToggle panel="reciters" />
             </div>
           </div>
         </div>
@@ -1170,58 +1167,5 @@ function EdgeError({ onRetry }: { onRetry: () => void }) {
         {t('pagesError')}
       </Notice>
     </div>
-  );
-}
-
-/**
- * Where a Surah begins in the Mushaf: its name as a heading, and what kind of Surah it is and how
- * long, kept quiet (owner, 2026-12-18: no Listen strip; a Surah plays from the player's range,
- * which starts where the reader is). The Surah's bookmark sits in the corner.
- *
- * The Arabic name is always in Thuluth (font-surah, the owner's eighth pass, 2026-12-20). In Arabic
- * it is the heading ("سورة آل عمران"); in English the heading is the English name, followed by
- * " – " and the Arabic name in Thuluth, which is decoration: hidden from screen readers, so the
- * heading reads once, as "Surah Aal-i-Imraan".
- */
-function SurahTitle({ surah }: { surah: number }): ReactNode {
-  const t = useTranslations('Reader');
-  const ts = useTranslations('Surah');
-  const tLibrary = useTranslations('Library');
-  const locale = useLocale() as Locale;
-  const meta = surahs[surah - 1];
-  if (!meta) return null;
-  const name = surahName(meta, locale);
-  return (
-    <header
-      id={surahId(surah)}
-      className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-12 py-3 text-center"
-    >
-      {locale === 'ar' ? (
-        <h2 className="font-surah text-surah">{t('heading', { name })}</h2>
-      ) : (
-        // One line where the banner is wide enough ("Surah Aal-i-Imraan – آل عمران"); where it
-        // isn't, the Arabic name goes under the English one, with no dash to start its line.
-        <h2 className="@container text-xl font-semibold">
-          {t('heading', { name })}{' '}
-          <span aria-hidden="true" className="block whitespace-nowrap font-normal @sm:inline">
-            <span className="hidden text-ink-muted @sm:inline">– </span>
-            <span lang="ar" dir="rtl" className="font-surah text-surah-pair">
-              {meta.name}
-            </span>
-          </span>
-        </h2>
-      )}
-      <p className="mt-1 text-sm text-ink-muted">
-        {locale === 'en' && `${meta.meaning} · `}
-        {ts(meta.type === 'Meccan' ? 'meccan' : 'medinan')} ·{' '}
-        {ts('ayahCount', {
-          count: meta.ayahCount,
-          formatted: formatNumber(meta.ayahCount, locale),
-        })}
-      </p>
-      <div className="absolute end-1 top-1">
-        <BookmarkButton target={{ kind: 'surah', surah }} label={tLibrary('bookmarkSurah')} />
-      </div>
-    </header>
   );
 }

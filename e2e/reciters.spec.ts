@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
-import { moreControls, openPlayer, READER_READY, showReciters } from './helpers';
+import { moreControls, openPlayer, READER_READY, reciterPicker } from './helpers';
 import { mockSources } from './mock-sources';
 
 /*
@@ -191,7 +191,7 @@ test.describe('reciter page', () => {
     context,
   }) => {
     await mockSources(context);
-    // Wide enough for the Reciters column beside the text (1440px).
+    // Wide enough for the Surahs column beside the text (1440px).
     await page.setViewportSize({ width: 1440, height: 720 });
     const basit = reciter('abdulbasit-abdulsamad');
     await page.goto('/en/reciters/abdulbasit-abdulsamad/');
@@ -199,11 +199,10 @@ test.describe('reciter page', () => {
     await page.getByRole('radio', { name: 'Murattal' }).check({ force: true });
     await page.getByRole('link', { name: 'Open in the Quran' }).click();
     await expect(page).toHaveURL(/\/en\/quran\/$/);
-    // The Mushaf, with this Sheikh and recording chosen in the Reciters column (collapsed until the
-    // reader opens it, 2026-12-18).
+    // The Mushaf, with this Sheikh and recording chosen in the player bar's reciter picker.
     await hydrated(page, READER_READY);
-    const reciters = await showReciters(page);
-    await expect(reciters.getByRole('region', { name: 'Your reciter' })).toContainText(basit.en);
+    const reciters = await reciterPicker(page);
+    await expect(reciters).toContainText(basit.en);
     await expect(
       reciters.getByRole('group', { name: 'Recording' }).getByRole('radio', { name: 'Murattal' }),
     ).toBeChecked();
@@ -217,10 +216,8 @@ test.describe('reciter page', () => {
     await page.getByRole('link', { name: /Al-Ikhlaas/ }).click();
     await expect(page).toHaveURL(/\/en\/quran\/112\/$/);
     await hydrated(page, READER_READY);
-    // Opened once, the column is remembered.
     await expect(
-      page
-        .locator('#reciters-panel')
+      (await reciterPicker(page))
         .getByRole('group', { name: 'Recording' })
         .getByRole('radio', { name: 'Mujawwad' }),
     ).toBeChecked();

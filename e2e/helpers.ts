@@ -31,20 +31,6 @@ export async function savePreferences(context: BrowserContext, state: Record<str
 export const toolbar = (page: Page, locale: 'en' | 'ar' = 'en') =>
   page.getByRole('region', { name: message(locale, 'Reader.toolbar') });
 
-/**
- * Opens the Reciters column from the reader's toolbar (it starts collapsed since 2026-12-18) and
- * returns it. Wide screens (1440px and up) only; below them the same button opens a drawer.
- */
-export async function showReciters(page: Page, locale: 'en' | 'ar' = 'en') {
-  const button = toolbar(page, locale).getByRole('button', {
-    name: message(locale, 'Workspace.recitersTitle'),
-  });
-  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
-  const column = page.locator('#reciters-panel');
-  await expect(column).toBeVisible();
-  return column;
-}
-
 /** A number as the site writes it: Eastern Arabic digits in Arabic. */
 export const digits = (n: number, locale: 'en' | 'ar' = 'en') =>
   new Intl.NumberFormat(locale === 'ar' ? 'ar-u-nu-arab' : 'en-u-nu-latn').format(n);
@@ -146,6 +132,18 @@ export async function openPlayer(page: Page, locale: 'en' | 'ar' = 'en') {
   const panel = moreControls(page, locale);
   await expect(panel).toBeVisible();
   return panel;
+}
+
+/**
+ * The reciter picker in the expanded player bar (ReciterPicker; the owner's ninth pass, in place of
+ * the Reciters column): expands the bar as a press on its title does and returns its "Your
+ * reciter" section.
+ */
+export async function reciterPicker(page: Page, locale: 'en' | 'ar' = 'en') {
+  const more = await openPlayer(page, locale);
+  const section = more.getByRole('region', { name: message(locale, 'Workspace.currentReciter') });
+  await expect(section).toBeVisible();
+  return section;
 }
 
 /** Goes to a reciter's page within the site (no reload, so the player plays on). */

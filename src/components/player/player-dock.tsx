@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { BookmarkButton } from '@/components/library/bookmark-button';
 import { useLibraryStatus } from '@/components/library/use-library';
+import { ReciterPicker } from '@/components/reciters/reciter-picker';
 import { canStep, isPartial, itemRange } from '@/lib/audio/scope';
 import { formatNumber, surahName } from '@/lib/format';
 import { useCatalog } from '@/lib/use-catalog';
@@ -39,8 +40,9 @@ const SYNC: Record<string, SyncStatus> = {
 
 /**
  * The persistent player (spec §4.4): the floating bar docked at the bottom of every page, which
- * expands in place to show every control (PlayerBar, PlayerControls) and the range (RangeEditor).
- * On a reading page it is there before anything plays, idle, so the range is too. Lives in the
+ * expands in place to show every control (PlayerBar, PlayerControls), who recites (ReciterPicker)
+ * and the range (RangeEditor). On a reading page it is there before anything plays, idle, so the
+ * reciter and the range are too. Lives in the
  * locale layout, so it never unmounts on navigation; the audio itself lives in the engine module
  * and keeps playing even while a language switch re-mounts this.
  */
@@ -76,7 +78,8 @@ export default function PlayerDock() {
   const barRef = useRef<HTMLElement>(null);
 
   // The catalog, once there is something to play: a recitation, or a reading page (its range).
-  const reading = useWorkspace((s) => s.place !== null);
+  const placeSurah = useWorkspace((s) => s.place?.surah ?? null);
+  const reading = placeSurah !== null;
   const catalog = useCatalog(Boolean(state.item) || reading);
   const plan = useRangePlan(catalog);
   const range = useRangeActions(plan);
@@ -92,6 +95,8 @@ export default function PlayerDock() {
     if (!range.play()) setPending(true);
   };
   const rangeEditor = <RangeEditor plan={plan} onPlay={playRange} onQueue={range.queue} />;
+  // Who recites what plays: the Surah playing, else the one being read.
+  const reciterPicker = <ReciterPicker surah={state.item?.surah ?? placeSurah} />;
 
   // Spec §4.5: for a recording that can't be followed, one that can.
   const unfollowed = state.sync === 'none' || state.sync === 'lost' ? state.item : null;
@@ -225,7 +230,12 @@ export default function PlayerDock() {
               : undefined
           }
           onToggle={() => (pending ? setPending(false) : playRange())}
-          more={rangeEditor}
+          more={
+            <div className="space-y-3">
+              {reciterPicker}
+              <div className="border-t border-rule pt-3">{rangeEditor}</div>
+            </div>
+          }
         />
       </>
     );
@@ -304,6 +314,7 @@ export default function PlayerDock() {
             ranged={isPartial(item)}
             partOfSelection={Boolean(item.part) || isPartial(item)}
             notice={state.notice === 'cannot-continue' ? t('cannotContinue') : undefined}
+            reciter={reciterPicker}
             range={rangeEditor}
             speed={state.speed}
             repeat={state.repeat}
