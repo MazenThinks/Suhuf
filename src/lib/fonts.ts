@@ -50,16 +50,17 @@ const madina = localFont({
 });
 
 /**
- * Surah names (the owner's seventh pass, 2026-12-18): Reem Kufi 2.0, a Fatimid-style Kufi by Khaled
- * Hosny (OFL; its Reserved Font Name is "Josefin Sans", for its Latin, so the subset keeps its own
- * name). Subset from google/fonts' variable build to the 35 letters the 114 names in
- * content/surahs.json use (and the space), weights 400 to 700: 9.7 KB, preloaded with
- * font-display: block, so a name is never drawn first in another face (design system §3.1).
+ * Surah names (the owner's eighth pass, 2026-12-20): Thuluth, from Layla Thuluth 2.0 by Mohammed Isam
+ * (OFL). "LaylaThuluth" is a Reserved Font Name, so this subset, cut to the 35 letters the 114 names
+ * in content/surahs.json use (and the space), carries another name: "Suhuf Surah Names". It keeps the
+ * font's copyright and licence records; src/fonts/OFL-SuhufSurahNames.txt says what changed. 17 KB,
+ * preloaded with font-display: block, so a name is never drawn first in another face (design system
+ * §3.1).
  */
-const kufi = localFont({
-  src: '../fonts/ReemKufi-SurahNames.woff2',
-  variable: '--font-face-kufi',
-  weight: '400 700',
+const surahNames = localFont({
+  src: '../fonts/SuhufSurahNames.woff2',
+  variable: '--font-face-surah',
+  weight: '400',
   display: 'block',
   preload: true,
   adjustFontFallback: false,
@@ -87,7 +88,7 @@ export const fontVariables = [
   scheherazade.variable,
   amiri.variable,
   madina.variable,
-  kufi.variable,
+  surahNames.variable,
   uiArabic.variable,
   uiLatin.variable,
 ].join(' ');

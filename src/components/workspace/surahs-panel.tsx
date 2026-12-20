@@ -95,9 +95,11 @@ function divisionHash(division: Division): string {
     : `ayah-${division.start[0]}-${division.start[1]}`;
 }
 
-// 40px rows; the marked row also reads in semibold, so it never depends on color alone.
+// 40px rows at least; the marked row also reads in semibold, so it never depends on color alone.
+// Everything in a row sits on one baseline: a Thuluth name's line is taller than the number's, and
+// centred boxes would set the number above the writing.
 const rowClasses =
-  'flex min-h-10 items-center gap-3 rounded-control px-3 py-1.5 transition-colors duration-150 hover:bg-paper-sunken aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
+  'flex min-h-10 items-baseline gap-3 rounded-control px-3 py-1.5 transition-colors duration-150 hover:bg-paper-sunken aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
 
 /**
  * The workspace's Surahs panel (spec §4.1), in its column or its drawer: one search over four
@@ -197,11 +199,27 @@ export default function SurahsPanel({
               {number(surah.number)}
             </span>
             {locale === 'ar' ? (
-              <span className="min-w-0 flex-1 truncate font-surah text-xl leading-normal">
+              // Not truncated: the longest name is a fraction of the row, and clipping would cut
+              // the Thuluth's tails, which reach below a tight line.
+              <span className="flex-1 whitespace-nowrap font-surah text-2xl leading-tight">
                 {surah.name}
               </span>
             ) : (
-              <span className="min-w-0 flex-1 truncate">{surah.transliteration}</span>
+              // The English name, then " – " and the Arabic name in Thuluth (owner, 2026-12-20):
+              // the Arabic is decoration, hidden from screen readers so the link reads once.
+              <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className="min-w-0 truncate">{surah.transliteration}</span>
+                <span aria-hidden="true" className="flex shrink-0 items-baseline gap-2 font-normal">
+                  <span className="text-ink-muted">–</span>
+                  <span
+                    lang="ar"
+                    dir="rtl"
+                    className="whitespace-nowrap font-surah text-2xl leading-tight"
+                  >
+                    {surah.name}
+                  </span>
+                </span>
+              </span>
             )}
           </Link>
         </li>
@@ -254,7 +272,7 @@ export default function SurahsPanel({
           </span>
           <span aria-hidden="true" className="flex min-w-0 flex-1 items-baseline gap-1">
             {locale === 'ar' ? (
-              <span className="min-w-0 truncate font-surah text-xl leading-normal">
+              <span className="whitespace-nowrap font-surah text-2xl leading-tight">
                 {meta?.name}
               </span>
             ) : (

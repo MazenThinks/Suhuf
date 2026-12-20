@@ -60,7 +60,7 @@ export function SurahRow({
       {/* The name in the interface language only (owner, 2026-12-15): the Arabic name in Arabic,
           the transliteration and meaning in English. */}
       {locale === 'ar' ? (
-        <span className="min-w-0 font-surah text-xl leading-normal">{surah.name}</span>
+        <span className="min-w-0 font-surah text-2xl leading-normal">{surah.name}</span>
       ) : (
         <span className="min-w-0">
           <span className="block font-semibold">{surah.transliteration}</span>

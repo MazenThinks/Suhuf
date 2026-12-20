@@ -145,15 +145,15 @@
       }
     },
     {
-      "id": "reem-kufi",
+      "id": "layla-thuluth",
       "name": {
-        "ar": "Reem Kufi",
-        "en": "Reem Kufi"
+        "ar": "Layla Thuluth",
+        "en": "Layla Thuluth"
       },
-      "url": "https://github.com/aliftype/reem-kufi",
+      "url": "https://fontlibrary.org/en/font/layla-thuluth",
       "provides": {
-        "ar": "الخط الكوفي لأسماء السور، من خالد حسني وسانتياغو أوروزكو.",
-        "en": "The Kufi lettering of the Surah names, by Khaled Hosny and Santiago Orozco."
+        "ar": "خط الثلث لأسماء السور، من محمد عصام؛ يُستعمل جزء منه باسم «Suhuf Surah Names» كما تشترط رخصته.",
+        "en": "The Thuluth lettering of the Surah names, by Mohammed Isam; a subset is used, under the name “Suhuf Surah Names” as its licence requires."
       },
       "license": {
         "name": "SIL Open Font License 1.1",

@@ -74,10 +74,14 @@
   --text-xl--line-height: 1.3;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 1.3;
-  /* A Surah's name where it begins, in Kufi (font-surah): its letters are short for their size, and
-     reach 1.1em above the baseline and 0.4em below, so a line of 1.5 never clips them. */
-  --text-surah: 2.25rem;
-  --text-surah--line-height: 1.5;
+  /* A Surah's name where it begins, in Thuluth (font-surah): its letters are small for their size
+     (they reach 0.71em above the baseline and 0.38em below), so the name is set larger than any
+     other text, and a line of 1.4 still leaves room around them. */
+  --text-surah: 2.75rem;
+  --text-surah--line-height: 1.4;
+  /* The Arabic name in Thuluth after an English Surah heading (font-surah, "Al-Faatiha – الفاتحة"). */
+  --text-surah-pair: 2.125rem;
+  --text-surah-pair--line-height: 1.4;
   /* Translation under an Ayah: 17px */
   --text-translation: 1.0625rem;
   --text-translation--line-height: 1.7;
@@ -195,7 +199,7 @@
 /*
  * The reader's font setting: DigitalKhatt New Madina by default (the owner's sixth pass,
  * 2026-12-18), Scheherazade New or Amiri Quran when chosen. Quran text (font-quran) follows it;
- * Surah names (font-surah) are always Reem Kufi and the wordmark (font-wordmark) Amiri Quran.
+ * Surah names (font-surah) are always Thuluth and the wordmark (font-wordmark) Amiri Quran.
  *
  * DigitalKhatt New Madina draws Tanzil's text in the Madinah Mushaf's Naskh: the sukun (U+0652) as
  * the jazm, the "not pronounced" sign (U+06DF) as a small circle, and ۝ with its digits as one
@@ -277,6 +281,17 @@ html:not([data-reciters-panel='open']) .workspace-column[data-panel='reciters'] 
 }
 
 /*
+ * Surah names in Thuluth (font-surah). The face has one weight, drawn with a fine pen, so its strokes
+ * are thickened by a hairline of their own colour (a paint effect: the letters are the font's) to
+ * stand with the text around them. No synthetic bold on top of it: a current row's semibold, or a
+ * heading's, would thicken the strokes again, and differently in each browser.
+ */
+.font-surah {
+  -webkit-text-stroke: 0.025em currentColor;
+  font-synthesis-weight: none;
+}
+
+/*
  * The reader's page is rendered in the Mushaf flow. If the reader saved another mode, the head
  * script marks <html> before the first paint and this hides the flow until the saved mode replaces
  * it, so it never flashes. If scripts never run, it shows after three seconds.
@@ -315,8 +330,8 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
 
   /* Quran text, in the reader's Quran face. Never for UI text. */
   --font-quran: var(--quran-face), serif;
-  /* Surah names: always Reem Kufi, a calligraphic Kufi (subset to the names' letters). */
-  --font-surah: var(--font-face-kufi), var(--font-face-ui-ar), sans-serif;
+  /* Surah names: always Thuluth ("Suhuf Surah Names", a renamed subset of Layla Thuluth). */
+  --font-surah: var(--font-face-surah), var(--font-face-ui-ar), sans-serif;
   /* The wordmark: always Amiri Quran, whatever the reader's Quran face. */
   --font-wordmark: var(--font-face-amiri), serif;
 }

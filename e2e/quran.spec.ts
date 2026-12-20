@@ -225,9 +225,9 @@ test.describe('the Mushaf', () => {
     // Al-Ma'un begins inside page 602, after Quraysh.
     await expect(page.locator('#surah-107')).toBeInViewport();
     await expect(page.locator('#page-602 #ayah-106-1')).toHaveCount(1);
-    await expect(page.locator('#surah-107').getByRole('heading', { level: 2 })).toHaveText(
-      `Surah ${transliteration(107)}`,
-    );
+    await expect(
+      page.locator('#surah-107').getByRole('heading', { level: 2 }),
+    ).toHaveAccessibleName(`Surah ${transliteration(107)}`);
   });
 
   test('it is at the title before the scripts run, so nothing moves under a first tap', async ({
@@ -692,10 +692,15 @@ test.describe('reader', () => {
   }) => {
     await page.goto('/en/quran/1/');
     await hydrated(page, READER_READY);
-    // Al-Fatiha's Ayah 1 is the Bismillah: no heading.
-    await expect(page.locator('#surah-1').getByRole('heading', { level: 2 })).toHaveText(
-      `Surah ${transliteration(1)}`,
+    // In English the title is the English name, then " – " and the Arabic name in Thuluth (owner,
+    // 2026-12-20), which screen readers skip: the heading reads once.
+    const title = page.locator('#surah-1').getByRole('heading', { level: 2 });
+    await expect(title).toHaveText(`Surah ${transliteration(1)} – ${surahNames[0]?.name}`);
+    await expect(title).toHaveAccessibleName(`Surah ${transliteration(1)}`);
+    await expect(title.locator('[aria-hidden="true"] [lang="ar"].font-surah')).toHaveText(
+      surahNames[0]?.name ?? '-',
     );
+    // Al-Fatiha's Ayah 1 is the Bismillah: no heading.
     await expect(page.locator('#bismillah-1')).toHaveCount(0);
 
     await page.goto('/en/quran/9/');
@@ -709,8 +714,9 @@ test.describe('reader', () => {
     expect(bismillah95.replace('ّ', '')).toBe(tanzil(1, 1));
     await expect(page.locator('#bismillah-95')).toHaveText(bismillah95);
     await expect(page.locator('#ayah-95-1')).toContainText(shown(95, 1));
-    // In English the title is the English name, with its meaning: no Arabic name beside it.
-    await expect(page.locator('#surah-95')).not.toContainText(surahNames[94]?.name ?? '-');
+    await expect(page.locator('#surah-95 [lang="ar"].font-surah')).toHaveText(
+      surahNames[94]?.name ?? '-',
+    );
   });
 
   test('a guide for first-time readers: dismissed once, gone for good', async ({ page }) => {
@@ -737,7 +743,8 @@ test.describe('reader', () => {
  * which faces Chromium drew each Ayah's glyphs with (its DevTools protocol), light and dark. Every
  * glyph is DigitalKhatt New Madina's but for the two marks it lacks (U+06EA in 11:41, U+06EB in
  * 12:11), drawn with their letter in Scheherazade New; nothing falls to a system face; the text
- * runs right to left with no override; every Surah name is Reem Kufi's. These six Surahs hold all
+ * runs right to left with no override; every Surah name is in the Thuluth face (Suhuf Surah Names,
+ * a renamed subset of Layla Thuluth). These six Surahs hold all
  * 70 characters of the text (tests/quran-typography.test.ts lists them); all 114 were checked the
  * same way when the audit was made.
  */
@@ -823,7 +830,8 @@ test.describe('the tashkeel, as the browser draws it', () => {
       });
       const names = await facesOf('data-name-check');
       expect(Object.keys(names).length).toBeGreaterThanOrEqual(115);
-      for (const used of Object.values(names)) expect(Object.keys(used)).toEqual(['Reem Kufi']);
+      for (const used of Object.values(names))
+        expect(Object.keys(used)).toEqual(['Suhuf Surah Names']);
     });
   }
 });

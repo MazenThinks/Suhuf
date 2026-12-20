@@ -88,8 +88,8 @@ describe('the bundled faces draw every character', () => {
     expect(missing(font('AmiriQuran.ttf'), [...used, ...'۝٠١٢٣٤٥٦٧٨٩'])).toEqual([]);
   });
 
-  it('Reem Kufi (its subset): every Surah name, and the Arabic heading around it', () => {
+  it('the Thuluth subset (Suhuf Surah Names): every Surah name, and the Arabic heading around it', () => {
     const names = surahFile.surahs.map((s) => ar.Reader.heading.replace('{name}', s.name));
-    expect(missing(font('ReemKufi-SurahNames.woff2'), names.join(''))).toEqual([]);
+    expect(missing(font('SuhufSurahNames.woff2'), names.join(''))).toEqual([]);
   });
 });

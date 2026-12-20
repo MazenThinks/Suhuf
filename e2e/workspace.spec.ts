@@ -40,6 +40,13 @@ test.describe('wide screens', () => {
     await expect(current).toHaveCount(1);
     await expect(current).toContainText('Yaseen');
     await expect(current).toBeInViewport();
+    // Each English name is followed by " – " and the Arabic name in Thuluth (owner, 2026-12-20),
+    // hidden from screen readers: the link reads once, in English.
+    await expect(surahs(page).locator('[aria-hidden="true"] [lang="ar"].font-surah')).toHaveCount(
+      114,
+    );
+    await expect(current.locator('[aria-hidden="true"] [lang="ar"]')).toHaveText('يس');
+    await expect(current).toHaveAccessibleName(/^36\s*Yaseen$/);
 
     // Search, Makki or Madani; the Hizb list, then back to the Surahs.
     await surahs(page).getByRole('searchbox').fill('kahf');
@@ -222,7 +229,10 @@ test.describe('wide screens', () => {
     expect(problems).toEqual([]);
   });
 
-  test('names in one language: Arabic in Arabic, English in English', async ({ page, context }) => {
+  test('names in the interface language; in English, each Surah name adds its Arabic in Thuluth', async ({
+    page,
+    context,
+  }) => {
     await mockSources(context);
     await savePreferences(context, { translation: null, recitersPanel: true });
     await page.goto('/ar/quran/112/');
@@ -239,8 +249,14 @@ test.describe('wide screens', () => {
     await reciters(page).getByRole('button', { name: 'Change reciter' }).click();
     await expect(reciters(page).getByRole('listbox')).toContainText('Mishary Alafasi');
     await expect(reciters(page)).not.toContainText('مشاري');
-    await expect(surahs(page).locator('[aria-current="page"]')).toContainText('Al-Ikhlaas');
-    await expect(surahs(page)).not.toContainText('الإخلاص');
+    // The Arabic beside an English Surah name (owner, 2026-12-20) is calligraphy, not a second
+    // label: hidden from screen readers, so the row's name is English only.
+    const current = surahs(page).locator('[aria-current="page"]');
+    await expect(current).toContainText('Al-Ikhlaas');
+    await expect(current.locator('[aria-hidden="true"] [lang="ar"].font-surah')).toHaveText(
+      'الإخلاص',
+    );
+    await expect(current).toHaveAccessibleName(/^112\s*Al-Ikhlaas$/);
   });
 
   for (const locale of ['en', 'ar'] as const) {

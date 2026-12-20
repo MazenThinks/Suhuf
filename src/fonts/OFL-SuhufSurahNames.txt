@@ -1,8 +1,17 @@
-Copyright 2015-2022 The Reem Kufi Project Authors (https://github.com/aliftype/reem-kufi), with Reserved Font Name "Josefin Sans".
+Copyright (c) <2014,2015,2016,2017>, <Mohammed Isam> (<http://sites.google.com/site/mohammedisam2000 | email: mohammed_isam1984@yahoo.com>),
+with Reserved Font Name <LaylaArcyArc, LaylaBasicArabic, LaylaBoxer, LaylaDigital, LaylaDiwani, LaylaThuluth, LaylaKoufi, LaylaRuqaa>.
+
+Suhuf Surah Names (src/fonts/SuhufSurahNames.woff2) is a Modified Version of LaylaThuluth 2.0
+(16 May 2017), part of Mohammed Isam's Layla font family, listed at
+https://fontlibrary.org/en/font/layla-thuluth. Suhuf cut it to the 35 letters that the 114 Surah
+names in content/surahs.json use, and the space; dropped its hinting and its Mac name records; and,
+because "LaylaThuluth" is a Reserved Font Name, renamed it. The outlines, metrics and substitutions
+of the glyphs it keeps are unchanged, and its copyright and licence records are kept as they were.
+The Modified Version is distributed under the same licence.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-https://openfontlicense.org
+http://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------

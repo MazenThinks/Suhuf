@@ -1174,10 +1174,14 @@ function EdgeError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * Where a Surah begins in the Mushaf: its name (as a heading, in the interface language only; the
- * Arabic in Kufi, font-surah, since the owner's seventh pass) and what kind of Surah it is and how
+ * Where a Surah begins in the Mushaf: its name as a heading, and what kind of Surah it is and how
  * long, kept quiet (owner, 2026-12-18: no Listen strip; a Surah plays from the player's range,
  * which starts where the reader is). The Surah's bookmark sits in the corner.
+ *
+ * The Arabic name is always in Thuluth (font-surah, the owner's eighth pass, 2026-12-20). In Arabic
+ * it is the heading ("سورة آل عمران"); in English the heading is the English name, followed by
+ * " – " and the Arabic name in Thuluth, which is decoration: hidden from screen readers, so the
+ * heading reads once, as "Surah Aal-i-Imraan".
  */
 function SurahTitle({ surah }: { surah: number }): ReactNode {
   const t = useTranslations('Reader');
@@ -1192,13 +1196,21 @@ function SurahTitle({ surah }: { surah: number }): ReactNode {
       id={surahId(surah)}
       className="relative mx-4 my-4 scroll-mt-20 rounded-sheet border border-rule bg-paper-sunken px-12 py-3 text-center"
     >
-      <h2
-        className={
-          locale === 'ar' ? 'font-surah text-surah font-semibold' : 'text-xl font-semibold'
-        }
-      >
-        {t('heading', { name })}
-      </h2>
+      {locale === 'ar' ? (
+        <h2 className="font-surah text-surah">{t('heading', { name })}</h2>
+      ) : (
+        // One line where the banner is wide enough ("Surah Aal-i-Imraan – آل عمران"); where it
+        // isn't, the Arabic name goes under the English one, with no dash to start its line.
+        <h2 className="@container text-xl font-semibold">
+          {t('heading', { name })}{' '}
+          <span aria-hidden="true" className="block whitespace-nowrap font-normal @sm:inline">
+            <span className="hidden text-ink-muted @sm:inline">– </span>
+            <span lang="ar" dir="rtl" className="font-surah text-surah-pair">
+              {meta.name}
+            </span>
+          </span>
+        </h2>
+      )}
       <p className="mt-1 text-sm text-ink-muted">
         {locale === 'en' && `${meta.meaning} · `}
         {ts(meta.type === 'Meccan' ? 'meccan' : 'medinan')} ·{' '}
