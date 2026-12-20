@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import type { Recitation } from '@/lib/reciters';
+import { coversSurah, type Recitation } from '@/lib/reciters';
 import { currentItem, playerStore, withEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
 
@@ -111,7 +111,13 @@ export function closeDrawer() {
 export function chooseRecitation(next: Recitation, surah: number | null) {
   usePreferences.getState().update({ recitation: next.code });
   const item = currentItem(playerStore.getState());
-  if (surah !== null && item?.surah === surah && item.recitation.code !== next.code) {
+  // Playing this Surah: it switches, if the recording has it (else what plays carries on).
+  if (
+    surah !== null &&
+    item?.surah === surah &&
+    item.recitation.code !== next.code &&
+    coversSurah(next, surah)
+  ) {
     withEngine((engine) => engine.switchRecitation(next));
   }
 }

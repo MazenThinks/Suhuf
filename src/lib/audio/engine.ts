@@ -1,14 +1,7 @@
 'use client';
 
 import surahFile from '@content/surahs.json';
-import {
-  canPlaySegment,
-  inItem,
-  isPartial,
-  itemRange,
-  neighborItems,
-  partIndexes,
-} from '@/lib/audio/scope';
+import { canPlaySegment, inItem, isPartial, itemRange, neighborItems } from '@/lib/audio/scope';
 import { type PlayerSession, sanitizeSession, serializeSession } from '@/lib/audio/session';
 import {
   type AyahTiming,
@@ -19,6 +12,7 @@ import {
   timingOf,
   validateTimings,
 } from '@/lib/audio/sync';
+import type { Place } from '@/lib/divisions';
 import {
   ayahTimingsUrl,
   everyAyahUrl,
@@ -32,7 +26,6 @@ import {
   type PlayerState,
   playerStore,
   type QueueItem,
-  type RepeatMode,
 } from '@/stores/player';
 
 /**
@@ -53,6 +46,10 @@ import {
  * A VBR file (recitation.vbr) is followed only while it plays on from its start: browsers place a
  * seek in it from an approximate table, so after a move anywhere else the store says sync "lost"
  * until the file starts over (architecture §6).
+ *
+ * Repeats (the owner's tenth pass): each Ayah plays `repeatVerse` times before the next, where the
+ * player can go straight back to it (per-Ayah files, or timings in a file that seeks exactly); the
+ * queue, the range, plays `repeatRange` times, then stops. Either can be Infinity: until stopped.
  */
 
 const ayahCounts: readonly number[] = (surahFile as { surahs: { ayahCount: number }[] }).surahs.map(
@@ -72,8 +69,11 @@ let loadToken = 0;
 let timings: AyahTiming[] | null = null;
 let sequence: number[] | null = null;
 let sequenceIndex = 0;
-/** Repeat-Ayah: the Ayah to return to (whole-Surah mode). */
-let loopAyah: number | null = null;
+/** The Ayah being counted for "Repeat verse", and how many times it has started. */
+let verseAyah: number | null = null;
+let verseRound = 1;
+/** Which time through the queue (the range) this is. */
+let rangeRound = 1;
 /** Seconds to move to once the file's duration is known. */
 let pendingSeek: number | null = null;
 /** Muted while waiting to start at an Ayah: playback starts inside the click (iOS), silently. */
@@ -252,13 +252,23 @@ function tick() {
   if (state.sync === 'timings' && timings) {
     current = ayahAt(timings, t * 1000, hasBismillahHeading(item.surah));
     let looped = false;
-    if (state.repeat === 'ayah' && !silencedForSeek && !seeksApproximately()) {
-      if (loopAyah === null && current !== null && inItem(item, current)) loopAyah = current;
-      const loop = loopAyah === null ? null : timingOf(timings, loopAyah);
-      if (loop && t * 1000 >= loop.end - 30) {
-        a.currentTime = loop.start / 1000;
-        current = loop.ayah;
+    if (!silencedForSeek && !seeksApproximately()) {
+      // The Ayah counted has ended (or was passed while the page was hidden): again, if it is to
+      // be heard more times. Checked before a new Ayah starts the count again.
+      const verse =
+        verseAyah !== null && verseRound < state.repeatVerse ? timingOf(timings, verseAyah) : null;
+      if (verse && t * 1000 >= verse.end - 30) {
+        a.currentTime = verse.start / 1000;
+        current = verse.ayah;
         looped = true;
+        countVerse(verse.ayah, verseRound + 1);
+      } else if (
+        current !== null &&
+        current >= 1 &&
+        current !== verseAyah &&
+        inItem(item, current)
+      ) {
+        countVerse(current, 1);
       }
     }
     if (!looped && rangeEnd !== null && !silencedForSeek && !ended && t * 1000 >= rangeEnd - 30) {
@@ -340,7 +350,7 @@ function load(item: QueueItem, options: LoadOptions) {
   const fromAyah =
     options.fromAyah ??
     (!options.position && options.sessionAyah == null && range.from > 1 ? range.from : undefined);
-  loopAyah = fromAyah ?? null;
+  countVerse(null, 1);
   pendingSeek = null;
   silencedForSeek = false;
   placeLost = false;
@@ -352,7 +362,6 @@ function load(item: QueueItem, options: LoadOptions) {
     duration: 0,
     buffered: 0,
     span: null,
-    notice: null,
     error: null,
   });
   if (!options.autoplay) set({ status: 'paused' });
@@ -436,6 +445,7 @@ function playSequence(index: number, autoplay: boolean) {
   const ayah = sequence[index] ?? 0;
   setSource(everyAyahUrl(folder, item.surah, ayah));
   set({ current: ayah, position: 0, duration: 0, buffered: 0 });
+  countVerse(ayah >= 1 ? ayah : null, 1);
   const next = sequence[index + 1];
   if (next !== undefined) {
     preloader ??= new Audio();
@@ -445,12 +455,28 @@ function playSequence(index: number, autoplay: boolean) {
   if (autoplay) startPlayback();
 }
 
+/** The Ayah counted for "Repeat verse", and which time this is; mirrored in the store. */
+function countVerse(ayah: number | null, round: number) {
+  verseAyah = ayah;
+  verseRound = round;
+  showRound();
+}
+
+function showRound() {
+  const shown = get().round;
+  if (shown.range !== rangeRound || shown.verse !== verseRound) {
+    set({ round: { range: rangeRound, verse: verseRound } });
+  }
+}
+
 function onEnded() {
   const state = get();
   const a = element();
   if (state.sync === 'per-ayah' && sequence) {
     const ayah = sequence[sequenceIndex] ?? 0;
-    if (state.repeat === 'ayah' && ayah >= 1) {
+    // The file is the Ayah: again from its start, as many times as asked.
+    if (ayah >= 1 && verseRound < state.repeatVerse) {
+      countVerse(ayah, verseRound + 1);
       a.currentTime = 0;
       startPlayback();
       return;
@@ -462,13 +488,15 @@ function onEnded() {
   } else if (
     state.sync === 'timings' &&
     timings &&
-    state.repeat === 'ayah' &&
-    loopAyah !== null &&
+    verseAyah !== null &&
+    verseRound < state.repeatVerse &&
     !seeksApproximately()
   ) {
-    const loop = timingOf(timings, loopAyah);
-    if (loop) {
-      a.currentTime = loop.start / 1000;
+    // The file's last Ayah ended with the file.
+    const verse = timingOf(timings, verseAyah);
+    if (verse) {
+      countVerse(verse.ayah, verseRound + 1);
+      a.currentTime = verse.start / 1000;
       startPlayback();
       return;
     }
@@ -476,49 +504,45 @@ function onEnded() {
   endOfItem();
 }
 
-/** The item is over (its file ended, or its range did): repeat it, or go on. */
+/**
+ * The item is over (its file ended, or its range did): the next one; at the queue's end, the range
+ * again, as many times as asked, then stop.
+ */
 function endOfItem() {
   if (ended) return;
   ended = true;
   noteListening(0, null);
-  const state = get();
-  const item = currentItem(state);
-  if (!item) return;
-  if (state.repeat === 'surah' && item.part) {
-    // Repeat the whole selection (a Juz', a page…): its next item, or back to its first.
-    const [first, last] = partIndexes(state.queue, state.index);
-    return playIndex(state.index < last ? state.index + 1 : first);
+  const { queue, index, repeatRange } = get();
+  if (!queue[index]) return;
+  if (index + 1 < queue.length) return playIndex(index + 1);
+  if (rangeRound < repeatRange) {
+    rangeRound += 1;
+    return playIndex(0);
   }
-  if (state.repeat === 'surah' || state.repeat === 'ayah') {
-    // Repeat-Ayah without a way to find the Ayah repeats the item.
-    return load(item, { autoplay: true });
-  }
-  advance(1, true);
+  finish();
 }
 
-/** Pauses where the item ended; Play starts it again. */
-function finish(notice: PlayerState['notice'] = null) {
+/** Pauses where the queue ended; Play starts it again from its first item. */
+function finish() {
   audio?.pause();
   ended = true;
-  set({ status: 'paused', current: null, notice });
+  set({ status: 'paused', current: null });
   save();
 }
 
 /**
- * Next or previous item. At the end of the queue (continuous playback, or a press of Next): what
- * follows in the Mushaf, with the same recording (scope.ts), if it can play that exactly.
+ * Next or previous item, pressed by the listener (or a media key). Past the end of the queue: what
+ * follows in the Mushaf, with the same recording (scope.ts), if it can play that exactly; it joins
+ * the queue.
  */
-function advance(step: 1 | -1, automatic: boolean) {
-  const { queue, index, repeat, autoAdvance } = get();
+function advance(step: 1 | -1) {
+  const { queue, index } = get();
   const item = queue[index];
   if (!item) return;
   if (step === 1) {
     if (index + 1 < queue.length) return playIndex(index + 1);
-    if (automatic && repeat === 'queue') return playIndex(0);
-    if (automatic && !autoAdvance) return finish();
     const next = neighborItems(item, 1);
-    if (next === null) return automatic ? finish() : undefined;
-    if (next === 'unplayable') return automatic ? finish('cannot-continue') : undefined;
+    if (!Array.isArray(next)) return;
     set({ queue: [...queue, ...next] });
     return playIndex(index + 1);
   }
@@ -558,8 +582,8 @@ function save() {
     volume: s.volume,
     muted: s.muted,
     speed: s.speed,
-    repeat: s.repeat,
-    autoAdvance: s.autoAdvance,
+    repeatRange: s.repeatRange,
+    repeatVerse: s.repeatVerse,
     duration: s.duration,
   };
   try {
@@ -599,8 +623,8 @@ function setUpMediaSession() {
   const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
     ['play', () => resume()],
     ['pause', () => pause()],
-    ['previoustrack', () => advance(-1, false)],
-    ['nexttrack', () => advance(1, false)],
+    ['previoustrack', () => advance(-1)],
+    ['nexttrack', () => advance(1)],
     ['seekto', (details) => details.seekTime !== undefined && seek(details.seekTime)],
     ['seekbackward', (details) => seek(get().position - (details.seekOffset ?? 10))],
     ['seekforward', (details) => seek(get().position + (details.seekOffset ?? 10))],
@@ -659,6 +683,7 @@ export function play(item: QueueItem, fromAyah?: number) {
     if (fromAyah !== undefined) return playFromAyah(fromAyah);
     return resume();
   }
+  rangeRound = 1;
   set({ queue: [item], index: 0 });
   load(item, { autoplay: true, fromAyah });
   save();
@@ -670,6 +695,7 @@ export function play(item: QueueItem, fromAyah?: number) {
  * Ayah isn't followed until the file starts over (architecture §6), as after any move there.
  */
 export function playFrom(item: QueueItem, place: { position: number; ayah?: number | null }) {
+  rangeRound = 1;
   set({ queue: [item], index: 0 });
   load(item, { autoplay: true, position: place.position, sessionAyah: place.ayah ?? null });
   save();
@@ -682,41 +708,77 @@ export function enqueue(item: QueueItem) {
   save();
 }
 
-/** What happens when a selection ends: stop, repeat it, or play what follows. */
-export type WhenEnded = 'stop' | 'repeat' | 'continue';
-
-/** What happens when the queue ends, as the player is set now (repeat, "When the queue ends"). */
-export function whenEnded(): WhenEnded {
-  const { repeat, autoAdvance } = get();
-  return repeat === 'surah' ? 'repeat' : autoAdvance ? 'continue' : 'stop';
+/**
+ * Plays a selection now (a range, a division, a playlist…), replacing the queue: its items are from
+ * scope.selectionItems, for a recording that can play them (unplayableSegments empty). It starts
+ * at its first item, or at `at` when an item holds that Ayah; with `autoplay` false it waits there,
+ * paused. When `at` is the Ayah being recited, in the same file, playback goes on without a break
+ * and only where it ends changes (the listener editing the range while it plays).
+ */
+export function playItems(items: QueueItem[], options: { at?: Place; autoplay?: boolean } = {}) {
+  if (items.length === 0) return;
+  const autoplay = options.autoplay ?? true;
+  let index = 0;
+  let fromAyah: number | undefined;
+  if (options.at) {
+    const [surah, ayah] = options.at;
+    const found = items.findIndex((item) => item.surah === surah && inItem(item, ayah));
+    if (found >= 0) {
+      index = found;
+      fromAyah = ayah;
+    }
+  }
+  const item = items[index] as QueueItem;
+  const playing = currentItem(get());
+  const inPlace =
+    fromAyah !== undefined &&
+    playing !== null &&
+    playing.surah === item.surah &&
+    playing.recitation.code === item.recitation.code &&
+    !restored &&
+    !ended &&
+    get().status !== 'error' &&
+    Boolean(audio?.getAttribute('src')) &&
+    get().current !== null &&
+    Math.max(1, get().current ?? 0) === fromAyah;
+  rangeRound = 1;
+  set({ queue: items, index });
+  if (!inPlace || !retarget(item, fromAyah as number)) {
+    load(item, { autoplay, fromAyah: fromAyah === itemRange(item).from ? undefined : fromAyah });
+  }
+  showRound();
+  save();
 }
 
 /**
- * Plays a selection now (Ayahs, a page, a Juz'…), replacing the queue: its items are from
- * scope.selectionItems, for a recording that can play them (unplayableSegments empty). `then`
- * sets the player's repeat and "when the queue ends" settings: stop, repeat the selection, or
- * play what follows.
+ * The item playing becomes `item` (the same Surah and recording, other Ayahs), with `ayah` still
+ * being recited: where it starts and ends changes, not what is heard. False where that can't be
+ * known (no timings or files loaded, a place lost in a VBR file).
  */
-export function playItems(items: QueueItem[], then: WhenEnded = 'stop') {
-  const first = items[0];
-  if (!first) return;
-  set({
-    queue: items,
-    index: 0,
-    ...(then === 'repeat'
-      ? { repeat: 'surah' as const }
-      : { repeat: 'off' as const, autoAdvance: then === 'continue' }),
-  });
-  load(first, { autoplay: true });
-  save();
-}
-
-/** Adds a selection's items to the end of the queue (plays them if nothing is queued). */
-export function enqueueItems(items: QueueItem[]) {
-  if (items.length === 0) return;
-  if (get().queue.length === 0) return playItems(items);
-  set({ queue: [...get().queue, ...items] });
-  save();
+function retarget(item: QueueItem, ayah: number): boolean {
+  const state = get();
+  if (state.sync === 'timings' && timings && sequence === null && !placeLost) {
+    range = itemRange(item);
+    rangeEnd = range.to < range.count ? (timingOf(timings, range.to)?.end ?? null) : null;
+    set({ span: spanOf() });
+    return true;
+  }
+  if (state.sync === 'per-ayah' && sequence && item.recitation.everyAyah) {
+    const next = perAyahSequence(item.surah, ayahCount(item.surah)).filter((n) => inItem(item, n));
+    const at = next.indexOf(sequence[sequenceIndex] ?? startOf(item.surah, ayah));
+    if (at < 0) return false;
+    range = itemRange(item);
+    sequence = next;
+    sequenceIndex = at;
+    const following = next[at + 1];
+    if (following !== undefined) {
+      preloader ??= new Audio();
+      preloader.preload = 'auto';
+      preloader.src = everyAyahUrl(item.recitation.everyAyah, item.surah, following);
+    } else preloader?.removeAttribute('src');
+    return true;
+  }
+  return false;
 }
 
 function playFromAyah(ayah: number) {
@@ -727,7 +789,7 @@ function playFromAyah(ayah: number) {
   if ((state.sync === 'timings' || state.sync === 'lost') && timings) {
     const start = timingOf(timings, startOf(item.surah, ayah)) ?? timingOf(timings, ayah);
     if (!start) return;
-    loopAyah = ayah;
+    countVerse(ayah, 1);
     moveTo(start.start / 1000);
     tick();
     if (element().paused) startPlayback();
@@ -744,7 +806,11 @@ function playFromAyah(ayah: number) {
 export function resume() {
   const item = currentItem(get());
   if (!item) return;
-  if (ended) return load(item, { autoplay: true });
+  // The queue played to its end: it starts again, from its first item.
+  if (ended) {
+    rangeRound = 1;
+    return playIndex(0);
+  }
   if (restored || get().status === 'error' || !audio?.getAttribute('src')) {
     const saved = restored;
     load(item, {
@@ -776,7 +842,8 @@ export function seek(seconds: number) {
   const high = span?.end != null ? Math.max(low, span.end - 0.1) : duration || seconds;
   ended = false;
   moveTo(Math.max(low, Math.min(seconds, high)));
-  loopAyah = null;
+  // Counted again from the Ayah the move lands in.
+  countVerse(null, 1);
   tick();
 }
 
@@ -812,7 +879,7 @@ export function stepAyah(step: 1 | -1) {
   if (index < 0) index = step === 1 ? places.findIndex((p) => p.start > t) - 1 : 0;
   const target = places[Math.max(0, Math.min(places.length - 1, index + step))];
   if (!target) return;
-  loopAyah = target.ayah >= 1 ? target.ayah : null;
+  countVerse(target.ayah >= 1 ? target.ayah : null, 1);
   ended = false;
   moveTo(target.start / 1000);
   tick();
@@ -837,15 +904,15 @@ export function goToAyah(ayah: number): boolean {
   if (sync !== 'timings' || !timings || seeksApproximately()) return false;
   const target = timingOf(timings, ayah);
   if (!target) return false;
-  // A repeated Ayah moves along with it, as with "Next Ayah".
-  loopAyah = ayah;
+  // "Repeat verse" counts this Ayah from the start, as after "Next Ayah".
+  countVerse(ayah, 1);
   ended = false;
   moveTo(target.start / 1000);
   tick();
   return true;
 }
 
-export const stepSurah = (step: 1 | -1) => advance(step, false);
+export const stepSurah = (step: 1 | -1) => advance(step);
 
 export function playIndex(index: number) {
   const item = get().queue[index];
@@ -897,14 +964,15 @@ export function setSpeed(speed: number) {
   save();
 }
 
-export function setRepeat(repeat: RepeatMode) {
-  set({ repeat });
-  loopAyah = repeat === 'ayah' ? get().current : null;
+/** How many times the range plays (1–9, or Infinity: until stopped). */
+export function setRepeatRange(count: number) {
+  set({ repeatRange: count });
   save();
 }
 
-export function setAutoAdvance(autoAdvance: boolean) {
-  set({ autoAdvance });
+/** How many times each Ayah plays (1–9, or Infinity: until stopped or stepped past). */
+export function setRepeatVerse(count: number) {
+  set({ repeatVerse: count });
   save();
 }
 
@@ -933,6 +1001,9 @@ export function stop() {
   preloader?.removeAttribute('src');
   timings = null;
   sequence = null;
+  rangeRound = 1;
+  verseAyah = null;
+  verseRound = 1;
   set({
     queue: [],
     index: -1,
@@ -942,9 +1013,9 @@ export function stop() {
     duration: 0,
     buffered: 0,
     span: null,
-    notice: null,
     error: null,
     sync: 'loading',
+    round: { range: 1, verse: 1 },
   });
   updateMediaMetadata();
   save();
@@ -976,8 +1047,8 @@ export function restore() {
   } catch {
     return;
   }
-  const { queue, index, position, ayah, volume, muted, speed, repeat, autoAdvance } = session;
-  set({ volume, muted, speed, repeat, autoAdvance });
+  const { queue, index, position, ayah, volume, muted, speed, repeatRange, repeatVerse } = session;
+  set({ volume, muted, speed, repeatRange, repeatVerse });
   if (index < 0) return;
   restored = { position, ayah };
   set({

@@ -1,12 +1,11 @@
 'use client';
 
-import { ListPlus, LocateFixed, Play } from 'lucide-react';
+import { LocateFixed } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button, IconButton } from '@/components/ui/button';
-import { SegmentedControl } from '@/components/ui/segmented';
+import { useShallow } from 'zustand/react/shallow';
+import { IconButton } from '@/components/ui/button';
 import type { Locale } from '@/i18n/routing';
-import type { WhenEnded } from '@/lib/audio/engine';
 import {
   RANGE_KINDS,
   type RangeEnd,
@@ -17,11 +16,12 @@ import {
 import { cx } from '@/lib/cx';
 import { ayahCountOf } from '@/lib/divisions';
 import { formatNumber, surahName } from '@/lib/format';
-import { coversSurah } from '@/lib/reciters';
+import { canFindAyah, coversSurah } from '@/lib/reciters';
 import { surahs } from '@/lib/surah-list';
 import { westernDigits } from '@/lib/surah-search';
+import { currentItem, REPEAT_COUNTS, usePlayer, withEngine } from '@/stores/player';
 import { clearRange, setRange } from '@/stores/range';
-import { chooseEnding, type RangePlan } from './use-range-plan';
+import type { RangePlan } from './use-range-plan';
 
 type Side = 'start' | 'end';
 
@@ -49,27 +49,17 @@ const typed = (kind: RangeKind) => kind === 'ayah' || kind === 'page';
  * owner's seventh pass): one Division (Ayah, Surah, page, Juz', Hizb or half Hizb), then From and
  * To in it, so a range runs across Surahs and divisions alike ("from Al-Mulk, Ayah 13, to the end
  * of Al-Haaqqa"). Until the listener changes it, it runs from where they are reading to the end of
- * that Surah and follows them as they read. The exact Ayahs, what happens at the end and the
- * recording that recites them are said before anything plays.
+ * that Surah and follows them as they read. The exact Ayahs and the recording that recites them
+ * are said before anything plays. Under them, how many times the range plays and each Ayah in it
+ * (the owner's tenth pass, in place of "After the range", "Play range" and "Add to queue"): the
+ * bar's own Play plays the range, and a change the listener makes here applies to what is playing.
  */
-export function RangeEditor(props: { plan: RangePlan; onPlay: () => void; onQueue: () => void }) {
-  const { from, to } = props.plan;
-  return from && to ? <RangeFields {...props} from={from} to={to} /> : null;
+export function RangeEditor({ plan }: { plan: RangePlan }) {
+  const { from, to } = plan;
+  return from && to ? <RangeFields plan={plan} from={from} to={to} /> : null;
 }
 
-function RangeFields({
-  plan,
-  from,
-  to,
-  onPlay,
-  onQueue,
-}: {
-  plan: RangePlan;
-  from: RangeEnd;
-  to: RangeEnd;
-  onPlay: () => void;
-  onQueue: () => void;
-}) {
+function RangeFields({ plan, from, to }: { plan: RangePlan; from: RangeEnd; to: RangeEnd }) {
   const t = useTranslations('Range');
   const ts = useTranslations('Surah');
   const tPlayer = useTranslations('Player');
@@ -310,37 +300,98 @@ function RangeFields({
         )}
         {note && !problem && <p>{note}</p>}
       </div>
-      <SegmentedControl<WhenEnded>
-        legend={t('endingLegend')}
-        showLegend
-        name={`${id}-ending`}
-        value={plan.ending}
-        onChange={(ending) => chooseEnding(plan, ending)}
-        options={[
-          { value: 'stop', label: t('endings.stop') },
-          { value: 'repeat', label: t('endings.repeat') },
-          { value: 'continue', label: t('endings.continue') },
-        ]}
-      />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={onPlay}
-          disabled={Boolean(problem) || !using}
-          aria-describedby={`${id}-summary`}
-        >
-          <Play aria-hidden="true" strokeWidth={1.5} className="size-4" />
-          {t('play')}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onQueue} disabled={Boolean(problem) || !using}>
-          <ListPlus aria-hidden="true" strokeWidth={1.5} className="size-4" />
-          {t('addToQueue')}
-        </Button>
-      </div>
+      <RepeatCounts plan={plan} />
       <p role="status" className="sr-only">
         {spoken}
       </p>
     </section>
+  );
+}
+
+/**
+ * Repeat range and Repeat verse (the owner's tenth pass): 1 to 9 times, or ∞, until stopped. They
+ * are the player's settings, kept on this device, and apply at once to what is playing. While it
+ * plays, which time through it is shows beside each. Where the recording can't go back to an Ayah
+ * exactly (no timings, a VBR file), each Ayah plays once, and a line says so.
+ */
+function RepeatCounts({ plan }: { plan: RangePlan }) {
+  const t = useTranslations('Range');
+  const locale = useLocale() as Locale;
+  const id = useId();
+  const player = usePlayer(
+    useShallow((s) => {
+      const item = currentItem(s);
+      return {
+        range: s.repeatRange,
+        verse: s.repeatVerse,
+        round: s.round,
+        surah: item?.surah ?? null,
+        recitation: item?.recitation ?? null,
+        active: item !== null && (s.status === 'playing' || s.status === 'loading'),
+        reciting: item !== null && s.current !== null && s.current >= 1,
+      };
+    }),
+  );
+  // Each Ayah again needs the player to go straight back to it.
+  const exact =
+    player.recitation && player.surah !== null
+      ? canFindAyah(player.recitation, player.surah)
+      : plan.using
+        ? plan.segments.every((segment) => plan.using && canFindAyah(plan.using, segment.surah))
+        : true;
+  const field = (
+    kind: 'range' | 'verse',
+    value: number,
+    round: number,
+    shown: boolean,
+    onChange: (count: number) => void,
+  ) => (
+    <div className="flex items-center gap-2">
+      <label htmlFor={`${id}-${kind}`} className="text-sm text-ink-muted">
+        {kind === 'range' ? t('repeatRange') : t('repeatVerse')}
+      </label>
+      <select
+        id={`${id}-${kind}`}
+        value={Number.isFinite(value) ? String(value) : 'all'}
+        onChange={(event) =>
+          onChange(
+            event.target.value === 'all' ? Number.POSITIVE_INFINITY : Number(event.target.value),
+          )
+        }
+        className={cx(fieldClasses, 'w-16')}
+      >
+        {REPEAT_COUNTS.map((n) => (
+          <option key={n} value={Number.isFinite(n) ? String(n) : 'all'}>
+            {Number.isFinite(n) ? formatNumber(n, locale) : '∞'}
+          </option>
+        ))}
+      </select>
+      {shown && (value > 1 || round > 1) && (
+        <span className="text-sm text-ink-muted tabular-nums">
+          {Number.isFinite(value)
+            ? t('round', { round: formatNumber(round, locale), total: formatNumber(value, locale) })
+            : t('roundEndless', { round: formatNumber(round, locale) })}
+        </span>
+      )}
+    </div>
+  );
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {field('range', player.range, player.round.range, player.active, (count) =>
+          withEngine((engine) => engine.setRepeatRange(count)),
+        )}
+        {field(
+          'verse',
+          player.verse,
+          player.round.verse,
+          player.active && player.reciting && exact,
+          (count) => withEngine((engine) => engine.setRepeatVerse(count)),
+        )}
+      </div>
+      {!exact && player.verse > 1 && (
+        <p className="text-sm text-ink-muted">{t('repeatVerseUnavailable')}</p>
+      )}
+    </div>
   );
 }

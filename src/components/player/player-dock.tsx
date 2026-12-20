@@ -11,13 +11,21 @@ import { ReciterPicker } from '@/components/reciters/reciter-picker';
 import { canStep, isPartial, itemRange } from '@/lib/audio/scope';
 import { formatNumber, surahName } from '@/lib/format';
 import { useCatalog } from '@/lib/use-catalog';
-import { currentItem, loadEngine, type QueueItem, usePlayer, withEngine } from '@/stores/player';
+import {
+  currentItem,
+  loadEngine,
+  playerStore,
+  type QueueItem,
+  usePlayer,
+  withEngine,
+} from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
+import { useRange } from '@/stores/range';
 import { useWorkspace } from '@/stores/workspace';
 import { PlayerBar } from './player-bar';
 import { PlayerControls, type SyncStatus } from './player-controls';
 import { RangeEditor } from './range-editor';
-import { useRangeActions, useRangePlan } from './use-range-plan';
+import { rangeItems, useRangeActions, useRangePlan } from './use-range-plan';
 import { VolumeControl } from './volume-control';
 
 const PlaylistDialog = dynamic(() => import('@/components/library/playlist-dialog'), {
@@ -29,6 +37,23 @@ const surahs = (surahFile as { surahs: SurahMeta[] }).surahs;
 
 /** How long a recitation plays before the bar recedes into its quiet strip. */
 const QUIET_AFTER_MS = 3000;
+
+/** How long the range rests unedited before what plays follows it (a stepper is pressed in runs). */
+const APPLY_RANGE_AFTER_MS = 700;
+
+/** The same Ayahs of the same Surahs, in the same recordings. */
+const sameItems = (a: readonly QueueItem[], b: readonly QueueItem[]) =>
+  a.length === b.length &&
+  a.every((item, i) => {
+    const other = b[i];
+    return (
+      other !== undefined &&
+      item.surah === other.surah &&
+      item.recitation.code === other.recitation.code &&
+      itemRange(item).from === itemRange(other).from &&
+      itemRange(item).to === itemRange(other).to
+    );
+  });
 
 const SYNC: Record<string, SyncStatus> = {
   timings: 'available',
@@ -66,12 +91,9 @@ export default function PlayerDock() {
       duration: s.duration,
       buffered: s.buffered,
       span: s.span,
-      notice: s.notice,
       volume: s.volume,
       muted: s.muted,
       speed: s.speed,
-      repeat: s.repeat,
-      autoAdvance: s.autoAdvance,
     })),
   );
   const updatePreferences = usePreferences((s) => s.update);
@@ -94,7 +116,35 @@ export default function PlayerDock() {
   const playRange = () => {
     if (!range.play()) setPending(true);
   };
-  const rangeEditor = <RangeEditor plan={plan} onPlay={playRange} onQueue={range.queue} />;
+  // The owner's tenth pass: no "Play range". A range edited while something is loaded applies to it
+  // once the edits rest: the Ayah being recited carries on where the new range still holds it, else
+  // the range starts from its beginning, playing or paused as before.
+  const latest = useRef({ plan, range });
+  latest.current = { plan, range };
+  useEffect(() => {
+    let timer: number | undefined;
+    const unsubscribe = useRange.subscribe((next, previous) => {
+      if (next.set === previous.set) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const player = playerStore.getState();
+        const loaded = currentItem(player);
+        // Nothing loaded, the range not whole yet (it says why), or already what is queued.
+        if (!loaded || !latest.current.plan.selection) return;
+        const items = rangeItems(latest.current.plan);
+        if (items && sameItems(items, player.queue)) return;
+        latest.current.range.play({
+          ...(player.current !== null && { at: [loaded.surah, Math.max(1, player.current)] }),
+          autoplay: player.status === 'playing' || player.status === 'loading',
+        });
+      }, APPLY_RANGE_AFTER_MS);
+    });
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timer);
+    };
+  }, []);
+  const rangeEditor = <RangeEditor plan={plan} />;
   // Who recites what plays: the Surah playing, else the one being read.
   const reciterPicker = <ReciterPicker surah={state.item?.surah ?? placeSurah} />;
 
@@ -312,14 +362,9 @@ export default function PlayerDock() {
             }
             ayahLabel={ayahLabel}
             ranged={isPartial(item)}
-            partOfSelection={Boolean(item.part) || isPartial(item)}
-            notice={state.notice === 'cannot-continue' ? t('cannotContinue') : undefined}
             reciter={reciterPicker}
             range={rangeEditor}
             speed={state.speed}
-            repeat={state.repeat}
-            // While the range plays, what follows it is the range's own choice ("After the range").
-            autoAdvance={plan.current ? undefined : state.autoAdvance}
             error={error}
             queue={state.queue.map((q, i) => {
               const m = surahs[q.surah - 1];
@@ -339,8 +384,6 @@ export default function PlayerDock() {
             onStepAyah={(step) => withEngine((engine) => engine.stepAyah(step))}
             onStepSurah={(step) => withEngine((engine) => engine.stepSurah(step))}
             onSpeed={(speed) => withEngine((engine) => engine.setSpeed(speed))}
-            onRepeat={(mode) => withEngine((engine) => engine.setRepeat(mode))}
-            onAutoAdvance={(on) => withEngine((engine) => engine.setAutoAdvance(on))}
             onRetry={
               state.error === 'range' ? undefined : () => withEngine((engine) => engine.resume())
             }

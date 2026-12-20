@@ -275,7 +275,6 @@ export default async function DesignPage({ params }: { params: Params }) {
                     position={synced.position}
                     duration={synced.duration}
                     sync="available"
-                    repeat="ayah"
                   />
                 }
               />

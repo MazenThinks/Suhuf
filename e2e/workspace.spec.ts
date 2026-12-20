@@ -39,13 +39,21 @@ test.describe('wide screens', () => {
     await expect(current).toHaveCount(1);
     await expect(current).toContainText('Yaseen');
     await expect(current).toBeInViewport();
-    // Each English name is followed by " – " and the Arabic name in Thuluth (owner, 2026-12-20),
-    // hidden from screen readers: the link reads once, in English.
-    await expect(surahs(page).locator('[aria-hidden="true"] [lang="ar"].font-surah')).toHaveCount(
-      114,
+    // Each English name is followed by " – " and the Surah's title as its header draws it (the
+    // owner's tenth pass), hidden from screen readers: the link reads once, in English.
+    await expect(surahs(page).locator('[aria-hidden="true"] .surah-calligraphy')).toHaveCount(114);
+    await expect(current.locator('[aria-hidden="true"] .surah-calligraphy')).toHaveCSS(
+      'mask-image',
+      /\/surah-names\/036\.svg/,
     );
-    await expect(current.locator('[aria-hidden="true"] [lang="ar"]')).toHaveText('يس');
     await expect(current).toHaveAccessibleName(/^36\s*Yaseen$/);
+    // Compact: the rows keep one height, the calligraphy inside its row.
+    const heights = await surahs(page)
+      .locator('li.surah-row')
+      .evaluateAll((rows) => [
+        ...new Set(rows.slice(0, 20).map((r) => r.getBoundingClientRect().height)),
+      ]);
+    expect(heights).toHaveLength(1);
 
     // Search, Makki or Madani; the Hizb list, then back to the Surahs.
     await surahs(page).getByRole('searchbox').fill('kahf');
@@ -164,7 +172,7 @@ test.describe('wide screens', () => {
     const list = picker.getByRole('listbox', { name: 'Reciters by name' });
     await expect(list).toHaveAccessibleDescription(message('en', 'Reciters.listKeys'));
     // Its sections are groups, named by their headers.
-    await expect(list.getByRole('group', { name: 'Featured reciters' })).toBeVisible();
+    await expect(list.getByRole('group', { name: 'Selected' })).toBeVisible();
     // One Tab stop: the reciter chosen now.
     await expect(list.locator('[role="option"][tabindex="0"]')).toHaveCount(1);
     const focused = list.locator('[role="option"]:focus');
@@ -174,8 +182,9 @@ test.describe('wide screens', () => {
     await page.keyboard.press('ArrowDown');
     await expect(focused).toHaveAttribute('aria-selected', 'true');
     await expect(focused).toContainText('Mishary Alafasi');
+    // Then the first name under A: the Sheikh chosen is pinned above the letters.
     await page.keyboard.press('ArrowDown');
-    await expect(focused).toContainText('Abdulbasit Abdulsamad');
+    await expect(focused).toContainText('Abdelbari Al-Toubayti');
     await page.keyboard.press('End');
     await expect(focused).toContainText('Zaki Daghistani');
     await page.keyboard.press('Home');
@@ -209,7 +218,7 @@ test.describe('wide screens', () => {
     expect(problems).toEqual([]);
   });
 
-  test('names in the interface language; in English, each Surah name adds its Arabic in Thuluth', async ({
+  test('names in the interface language; each Surah row shows its title as its header draws it', async ({
     page,
     context,
   }) => {
@@ -221,7 +230,14 @@ test.describe('wide screens', () => {
     await picker.getByRole('button', { name: message('ar', 'Workspace.changeReciter') }).click();
     await expect(picker.getByRole('listbox')).toContainText('مشاري العفاسي');
     await expect(picker).not.toContainText('Mishary');
-    await expect(surahs(page).locator('[aria-current="page"]')).toHaveText(/الإخلاص/);
+    // In Arabic the calligraphy is the row's only visible name: the link is named in text for
+    // screen readers (and the browser's find), once.
+    await expect(surahs(page).locator('[aria-current="page"]')).toHaveAccessibleName(
+      /^١١٢\s*الإخلاص$/,
+    );
+    await expect(
+      surahs(page).locator('[aria-current="page"] [aria-hidden="true"] .surah-calligraphy'),
+    ).toHaveCSS('mask-image', /\/surah-names\/112\.svg/);
     await expect(surahs(page)).not.toContainText('Al-Ikhlaas');
     await page.goto('/en/quran/112/');
     await hydrated(page);
@@ -229,12 +245,13 @@ test.describe('wide screens', () => {
     await picker.getByRole('button', { name: 'Change reciter' }).click();
     await expect(picker.getByRole('listbox')).toContainText('Mishary Alafasi');
     await expect(picker).not.toContainText('مشاري');
-    // The Arabic beside an English Surah name (owner, 2026-12-20) is calligraphy, not a second
-    // label: hidden from screen readers, so the row's name is English only.
+    // The calligraphy beside an English Surah name is decoration, not a second label: hidden from
+    // screen readers, so the row's name is English only.
     const current = surahs(page).locator('[aria-current="page"]');
     await expect(current).toContainText('Al-Ikhlaas');
-    await expect(current.locator('[aria-hidden="true"] [lang="ar"].font-surah')).toHaveText(
-      'الإخلاص',
+    await expect(current.locator('[aria-hidden="true"] .surah-calligraphy')).toHaveCSS(
+      'mask-image',
+      /\/surah-names\/112\.svg/,
     );
     await expect(current).toHaveAccessibleName(/^112\s*Al-Ikhlaas$/);
   });

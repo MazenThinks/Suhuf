@@ -11,9 +11,13 @@ import type { Recitation } from '@/lib/reciters';
  * this store is the small part every page carries, so the player bar can appear on any page.
  */
 
-/** "surah": the item playing, or the whole selection it belongs to (a Juz', a page…). */
-export const REPEAT_MODES = ['off', 'ayah', 'surah', 'queue'] as const;
-export type RepeatMode = (typeof REPEAT_MODES)[number];
+/**
+ * How many times the range plays, and each Ayah in it (spec §4.4, the owner's tenth pass): once to
+ * nine times, or until the listener stops it (Infinity).
+ */
+export const REPEAT_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, Number.POSITIVE_INFINITY] as const;
+export const isRepeatCount = (n: unknown): n is number =>
+  (REPEAT_COUNTS as readonly unknown[]).includes(n);
 
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
@@ -61,13 +65,15 @@ export type PlayerState = {
    * file's end). null: the whole file is the item.
    */
   span: { start: number; end: number | null } | null;
-  /** Playback stopped because what follows can't be played exactly by this recording. */
-  notice: 'cannot-continue' | null;
   volume: number;
   muted: boolean;
   speed: number;
-  repeat: RepeatMode;
-  autoAdvance: boolean;
+  /** How many times the queue (the range) plays before it stops; Infinity: until stopped. */
+  repeatRange: number;
+  /** How many times each Ayah plays before the next; Infinity: until stopped or stepped past. */
+  repeatVerse: number;
+  /** Which time through this is: the range's (from 1), and the Ayah being recited's (from 1). */
+  round: { range: number; verse: number };
 };
 
 export const INITIAL_PLAYER_STATE: PlayerState = {
@@ -81,12 +87,12 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   duration: 0,
   buffered: 0,
   span: null,
-  notice: null,
   volume: 1,
   muted: false,
   speed: 1,
-  repeat: 'off',
-  autoAdvance: true,
+  repeatRange: 1,
+  repeatVerse: 1,
+  round: { range: 1, verse: 1 },
 };
 
 export const playerStore = createStore<PlayerState>()(() => INITIAL_PLAYER_STATE);

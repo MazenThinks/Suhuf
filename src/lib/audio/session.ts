@@ -1,18 +1,14 @@
 import { ayahCountOf, UNITS, type Unit, unitCount } from '@/lib/divisions';
 import { sanitizeRecitation } from '@/lib/reciters';
-import {
-  INITIAL_PLAYER_STATE,
-  type QueueItem,
-  REPEAT_MODES,
-  type RepeatMode,
-  SPEEDS,
-} from '@/stores/player';
+import { INITIAL_PLAYER_STATE, isRepeatCount, type QueueItem, SPEEDS } from '@/stores/player';
 
 /**
  * What the player keeps on this device between visits (spec §4.4): the queue (with each item's
  * range of Ayahs and the selection it belongs to) and the place in it,
- * the position, and the volume, speed, repeat and auto-advance settings. Saved every few seconds
- * while playing and on pause or leaving the page; read back paused, never playing by itself.
+ * the position, and the volume, speed and repeat settings. Saved every few seconds while playing
+ * and on pause or leaving the page; read back paused, never playing by itself. The repeat counts
+ * are stored with 0 for "until stopped" (JSON has no Infinity); the `repeat` and `autoAdvance` of
+ * sessions saved before the owner's tenth pass are ignored.
  */
 export type PlayerSession = {
   queue: QueueItem[];
@@ -24,8 +20,8 @@ export type PlayerSession = {
   volume: number;
   muted: boolean;
   speed: number;
-  repeat: RepeatMode;
-  autoAdvance: boolean;
+  repeatRange: number;
+  repeatVerse: number;
 };
 
 export const SESSION_VERSION = 1;
@@ -120,10 +116,23 @@ export function sanitizeSession(stored: unknown): PlayerSession {
     volume: number(s.volume, 0, 1) ?? d.volume,
     muted: typeof s.muted === 'boolean' ? s.muted : d.muted,
     speed: SPEEDS.includes(s.speed as (typeof SPEEDS)[number]) ? (s.speed as number) : d.speed,
-    repeat: REPEAT_MODES.includes(s.repeat as RepeatMode) ? (s.repeat as RepeatMode) : d.repeat,
-    autoAdvance: typeof s.autoAdvance === 'boolean' ? s.autoAdvance : d.autoAdvance,
+    repeatRange: readCount(s.repeatRange) ?? d.repeatRange,
+    repeatVerse: readCount(s.repeatVerse) ?? d.repeatVerse,
   };
 }
 
+/** A stored repeat count: 1 to 9, or 0 for "until stopped". */
+function readCount(value: unknown): number | null {
+  const n = value === 0 ? Number.POSITIVE_INFINITY : value;
+  return isRepeatCount(n) ? n : null;
+}
+
+const storedCount = (n: number) => (Number.isFinite(n) ? n : 0);
+
 export const serializeSession = (session: PlayerSession) =>
-  JSON.stringify({ v: SESSION_VERSION, ...session });
+  JSON.stringify({
+    v: SESSION_VERSION,
+    ...session,
+    repeatRange: storedCount(session.repeatRange),
+    repeatVerse: storedCount(session.repeatVerse),
+  });

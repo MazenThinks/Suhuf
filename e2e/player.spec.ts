@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
@@ -34,6 +35,15 @@ import { mockSources } from './mock-sources';
  * reached with the seek bar, not by waiting.
  */
 
+/** How many Sheikhs the catalog has (content/reciters.json): the reciter list shows them all. */
+const SHEIKH_COUNT = new Set(
+  (
+    JSON.parse(readFileSync('content/reciters.json', 'utf8')) as {
+      recitations: { reciter: { code: string } }[];
+    }
+  ).recitations.map((r) => r.reciter.code),
+).size;
+
 /** The player bar's "Your reciter" (ReciterPicker, in the bar's expanded controls). */
 const yourReciter = (page: Page) => bar(page).getByRole('region', { name: 'Your reciter' });
 const currentId = (page: Page) =>
@@ -61,7 +71,7 @@ async function openRange(page: Page, locale: 'en' | 'ar' = 'en') {
 test.use({ viewport: { width: 1440, height: 720 } });
 
 for (const locale of ['en', 'ar'] as const) {
-  test(`journey 1 (${locale}): play a Surah with the Ayah highlighted, keep playing across pages, go on to the next Surah`, async ({
+  test(`journey 1 (${locale}): play a Surah with the Ayah highlighted, keep playing across pages, then the next Surah`, async ({
     page,
     context,
   }) => {
@@ -86,11 +96,20 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(bar(page)).toContainText(surahTitle(locale, 112));
     expect((await mediaState(page)).state).toBe('playing');
 
-    // At the end of the Surah, the next one starts (auto-advance is on by default).
+    // At the end of the Surah it stops (the owner's tenth pass: Repeat range 1, nothing after it).
     await openPlayer(page, locale);
     await moreControls(page, locale)
       .getByRole('slider', { name: message(locale, 'Player.seek') })
       .press('End');
+    await expect
+      .poll(async () => (await mediaState(page)).state, { timeout: 10_000 })
+      .toBe('paused');
+    await expect(bar(page)).toContainText(surahTitle(locale, 112));
+    // Next Surah plays what follows.
+    await bar(page)
+      .locator('[data-player-main]')
+      .getByRole('button', { name: message(locale, 'Player.nextSurah') })
+      .click();
     await expect(bar(page)).toContainText(surahTitle(locale, 113), { timeout: 10_000 });
     // The lock screen follows once the next file has started.
     await expect
@@ -100,7 +119,7 @@ for (const locale of ['en', 'ar'] as const) {
   });
 }
 
-test('a range from an Ayah, then repeat that Ayah, step to the next Ayah', async ({
+test('a range from an Ayah, then Repeat verse ∞ holds an Ayah; Next Ayah moves on to repeat the next', async ({
   page,
   context,
 }) => {
@@ -113,13 +132,28 @@ test('a range from an Ayah, then repeat that Ayah, step to the next Ayah', async
   const { from } = await openRange(page);
   await from.getByLabel('Ayah', { exact: true }).fill('3');
   await expect(rangeSection(page)).toContainText(span([67, 3], [67, 30]));
-  await rangeSection(page).getByRole('button', { name: 'Play range', exact: true }).click();
+  // The bar's own Play plays the range (no "Play range" button: the owner's tenth pass).
+  await rangePlay(page).click();
   // Straight to Ayah 3: nothing before it is highlighted, not even for a moment.
   await expectHighlights(page, ['ayah-67-3']);
 
   const panel = moreControls(page);
-  await panel.getByRole('button', { name: 'Repeat: off' }).click();
-  await panel.getByRole('button', { name: 'Repeat: this Ayah' }).waitFor();
+  const verse = rangeSection(page).getByLabel('Repeat verse');
+  await verse.selectOption('∞');
+  await expect(verse.getByRole('option')).toHaveText([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+    '∞',
+  ]);
+  // Endless: which time this is shows beside it.
+  await expect(rangeSection(page)).toContainText(/Round \d+/);
   // An Ayah runs 0.8 s (n.0–n.8 s): for 2.5 s the recitation must keep coming back to it.
   const repeated = await currentId(page);
   expect(repeated).toMatch(/^ayah-67-[34]$/);
@@ -163,10 +197,15 @@ test('a VBR recording is followed from its start only, and says so when a move l
   await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
   await openPlayer(page);
   const panel = moreControls(page);
-  await expect(panel).toContainText(message('en', 'Player.syncFromStart'));
+  // Followed from its start: nothing to say (only "not available" states are said).
+  await expect(panel.locator('[data-sync]')).toHaveAttribute('data-sync', 'from-start');
+  await expect(panel).not.toContainText(message('en', 'Player.syncLost'));
   await expect(panel.getByRole('button', { name: 'Next Ayah' })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Repeat: off' }).click();
-  await expect(panel.getByRole('button', { name: 'Repeat: this Surah' })).toBeVisible();
+  // It can't go straight back to an Ayah: Repeat verse says each Ayah plays once.
+  await rangeSection(page).getByLabel('Repeat verse').selectOption('3');
+  await expect(rangeSection(page)).toContainText(message('en', 'Range.repeatVerseUnavailable'));
+  await rangeSection(page).getByLabel('Repeat verse').selectOption('1');
+  await expect(rangeSection(page)).not.toContainText(message('en', 'Range.repeatVerseUnavailable'));
 
   // A move within the file: the Ayah is no longer known exactly, so nothing is highlighted.
   await panel.getByRole('slider', { name: 'Position' }).press('ArrowRight');
@@ -180,7 +219,7 @@ test('a VBR recording is followed from its start only, and says so when a move l
   // From the start again, it is followed again.
   await panel.getByRole('button', { name: message('en', 'Player.playFromStart') }).click();
   await expectHighlights(page, ['bismillah-112']);
-  await expect(panel).toContainText(message('en', 'Player.syncFromStart'));
+  await expect(panel.locator('[data-sync]')).toHaveAttribute('data-sync', 'from-start');
   await page.keyboard.press('Escape');
   await expect(page.getByText(message('en', 'Player.syncLost'))).toHaveCount(0);
   expect(problems).toEqual([]);
@@ -241,7 +280,13 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   const search = reciters.getByRole('searchbox');
   // The list is one listbox; its sections are groups named by their visible headers.
   await expect(reciters.getByRole('listbox', { name: 'Reciters by name' })).toBeVisible();
-  await expect(reciters.getByRole('group', { name: 'Featured reciters' })).toBeVisible();
+  // The Sheikh chosen now, pinned first, then every Sheikh by letter: none left out (the owner's
+  // tenth pass), whether or not they have this Surah.
+  await expect(reciters.getByRole('group', { name: 'Selected' })).toBeVisible();
+  await expect(reciters.getByRole('group', { name: 'Selected' }).getByRole('option')).toHaveText([
+    'Mishary Alafasi',
+  ]);
+  await expect(reciters.getByRole('listbox').getByRole('option')).toHaveCount(SHEIKH_COUNT + 1);
   // People only: no recording style in any name of the list.
   const list = reciters.getByRole('listbox');
   for (const style of ['Murattal', 'Mujawwad', 'Teaching', 'Archival']) {
@@ -301,7 +346,7 @@ test('without timings, the same reciter’s per-Ayah files play, Bismillah first
     'https://everyayah.com/data/Alafasy_128kbps/112001.mp3',
   ]);
   await openPlayer(page);
-  await expect(moreControls(page)).toContainText(message('en', 'Player.syncPerAyah'));
+  await expect(moreControls(page).locator('[data-sync]')).toHaveAttribute('data-sync', 'per-ayah');
 });
 
 test('the player survives a language switch and comes back paused after a reload', async ({
@@ -589,10 +634,8 @@ test.describe('on a touch screen', () => {
 /* The range: where playing starts and stops, and what happens when it ends                    */
 /* ------------------------------------------------------------------------------------------ */
 
-const playRange = (page: Page, locale: 'en' | 'ar' = 'en') =>
-  rangeSection(page, locale)
-    .getByRole('button', { name: message(locale, 'Range.play'), exact: true })
-    .click();
+/** The bar's own Play, which plays the range (the owner's tenth pass: no "Play range"). */
+const playRange = (page: Page, locale: 'en' | 'ar' = 'en') => rangePlay(page, locale).click();
 
 for (const locale of ['en', 'ar'] as const) {
   test(`(${locale}) a range of Ayahs plays alone, from the first to the last, then stops`, async ({
@@ -609,12 +652,15 @@ for (const locale of ['en', 'ar'] as const) {
     await from.getByLabel(ayah, { exact: true }).fill(locale === 'ar' ? '٣' : '3');
     await to.getByLabel(ayah, { exact: true }).fill(locale === 'ar' ? '٥' : '5');
     await expect(rangeSection(page, locale)).toContainText(span([67, 3], [67, 5], locale));
-    // Until the listener picks otherwise, a range they set stops at its end.
-    await expect(
-      rangeSection(page, locale).getByRole('radio', {
-        name: message(locale, 'Range.endings.stop'),
-      }),
-    ).toBeChecked();
+    // Once each, until the listener asks for more; the legacy choices are gone.
+    const section = rangeSection(page, locale);
+    await expect(section.getByLabel(message(locale, 'Range.repeatRange'))).toHaveValue('1');
+    await expect(section.getByLabel(message(locale, 'Range.repeatVerse'))).toHaveValue('1');
+    await expect(section.getByRole('radio')).toHaveCount(0);
+    await expect(section.getByRole('button', { name: /queue|قائمة/ })).toHaveCount(0);
+    await expect(rangePlay(page, locale)).toHaveAccessibleName(
+      span([67, 3], [67, 5], locale, 'playSpan'),
+    );
     await playRange(page, locale);
 
     await page.keyboard.press('Escape');
@@ -638,24 +684,114 @@ for (const locale of ['en', 'ar'] as const) {
   });
 }
 
-test('repeat: two Ayahs again and again; the seek bar covers only them', async ({
+test('Repeat range 2: two Ayahs twice, then it stops; the seek bar covers only them', async ({
   page,
   context,
 }) => {
+  const problems = watchConsole(page);
   await mockSources(context);
   await page.goto('/en/quran/67/');
   await hydrated(page);
   const { from, to } = await openRange(page);
   await from.getByLabel('Ayah', { exact: true }).fill('3');
   await to.getByLabel('Ayah', { exact: true }).fill('4');
-  await rangeSection(page).getByText('Repeat it', { exact: true }).click();
+  const times = rangeSection(page).getByLabel('Repeat range');
+  await expect(times.getByRole('option')).toHaveText([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+    '∞',
+  ]);
+  await times.selectOption('2');
   await playRange(page);
   await expectHighlights(page, ['ayah-67-3', 'ayah-67-4', 'ayah-67-3', 'ayah-67-4'], 15_000);
-  const panel = await openPlayer(page);
-  await expect(panel.getByRole('button', { name: 'Repeat: this selection' })).toBeVisible();
   // Mocked timings: Ayah 3 starts at 3 s, Ayah 4 ends at 4.8 s.
+  const panel = await openPlayer(page);
   await expect(panel.getByRole('slider', { name: 'Position' })).toHaveAttribute('max', '1');
-  expect(await highlights(page)).not.toContain('ayah-67-5');
+  await expect.poll(async () => (await mediaState(page)).state, { timeout: 10_000 }).toBe('paused');
+  await page.waitForTimeout(1500);
+  expect(await highlights(page)).toEqual(['ayah-67-3', 'ayah-67-4', 'ayah-67-3', 'ayah-67-4']);
+  // The count is kept on this device, for the next range.
+  await page.reload();
+  await hydrated(page);
+  await openPlayer(page);
+  await expect(rangeSection(page).getByLabel('Repeat range')).toHaveValue('2');
+  expect(problems).toEqual([]);
+});
+
+test('Repeat verse 3: each Ayah of the range three times, then the next; then it stops', async ({
+  page,
+  context,
+}) => {
+  const problems = watchConsole(page);
+  await mockSources(context);
+  await savePreferences(context, { ayahDisplay: 'lines' });
+  await page.goto('/en/quran/67/');
+  await hydrated(page);
+  const { from, to } = await openRange(page);
+  await from.getByLabel('Ayah', { exact: true }).fill('3');
+  await to.getByLabel('Ayah', { exact: true }).fill('4');
+  const verse = rangeSection(page).getByLabel('Repeat verse');
+  await verse.selectOption('3');
+  await playRange(page);
+  await expectHighlights(page, ['ayah-67-3']);
+  const started = Date.now();
+  // While it plays, which time through the Ayah this is ("1 of 3"…).
+  await expect(rangeSection(page)).toContainText(/[123] of 3/);
+  // Each Ayah runs 0.8 s: three times each is 4.8 s at least, where once each was 1.8 s.
+  await expect.poll(async () => (await mediaState(page)).state, { timeout: 15_000 }).toBe('paused');
+  expect(Date.now() - started).toBeGreaterThan(3500);
+  // A repeated Ayah stays the one highlighted: it is highlighted once, then the next.
+  expect(await highlights(page)).toEqual(['ayah-67-3', 'ayah-67-4']);
+  expect(problems).toEqual([]);
+});
+
+test('the range edited while it plays: what plays follows it, without starting over', async ({
+  page,
+  context,
+}) => {
+  const problems = watchConsole(page);
+  await mockSources(context);
+  await page.goto('/en/quran/67/');
+  await hydrated(page);
+  const { from, to } = await openRange(page);
+  await from.getByLabel('Ayah', { exact: true }).fill('3');
+  await playRange(page);
+  await expectHighlights(page, ['ayah-67-3']);
+  // The end moved to Ayah 8 while Ayah 3 or 4 is recited: it plays on, and stops after 8.
+  await to.getByLabel('Ayah', { exact: true }).fill('8');
+  await expect(bar(page)).toContainText('Ayahs 3–8', { timeout: 5000 });
+  await expect.poll(async () => (await mediaState(page)).state, { timeout: 15_000 }).toBe('paused');
+  expect(await highlights(page)).toEqual([
+    'ayah-67-3',
+    'ayah-67-4',
+    'ayah-67-5',
+    'ayah-67-6',
+    'ayah-67-7',
+    'ayah-67-8',
+  ]);
+  // A start after the Ayah being recited: the range plays from its new start.
+  await forgetHighlights(page);
+  await bar(page).getByRole('button', { name: 'Play', exact: true }).click();
+  await expectHighlights(page, ['ayah-67-3']);
+  await from.getByLabel('Ayah', { exact: true }).fill('20');
+  await to.getByLabel('Ayah', { exact: true }).fill('22');
+  await expect(bar(page)).toContainText('Ayahs 20–22', { timeout: 5000 });
+  await expect
+    .poll(async () => (await highlights(page)).includes('ayah-67-20'), { timeout: 10_000 })
+    .toBe(true);
+  // Straight there: nothing between the range's old Ayahs and its new start.
+  const heard = await highlights(page);
+  expect(
+    heard.slice(0, heard.indexOf('ayah-67-20')).every((id) => /^ayah-67-[3-8]$/.test(id)),
+  ).toBe(true);
+  expect(problems).toEqual([]);
 });
 
 test('a page that spans two Surahs: queued one item per Surah, played in order, then stops', async ({
@@ -687,7 +823,6 @@ test('a page that spans two Surahs: queued one item per Surah, played in order, 
   const items = panel.getByRole('listitem');
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText('Your range · Ayahs 9–11');
-  await expect(panel.getByRole('button', { name: 'Repeat: off' })).toBeVisible();
   await expect.poll(async () => (await mediaState(page)).state, { timeout: 15_000 }).toBe('paused');
   await expect(items).toHaveCount(2);
   expect(problems).toEqual([]);
@@ -722,7 +857,7 @@ test('a recording that cannot start at an Ayah: the range says which one plays i
   await expect(bar(page)).toContainText('Ayahs 3–5 · Mohammed Siddiq Al-Minshawi');
 });
 
-test('a VBR recording plays a range that starts with its file, and stops, saying why, where it cannot play what follows', async ({
+test('a VBR recording plays a range that starts with its file, then stops at its end', async ({
   page,
   context,
 }) => {
@@ -742,18 +877,10 @@ test('a VBR recording plays a range that starts with its file, and stops, saying
   await from.getByLabel('Ayah', { exact: true }).fill('1');
   await to.getByLabel('Ayah', { exact: true }).fill('2');
   await expect(section).not.toContainText(inexact);
-  await section.getByText('Play what follows', { exact: true }).click();
   await playRange(page);
   // From the file's start: the Bismillah, Ayah 1, Ayah 2, and the end found from the timings.
   await expectHighlights(page, ['bismillah-67', 'ayah-67-1', 'ayah-67-2']);
-  // What follows (Ayah 3 onward) would start inside the file: it stops there, and says so.
-  await expect(bar(page)).toContainText(
-    "Stopped: this recording can't play what follows exactly.",
-    { timeout: 10_000 },
-  );
-  expect((await mediaState(page)).state).toBe('paused');
+  await expect.poll(async () => (await mediaState(page)).state, { timeout: 10_000 }).toBe('paused');
+  await page.waitForTimeout(1000);
   expect(await highlights(page)).toEqual(['bismillah-67', 'ayah-67-1', 'ayah-67-2']);
-  // The range keeps what the listener chose to happen after it.
-  await openPlayer(page);
-  await expect(section.getByRole('radio', { name: 'Play what follows' })).toBeChecked();
 });

@@ -86,7 +86,7 @@ function Tafsir({ surah, text, surahName, ayah, onNavigate, onClose }: TafsirPro
           <p lang="ar" dir="rtl" className="quran-text">
             <AyahText text={text ?? ''} />
             {' '}
-            <span aria-hidden="true" className="whitespace-nowrap">
+            <span aria-hidden="true" className="ayah-end whitespace-nowrap">
               {`۝${mushafNumber(ayah)}`}
             </span>
           </p>

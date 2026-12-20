@@ -207,8 +207,9 @@ test.describe('a range across Surahs and divisions', () => {
     await expect(rangeEnd(page, 'from').getByLabel('Page')).toHaveValue('554');
     await expect(rangeEnd(page, 'to').getByLabel('Page')).toHaveValue('554');
     await expect(rangeSection(page)).toContainText(`${span([62, 9], [63, 4])} · 7 Ayahs`);
-    await expect(rangeSection(page).getByRole('radio', { name: 'Stop' })).toBeChecked();
-    await rangeSection(page).getByRole('button', { name: 'Play range', exact: true }).click();
+    // The bar's own Play plays it (the owner's tenth pass: no "Play range").
+    await expect(rangePlay(page)).toHaveAccessibleName(span([62, 9], [63, 4], 'en', 'playSpan'));
+    await rangePlay(page).click();
     await expectHighlights(page, ['ayah-62-9', 'ayah-62-10']);
 
     // Al-Jumu'ah's last Ayah plays to the end of its file; then Al-Munafiqun opens with it.
@@ -270,8 +271,11 @@ test.describe('a range across Surahs and divisions', () => {
     const juz = `${span([1, 1], [2, 141])} · 148 Ayahs`;
     await expect(section).toContainText(juz);
     await expect(section.getByRole('status')).toHaveText(juz);
-    const play = section.getByRole('button', { name: 'Play range', exact: true });
-    await expect(play).toHaveAccessibleDescription(juz);
+    // The bar's Play names what it plays.
+    const play = bar(page)
+      .locator('[data-player-main]')
+      .getByRole('button', { name: /^Play(?!er)/ });
+    await expect(play).toHaveAccessibleName(span([1, 1], [2, 141], 'en', 'playSpan'));
     // Back in Ayahs, across Surahs: from Al-Baqara 1 to the end of the Juz'.
     await division.selectOption('ayah');
     await expect(to.getByLabel('Surah')).toHaveValue('2');
@@ -286,7 +290,11 @@ test.describe('a range across Surahs and divisions', () => {
     await to.getByLabel('Page').fill('1');
     await expect(section).toContainText(message('en', 'Range.order'));
     await expect(to.getByLabel('Page')).toHaveAttribute('aria-invalid', 'true');
-    await expect(play).toBeDisabled();
+    // Play then plays nothing, and says why.
+    await expect(play).toHaveAccessibleName('Play');
+    await play.click();
+    await expect(page.locator('[data-toast]')).toHaveText(message('en', 'Range.order'));
+    expect((await mediaState(page)).state).not.toBe('playing');
     await to.getByLabel('Page').fill('605');
     await expect(section).toContainText('Enter a number from 1 to 604.');
     await expect(to.getByLabel('Page')).toHaveAccessibleDescription(
@@ -297,7 +305,7 @@ test.describe('a range across Surahs and divisions', () => {
     await expect(from.getByLabel('Half Hizb')).toHaveValue('1');
     await to.getByLabel('Half Hizb').selectOption({ label: 'Second half of Hizb 1' });
     await expect(section).toContainText(span([1, 1], [2, 74]));
-    await expect(play).toBeEnabled();
+    await expect(play).toHaveAccessibleName(span([1, 1], [2, 74], 'en', 'playSpan'));
 
     // Back to where the reader is, in one press.
     await section.getByRole('button', { name: "Start from where I'm reading" }).click();
@@ -316,20 +324,23 @@ test.describe('a range across Surahs and divisions', () => {
     await expect(bar(page)).toContainText('Your range');
     await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
     const player = await openPlayer(page);
-    await expect(section.getByRole('radio', { name: 'Stop' })).toBeChecked();
-    // One place says what follows the range: the queue's own setting waits until it is more.
-    await expect(player.getByText('When the queue ends')).toHaveCount(0);
     await player.getByRole('button', { name: 'Queue', exact: true }).click();
     await expect(player.getByRole('listitem')).toHaveCount(3);
-    // While it plays, what happens after it is the player's: chosen here, the player follows.
-    await section.getByText('Repeat it', { exact: true }).click();
-    await expect(player.getByRole('button', { name: 'Repeat: this selection' })).toBeVisible();
-    await player.getByRole('button', { name: 'Repeat: this selection' }).click();
-    await expect(section.getByRole('radio', { name: 'Stop' })).toBeChecked();
-    // Added again, after what is queued.
-    await section.getByRole('button', { name: 'Add to queue' }).click();
-    await expect(player.getByRole('listitem')).toHaveCount(6);
-    await expect(player.getByText('When the queue ends')).toBeVisible();
+    // Two repeat counts, and none of the legacy choices (the owner's tenth pass).
+    for (const gone of [
+      'After the range',
+      'When the queue ends',
+      'Play what follows',
+      'Following verse by verse',
+      'Add to queue',
+      'Play range',
+    ]) {
+      await expect(player.getByText(gone)).toHaveCount(0);
+    }
+    await expect(player.getByRole('button', { name: /^Repeat:/ })).toHaveCount(0);
+    // Endless while it plays: which time through it this is shows beside it.
+    await section.getByLabel('Repeat range').selectOption('∞');
+    await expect(section).toContainText('Round 1');
     expect(problems).toEqual([]);
   });
 
@@ -345,12 +356,9 @@ test.describe('a range across Surahs and divisions', () => {
     await openPlayer(page, 'ar');
     await rangeDivision(page, 'ar').selectOption('half');
     await expect(rangeSection(page, 'ar')).toContainText(span([1, 1], [2, 43], 'ar'));
-    await expect(
-      rangeSection(page, 'ar').getByRole('button', {
-        name: message('ar', 'Range.play'),
-        exact: true,
-      }),
-    ).toBeEnabled();
+    await expect(rangePlay(page, 'ar')).toHaveAccessibleName(
+      span([1, 1], [2, 43], 'ar', 'playSpan'),
+    );
     await expectNoAxeViolations(page);
   });
 });

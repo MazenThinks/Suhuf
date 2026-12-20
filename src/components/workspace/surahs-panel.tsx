@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { SurahCalligraphy } from '@/components/quran/surah-banner';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SegmentedControl } from '@/components/ui/segmented';
@@ -100,6 +101,11 @@ function divisionHash(division: Division): string {
 // centred boxes would set the number above the writing.
 const rowClasses =
   'flex min-h-10 items-baseline gap-3 rounded-control px-3 py-1.5 transition-colors duration-150 hover:bg-paper-sunken aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
+/**
+ * A Surah's row: centred on its calligraphy, its focus ring drawn inside (the row is a contained
+ * box, globals.css .surah-row, which would clip one drawn outside).
+ */
+const surahRowClasses = `${rowClasses.replace('items-baseline', 'items-center')} focus-visible:-outline-offset-2`;
 
 /**
  * The workspace's Surahs panel (spec §4.1), in its column or its drawer: one search over four
@@ -147,7 +153,8 @@ export default function SurahsPanel({
     const list = listRef.current;
     const row = list?.querySelector<HTMLElement>('[aria-current]');
     if (!list || !row) return;
-    const top = row.offsetTop;
+    // Measured from the list (a Surah row is a contained box: offsetTop would be within its row).
+    const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
     if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = top - list.clientHeight / 3;
     }
@@ -188,39 +195,29 @@ export default function SurahsPanel({
   const surahList = (
     <ul>
       {visible.map((surah) => (
-        <li key={surah.number}>
+        // surah-row: drawn (and its calligraphy fetched) only near the list's visible part.
+        <li key={surah.number} className="surah-row">
           <Link
             href={`/quran/${surah.number}`}
             aria-current={surah.number === current ? 'page' : undefined}
             onClick={onNavigate}
-            className={rowClasses}
+            className={surahRowClasses}
           >
             <span className="w-7 shrink-0 text-center text-sm text-ink-muted tabular-nums">
               {number(surah.number)}
             </span>
+            {/* The Surah's title as its header draws it, compact (the owner's tenth pass): the
+                calligraphy is decoration, so the link is named by the text beside it. In Arabic
+                that text is for screen readers only; in English the English name shows first. */}
             {locale === 'ar' ? (
-              // Not truncated: the longest name is a fraction of the row, and clipping would cut
-              // the Thuluth's tails, which reach below a tight line.
-              <span className="flex-1 whitespace-nowrap font-surah text-2xl leading-tight">
-                {surah.name}
-              </span>
+              <span className="sr-only">{surah.name}</span>
             ) : (
-              // The English name, then " – " and the Arabic name in Thuluth (owner, 2026-12-20):
-              // the Arabic is decoration, hidden from screen readers so the link reads once.
-              <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                <span className="min-w-0 truncate">{surah.transliteration}</span>
-                <span aria-hidden="true" className="flex shrink-0 items-baseline gap-2 font-normal">
-                  <span className="text-ink-muted">–</span>
-                  <span
-                    lang="ar"
-                    dir="rtl"
-                    className="whitespace-nowrap font-surah text-2xl leading-tight"
-                  >
-                    {surah.name}
-                  </span>
-                </span>
-              </span>
+              <span className="min-w-0 truncate">{surah.transliteration}</span>
             )}
+            <span aria-hidden="true" className="surah-row-title">
+              {locale !== 'ar' && <span className="text-ink-muted">–</span>}
+              <SurahCalligraphy surah={surah.number} />
+            </span>
           </Link>
         </li>
       ))}

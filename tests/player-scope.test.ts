@@ -169,8 +169,8 @@ describe('the saved session', () => {
       volume: 1,
       muted: false,
       speed: 1,
-      repeat: 'surah' as const,
-      autoAdvance: true,
+      repeatRange: 3,
+      repeatVerse: Number.POSITIVE_INFINITY,
     };
     expect(sanitizeSession(JSON.parse(serializeSession(session)))).toEqual(session);
   });

@@ -776,8 +776,8 @@ test.describe('reader', () => {
  * which faces Chromium drew each Ayah's glyphs with (its DevTools protocol), light and dark. Every
  * glyph is DigitalKhatt New Madina's but for the two marks it lacks (U+06EA in 11:41, U+06EB in
  * 12:11), drawn with their letter in Scheherazade New; nothing falls to a system face; the text
- * runs right to left with no override; every Surah name is in the Thuluth face (Suhuf Surah Names,
- * a renamed subset of Layla Thuluth). These six Surahs hold all
+ * runs right to left with no override; every Surah name in a list is in the Thuluth face (Suhuf
+ * Surah Names, a renamed subset of Layla Thuluth). These six Surahs hold all
  * 70 characters of the text (tests/quran-typography.test.ts lists them); all 114 were checked the
  * same way when the audit was made.
  */
@@ -853,9 +853,12 @@ test.describe('the tashkeel, as the browser draws it', () => {
       }
       expect(characters.size).toBe(70);
 
-      // The Surah names in the Surahs column, all 114 (the titles where Surahs begin are the
-      // Complex's calligraphy, drawn, not set in a face).
-      await expect(page.locator('.workspace-column .font-surah')).toHaveCount(114);
+      // The Surah names in the Surah index, all 114 (the titles where Surahs begin, and in the
+      // Surahs column, are the Complex's calligraphy, drawn, not set in a face).
+      await page.goto('/ar/quran/surahs/');
+      await hydrated(page, INDEX_READY);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('main .font-surah')).toHaveCount(114);
       await page.evaluate(() => {
         for (const [i, name] of document.querySelectorAll('.font-surah').entries())
           name.setAttribute('data-name-check', String(i));

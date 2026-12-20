@@ -5,11 +5,8 @@ import {
   ArrowUp,
   Gauge,
   Info,
-  ListChecks,
   ListMusic,
   ListPlus,
-  Repeat,
-  Repeat1,
   SkipBack,
   StepBack,
   StepForward,
@@ -18,12 +15,10 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useId, useState } from 'react';
 import { Button, IconButton } from '@/components/ui/button';
-import { SegmentedControl } from '@/components/ui/segmented';
 import { cx } from '@/lib/cx';
 import { formatDuration, formatNumber } from '@/lib/format';
-import { REPEAT_MODES, type RepeatMode, SPEEDS } from '@/stores/player';
+import { SPEEDS } from '@/stores/player';
 
-export type { RepeatMode };
 /**
  * - available: published timings; per-ayah: one file per Ayah; from-start: timings in a VBR file,
  *   followed while it plays on from its start; lost: such a file after a move within it;
@@ -45,11 +40,12 @@ const icon = 'size-5';
  * The player's further controls (design system §5), revealed in place above the floating bar's own
  * row when it expands (PlayerBar; owner, 2026-12-18: no side panel). Top to bottom: why playback
  * stopped or failed (with Try again), the seek bar and times with "Ayah 3 of 30", the controls
- * (previous Surah, previous/next Ayah when the recording can be followed, speed, repeat, the queue,
- * the bookmark, stop), the queue under its button, the reciter (ReciterPicker: who recites, and in
- * which recording), the range (RangeEditor: from where to where the next recitation plays), then
- * what happens when the queue ends and the sync status, said plainly.
- * Play, pause, next Surah and the volume stay in the bar's own row.
+ * (previous Surah, previous/next Ayah when the recording can be followed, speed, the queue, the
+ * bookmark, stop), the queue under its button, the reciter (ReciterPicker: who recites, and in which
+ * recording), the range (RangeEditor: from where to where, and how many times, the range and each
+ * Ayah), then, only when the recitation can't be followed verse by verse, that state, said plainly,
+ * with what can be done (the owner's tenth pass: "Following verse by verse", "When the queue ends"
+ * and the repeat button are gone). Play, pause, next Surah and the volume stay in the bar's own row.
  *
  * Without handlers it is a static specimen (the design review page).
  */
@@ -60,13 +56,9 @@ export function PlayerControls({
   sync,
   ayahLabel,
   ranged = false,
-  partOfSelection = false,
-  notice,
   reciter,
   range,
   speed = 1,
-  repeat = 'off',
-  autoAdvance,
   error,
   queue,
   queueIndex = 0,
@@ -76,8 +68,6 @@ export function PlayerControls({
   onStepAyah,
   onStepSurah,
   onSpeed,
-  onRepeat,
-  onAutoAdvance,
   onRetry,
   onSwitchRecording,
   onRestart,
@@ -99,18 +89,11 @@ export function PlayerControls({
   ayahLabel?: string;
   /** The item is a range of Ayahs (a lost place then plays on to the Surah's end). */
   ranged?: boolean;
-  /** The item belongs to a selection (repeat then repeats the selection). */
-  partOfSelection?: boolean;
-  /** Why playback stopped, when it stopped by itself. */
-  notice?: string;
   /** Who recites (ReciterPicker), under the controls. */
   reciter?: ReactNode;
   /** The range (RangeEditor), under the reciter. */
   range?: ReactNode;
   speed?: number;
-  repeat?: RepeatMode;
-  /** When the queue ends: play what follows (true) or stop. Omitted: the setting is not shown. */
-  autoAdvance?: boolean;
   /** A message when the recording couldn't be played. */
   error?: string;
   queue?: QueueEntry[];
@@ -121,8 +104,6 @@ export function PlayerControls({
   onStepAyah?: (step: 1 | -1) => void;
   onStepSurah?: (step: 1 | -1) => void;
   onSpeed?: (speed: number) => void;
-  onRepeat?: (mode: RepeatMode) => void;
-  onAutoAdvance?: (on: boolean) => void;
   onRetry?: () => void;
   /** Spec §4.5: one press to a recording of the same Surah that can be followed. */
   onSwitchRecording?: () => void;
@@ -144,19 +125,12 @@ export function PlayerControls({
   const canStepAyah = sync === 'available' || sync === 'per-ayah';
   const positionLabel = formatDuration(position, locale);
   const durationLabel = formatDuration(duration, locale);
-  // Repeat-Ayah needs to know where each Ayah is.
-  const modes = REPEAT_MODES.filter((mode) => mode !== 'ayah' || canStepAyah || repeat === 'ayah');
-  const nextRepeat = modes[(modes.indexOf(repeat) + 1) % modes.length] ?? 'off';
-  const RepeatIcon = repeat === 'ayah' ? Repeat1 : Repeat;
   const playedShare = duration > 0 ? Math.min(1, position / duration) : 0;
   const bufferedShare = duration > 0 ? Math.min(1, (position + buffered) / duration) : 0;
 
   return (
-    <div className="space-y-3">
-      {notice && !error && (
-        <p className="rounded-control border border-rule bg-paper p-3 text-sm">{notice}</p>
-      )}
-
+    // data-sync: how the recitation is followed, for the tests (only its failures are said).
+    <div className="space-y-3" data-sync={sync}>
       {error && (
         <div className="flex flex-wrap items-center gap-3 rounded-control border border-rule bg-paper p-3 text-sm">
           <p className="flex-1">{error}</p>
@@ -248,18 +222,6 @@ export function PlayerControls({
               ))}
             </select>
           </label>
-          <IconButton
-            label={t('repeat', {
-              mode:
-                repeat === 'surah' && partOfSelection
-                  ? t('repeatSelection')
-                  : t(`repeatModes.${repeat}`),
-            })}
-            aria-pressed={repeat !== 'off'}
-            onClick={() => onRepeat?.(nextRepeat)}
-            className="aria-pressed:text-accent"
-            icon={<RepeatIcon aria-hidden="true" strokeWidth={1.5} className={icon} />}
-          />
           {queue && (
             <IconButton
               label={t('queue')}
@@ -350,51 +312,25 @@ export function PlayerControls({
 
       {range && <div className="border-t border-rule pt-3">{range}</div>}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-rule pt-3 text-sm text-ink-muted">
-        {autoAdvance !== undefined && (
-          <SegmentedControl<'stop' | 'continue'>
-            legend={t('scopeLegend')}
-            showLegend
-            name={`${id}-scope`}
-            value={autoAdvance ? 'continue' : 'stop'}
-            onChange={(value) => onAutoAdvance?.(value === 'continue')}
-            options={[
-              { value: 'stop', label: t('scopeStop') },
-              { value: 'continue', label: t('scopeContinue') },
-            ]}
-          />
-        )}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      {/* The honest "not available" states only (spec §4.5): followed verse by verse is the usual case. */}
+      {(sync === 'unavailable' || sync === 'lost') && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule pt-3 text-sm text-ink-muted">
           <p className="flex items-center gap-2">
-            {canStepAyah || sync === 'from-start' ? (
-              <ListChecks aria-hidden="true" strokeWidth={1.5} className={cx(icon, 'shrink-0')} />
-            ) : (
-              <Info aria-hidden="true" strokeWidth={1.5} className={cx(icon, 'shrink-0')} />
-            )}
-            {sync === 'available'
-              ? t('syncAvailable')
-              : sync === 'per-ayah'
-                ? t('syncPerAyah')
-                : sync === 'from-start'
-                  ? t('syncFromStart')
-                  : sync === 'lost'
-                    ? t(ranged ? 'syncLostRange' : 'syncLost')
-                    : sync === 'loading'
-                      ? t('syncLoading')
-                      : t('syncUnavailable')}
+            <Info aria-hidden="true" strokeWidth={1.5} className={cx(icon, 'shrink-0')} />
+            {sync === 'lost' ? t(ranged ? 'syncLostRange' : 'syncLost') : t('syncUnavailable')}
           </p>
           {sync === 'lost' && onRestart && (
             <Button variant="ghost" size="sm" onClick={onRestart}>
               {t('playFromStart')}
             </Button>
           )}
-          {(sync === 'unavailable' || sync === 'lost') && onSwitchRecording && (
+          {onSwitchRecording && (
             <Button variant="ghost" size="sm" onClick={onSwitchRecording}>
               {t('switchRecording')}
             </Button>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }

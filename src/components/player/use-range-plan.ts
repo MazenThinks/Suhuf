@@ -4,7 +4,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useShallow } from 'zustand/react/shallow';
 import { say } from '@/components/ui/toast';
 import type { Locale } from '@/i18n/routing';
-import type { WhenEnded } from '@/lib/audio/engine';
 import {
   itemRange,
   type RangeEnd,
@@ -20,7 +19,7 @@ import type { Recitation } from '@/lib/reciters';
 import type { Catalog } from '@/lib/use-catalog';
 import { currentItem, usePlayer, withEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
-import { setRangeEnding, setRangePlayed, useRange } from '@/stores/range';
+import { useRange } from '@/stores/range';
 import { useWorkspace } from '@/stores/workspace';
 
 /** What the player's range would play now, and with which recording (spec §4.4). */
@@ -41,14 +40,6 @@ export type RangePlan = {
   using: Recitation | null;
   /** The first part the listener's recording can't play exactly. */
   blocked: Segment | undefined;
-  /** The player's queue is this range, as it last played (nothing added, nothing moved). */
-  current: boolean;
-  /**
-   * What happens after it: while it plays, as the player is set (repeat, "When the queue ends");
-   * else as the listener chose; else a range they set plays once, and the reader's place plays on
-   * as the player is set.
-   */
-  ending: WhenEnded;
 };
 
 /**
@@ -57,7 +48,6 @@ export type RangePlan = {
  */
 export function useRangePlan(catalog: Catalog | null, fallback?: Place): RangePlan {
   const set = useRange((s) => s.set);
-  const chosenEnding = useRange((s) => s.ending);
   const place = useWorkspace((s) => s.place);
   // The Ayah being recited, only where no reader says where it is (it changes every Ayah).
   const playing = usePlayer(
@@ -68,11 +58,6 @@ export function useRangePlan(catalog: Catalog | null, fallback?: Place): RangePl
         : null;
     }),
   );
-  const live = usePlayer(
-    (s): WhenEnded => (s.repeat === 'surah' ? 'repeat' : s.autoAdvance ? 'continue' : 'stop'),
-  );
-  const played = useRange((s) => s.played);
-  const current = usePlayer((s) => played !== null && s.queue === played);
   const saved = usePreferences((s) => s.recitation);
   const here: Place | null = place
     ? [place.surah, place.ayah]
@@ -100,44 +85,37 @@ export function useRangePlan(catalog: Catalog | null, fallback?: Place): RangePl
     chosen,
     using,
     blocked,
-    current,
-    ending: current ? live : (chosenEnding ?? (set ? 'stop' : live)),
   };
 }
 
-/** What happens after the range; while it plays, the player follows the choice at once. */
-export function chooseEnding(plan: RangePlan, ending: WhenEnded) {
-  setRangeEnding(ending);
-  if (!plan.current) return;
-  withEngine((engine) => {
-    engine.setRepeat(ending === 'repeat' ? 'surah' : 'off');
-    if (ending !== 'repeat') engine.setAutoAdvance(ending === 'continue');
-  });
-}
+/** The queue items the range plays now; null when it can't (refused, or no recording can). */
+export const rangeItems = (plan: RangePlan) =>
+  plan.using && plan.selection ? selectionItems(plan.using, plan.selection) : null;
 
 /**
- * Playing the range, or adding it to the queue. Each says so when another recording recites it,
- * or when none can; false while the catalog loads (nothing happens yet).
+ * Playing the range: from its start, or (`at`) carrying on with the Ayah being recited when the
+ * range still holds it; `autoplay` false loads it paused. It says so when another recording recites
+ * it, or when none can; false while the catalog loads (nothing happens yet).
  */
 export function useRangeActions(plan: RangePlan) {
   const t = useTranslations('Range');
   const locale = useLocale() as Locale;
-  const run = (queue: boolean): boolean => {
-    const { chosen, using, selection, ending } = plan;
+  const play = (options: { at?: Place; autoplay?: boolean } = {}): boolean => {
+    const { chosen, using } = plan;
     if (!chosen) return false;
-    if (!using || !selection) {
+    // Its end before its start (a number out of range is never set): the range says so too.
+    if (!plan.selection) {
+      say(t('order'));
+      return true;
+    }
+    const items = rangeItems(plan);
+    if (!using || !items) {
       say(t('noRecording'));
       return true;
     }
-    const items = selectionItems(using, selection);
-    withEngine((engine) => {
-      if (queue) return engine.enqueueItems(items);
-      engine.playItems(items, ending);
-      setRangePlayed(items);
-    });
+    withEngine((engine) => engine.playItems(items, options));
     if (using !== chosen) say(t('other', { reciter: using.reciter[locale] }));
-    else if (queue) say(t('added'));
     return true;
   };
-  return { play: () => run(false), queue: () => run(true) };
+  return { play };
 }

@@ -219,7 +219,7 @@ function FlowText({ segment, current }: { segment: MushafSegment; current: Reade
                 <span
                   aria-hidden="true"
                   className={cx(
-                    'whitespace-nowrap transition-colors duration-200',
+                    'ayah-end whitespace-nowrap transition-colors duration-200',
                     isCurrent && 'text-accent',
                   )}
                 >
@@ -329,7 +329,7 @@ export function AyahFocus({
             >
               <AyahText text={text} />
               {' '}
-              <span aria-hidden="true" className="whitespace-nowrap">
+              <span aria-hidden="true" className="ayah-end whitespace-nowrap">
                 {ayahEnd(ayah)}
               </span>
             </p>

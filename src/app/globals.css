@@ -387,6 +387,29 @@ html[data-surahs-panel='closed'] .workspace-column[data-panel='surahs'] {
 }
 
 /*
+ * The Surahs panel's rows (components/workspace/surahs-panel.tsx; the owner's tenth pass): each
+ * Surah's title as its header draws it, compact. A row far from the list's visible part is not
+ * drawn, so its calligraphy is fetched only as the list nears it (114 masks, about 4 KB each);
+ * its height is kept meanwhile, so the list's length and scroll position don't change.
+ */
+.surah-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.75rem;
+}
+
+.surah-row-title {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+.surah-row-title .surah-calligraphy {
+  height: 2rem;
+}
+
+/*
  * English pages pair the English name with the calligraphy: "Surah Al-Faatiha – [calligraphy]"
  * inside the cartouche where there is room for both (from 576px, the end-pieces then no wider than
  * on a phone), the English name above the banner where there isn't.
@@ -471,6 +494,19 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   --font-surah: var(--font-face-surah), var(--font-face-ui-ar), sans-serif;
   /* The wordmark: always Amiri Quran, whatever the reader's Quran face. */
   --font-wordmark: var(--font-face-amiri), serif;
+}
+
+/*
+ * The end-of-Ayah sign and its number (۝١), where each Ayah ends and the next begins (design
+ * system §3.1; the owner's tenth pass): a little smaller than the text and in its muted ink, so
+ * the medallion marks the place without competing with the words. The Ayah being recited takes
+ * the accent (a utility, which this layer yields to). Muted ink keeps the number at AA contrast.
+ */
+@layer components {
+  .ayah-end {
+    font-size: 0.84em;
+    color: var(--ink-muted);
+  }
 }
 
 @layer base {

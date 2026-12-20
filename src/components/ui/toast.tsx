@@ -40,6 +40,7 @@ export function ToastRegion() {
   return (
     <div
       role="status"
+      data-toast
       className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4"
       style={{ bottom: 'calc(var(--player-height, 0px) + var(--tabbar-height) + 1.5rem)' }}
     >

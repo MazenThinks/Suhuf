@@ -11,8 +11,8 @@ import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
 import { focusInPlace } from '@/lib/focus';
-import { formatNumber } from '@/lib/format';
-import type { Recitation } from '@/lib/reciters';
+import { formatNumber, surahName } from '@/lib/format';
+import { coversSurah, type Recitation } from '@/lib/reciters';
 import {
   followingIn,
   preferredRecording,
@@ -20,6 +20,7 @@ import {
   type Sheikh,
   sheikhsOf,
 } from '@/lib/sheikhs';
+import { surahs } from '@/lib/surah-list';
 import { useCatalog } from '@/lib/use-catalog';
 import { usePreferences } from '@/stores/preferences';
 import { chooseRecitation } from '@/stores/workspace';
@@ -35,7 +36,8 @@ const FOLLOW_KEYS = {
  * pass, 2026-12-20, in place of the Reciters column) and on the Surah index. The Sheikh the reader
  * listens to, with a link to their page; the choice between their recordings of this Surah
  * (Murattal, Mujawwad…) and how the chosen one is followed; and behind "Change reciter", every
- * Sheikh by name, with a search. Without a Surah (the index), every Sheikh and all their
+ * Sheikh by name, with a search, the one chosen pinned first (the owner's tenth pass: all of them,
+ * those without this Surah marked so). Without a Surah (the index), every Sheikh and all their
  * recordings, the list open.
  *
  * The choice is saved on this device and is what the range plays; if this Surah is playing, it
@@ -58,36 +60,73 @@ export function ReciterPicker({ surah }: { surah: number | null }) {
   // it is open.
   const [choosing, setChoosing] = useState(surah === null);
 
-  const sheikhs = useMemo(
-    () => (catalog ? sheikhsOf(catalog.recitations, surah ?? undefined) : null),
-    [catalog, surah],
+  // Every Sheikh, for the list; and those with this Surah, with only their recordings of it.
+  const sheikhs = useMemo(() => (catalog ? sheikhsOf(catalog.recitations) : null), [catalog]);
+  const here = useMemo(
+    () => (catalog && surah !== null ? sheikhsOf(catalog.recitations, surah) : sheikhs),
+    [catalog, surah, sheikhs],
   );
+  const missing = useMemo(() => {
+    if (!sheikhs || !here || here === sheikhs) return undefined;
+    const has = new Set(here.map((s) => s.code));
+    return new Set(sheikhs.filter((s) => !has.has(s.code)).map((s) => s.code));
+  }, [sheikhs, here]);
+  // The recording chosen, and the one heard here: the same, unless it lacks this Surah.
+  const chosen = catalog ? catalog.resolveRecitation(saved) : null;
   const recitation = catalog ? catalog.recitationFor(saved, surah) : null;
-  const sheikh = recitation
-    ? (sheikhs?.find((s) => s.code === recitation.reciter.code) ?? null)
-    : null;
-  const names = useMemo(() => recordingNames(sheikh?.recordings ?? []), [sheikh]);
+  const sheikh = chosen ? (sheikhs?.find((s) => s.code === chosen.reciter.code) ?? null) : null;
+  const sheikhHere =
+    sheikh && recitation?.reciter.code === sheikh.code
+      ? (here?.find((s) => s.code === sheikh.code) ?? null)
+      : null;
+  const names = useMemo(() => recordingNames(sheikhHere?.recordings ?? []), [sheikhHere]);
 
-  if (!catalog || !sheikhs || !recitation) {
+  if (!catalog || !sheikhs || !recitation || !chosen) {
     return <SkeletonLines label={tStates('loading')} widths={['60%', '100%']} />;
   }
 
   const nameOf = (s: { ar: string; en: string }) => (locale === 'ar' ? s.ar : s.en);
-  const following = surah !== null ? followingIn(recitation, surah) : null;
+  const meta = surah !== null ? surahs[surah - 1] : undefined;
+  /** "{Sheikh} has no recording of Surah X, so {other} recites it here." */
+  const notHere = (who: { ar: string; en: string }) =>
+    meta
+      ? t('reciterNotHere', {
+          reciter: nameOf(who),
+          surah: surahName(meta, locale),
+          other: recitation.reciter[locale],
+        })
+      : '';
+  const following = surah !== null && sheikhHere ? followingIn(recitation, surah) : null;
   const choose = (next: Recitation) => chooseRecitation(next, surah);
 
   const pick = (picked: Sheikh) => {
     const next =
       surah === null
         ? (picked.recordings.find((r) => r.style === recitation.style) ?? picked.recordings[0])
-        : preferredRecording(picked, surah, recitation.style);
+        : (preferredRecording(picked, surah, recitation.style) ??
+          picked.recordings.find((r) => r.style === recitation.style) ??
+          picked.recordings[0]);
     if (!next) return;
     choose(next);
-    say(t('reciterChosen', { reciter: nameOf(picked) }));
+    // Chosen for every Surah they recite; where they don't, said so (another recites it here).
+    const absent = surah !== null && !coversSurah(next, surah);
+    say(
+      absent && meta
+        ? t('reciterNotHere', {
+            reciter: nameOf(picked),
+            surah: surahName(meta, locale),
+            other: catalog.recitationFor(next.code, surah).reciter[locale],
+          })
+        : t('reciterChosen', { reciter: nameOf(picked) }),
+    );
     // In a Surah the list closes again; focus goes to the recording to choose, if there is one,
     // else back to the button that opened the list.
     if (surah !== null) setChoosing(false);
-    if (picked.recordings.length > 1) {
+    const choices =
+      surah === null
+        ? picked.recordings
+        : (here?.find((s) => s.code === picked.code)?.recordings ?? []);
+    if (choices.length > 1) {
       requestAnimationFrame(() =>
         focusInPlace(recordingRef.current?.querySelector<HTMLInputElement>('input:checked')),
       );
@@ -151,17 +190,21 @@ export function ReciterPicker({ surah }: { surah: number | null }) {
           </div>
         </div>
       )}
-      {sheikh && sheikh.recordings.length > 1 && (
+      {/* Chosen, without this Surah: who recites it here instead. */}
+      {sheikh && !sheikhHere && surah !== null && (
+        <p className="text-sm text-ink-muted">{notHere(sheikh)}</p>
+      )}
+      {sheikhHere && sheikhHere.recordings.length > 1 && (
         <div ref={recordingRef}>
           <SegmentedControl<string>
             legend={tReader('recordingLegend')}
             name={`${id}-recording`}
             value={recitation.code}
             onChange={(code) => {
-              const next = sheikh.recordings.find((r) => r.code === code);
+              const next = sheikhHere.recordings.find((r) => r.code === code);
               if (next) choose(next);
             }}
-            options={sheikh.recordings.map((r) => {
+            options={sheikhHere.recordings.map((r) => {
               const name = names.get(r.code);
               const style = tReader(`styles.${r.style}`);
               return {
@@ -191,6 +234,7 @@ export function ReciterPicker({ surah }: { surah: number | null }) {
           <SheikhList
             sheikhs={sheikhs}
             current={sheikh?.code ?? null}
+            missing={missing}
             onPick={pick}
             searchRef={searchRef}
           />

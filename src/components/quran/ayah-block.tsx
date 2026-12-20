@@ -48,7 +48,7 @@ export function AyahBlock({
         <AyahText text={text} />
         {/* A no-break space keeps the end-of-Ayah sign on the line of the Ayah's last word. */}
         {' '}
-        <span aria-hidden="true" className="whitespace-nowrap">
+        <span aria-hidden="true" className="ayah-end whitespace-nowrap">
           {`۝${mushafNumber(number)}`}
         </span>
       </p>

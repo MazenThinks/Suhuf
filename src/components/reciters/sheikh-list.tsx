@@ -1,6 +1,5 @@
 'use client';
 
-import featuredFile from '@content/featured.json';
 import { Check, Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -25,28 +24,29 @@ import {
 } from '@/lib/reciter-search';
 import type { Sheikh } from '@/lib/sheikhs';
 
-const featured: readonly string[] = (featuredFile as { reciters: string[] }).reciters;
-
 /**
  * Choosing a reciter (spec §4.3): Sheikhs by name only, never one entry per recording. A search
- * field, then the featured Sheikhs and every Sheikh in sections by first letter, each by name alone
- * (the choice between a Sheikh's recordings comes once the Sheikh is chosen).
- * The list scrolls inside its container; the search stays above it.
+ * field, then the Sheikh chosen now, pinned, and every Sheikh in sections by first letter, each by
+ * name alone (the choice between a Sheikh's recordings comes once the Sheikh is chosen). Every
+ * Sheikh is listed (the owner's tenth pass): one without a recording of the Surah being read says
+ * so under their name. The list scrolls inside its container; the search stays above it.
  */
 export function SheikhList({
   sheikhs,
   current,
+  missing,
   onPick,
   searchRef,
 }: {
   sheikhs: readonly Sheikh[];
   /** The Sheikh chosen now (reciter code). */
   current: string | null;
+  /** Sheikhs with no recording of the Surah being read (reciter codes). */
+  missing?: ReadonlySet<string>;
   onPick: (sheikh: Sheikh) => void;
   searchRef: RefObject<HTMLInputElement | null>;
 }) {
   const tReciters = useTranslations('Reciters');
-  const tHome = useTranslations('Home');
   const locale = useLocale() as Locale;
   const id = useId();
   const [query, setQuery] = useState('');
@@ -62,17 +62,16 @@ export function SheikhList({
   );
   const sections = useMemo(() => {
     if (parsed) return [];
-    const byCode = new Map(sheikhs.map((s) => [s.code, s]));
-    const top = featured.map((code) => byCode.get(code)).filter((s): s is Sheikh => Boolean(s));
+    const chosen = sheikhs.find((s) => s.code === current);
     return [
-      ...(top.length ? [{ key: 'featured', title: tHome('featuredTitle'), sheikhs: top }] : []),
+      ...(chosen ? [{ key: 'selected', title: tReciters('selected'), sheikhs: [chosen] }] : []),
       ...groupByInitial(sheikhs, locale).map((group) => ({
         key: `letter-${group.initial}`,
         title: group.initial,
         sheikhs: group.reciters,
       })),
     ];
-  }, [sheikhs, parsed, locale, tHome]);
+  }, [sheikhs, parsed, locale, current, tReciters]);
 
   // One stop for the Tab key: the option last moved to (else the chosen Sheikh, else the first);
   // the arrow keys move between options (lib: keyboard pattern of a listbox).
@@ -150,12 +149,16 @@ export function SheikhList({
     const isCurrent = sheikh.code === current;
     const option = optionId(section, sheikh.code);
     const name = locale === 'ar' ? sheikh.ar : sheikh.en;
+    const absent = missing?.has(sheikh.code) ?? false;
     return (
       <div
         key={option}
         id={option}
         role="option"
         aria-selected={isCurrent}
+        // Named by the Sheikh alone; the note under the name is its description.
+        aria-label={absent ? name : undefined}
+        aria-describedby={absent ? `${option}-note` : undefined}
         tabIndex={option === tabStop ? 0 : -1}
         data-name={name}
         onClick={() => {
@@ -172,8 +175,15 @@ export function SheikhList({
         onFocus={() => setActive(option)}
         className="group flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-control px-3 py-1.5 text-start transition-colors duration-150 hover:bg-paper-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-selected:bg-accent-soft"
       >
-        <span className="min-w-0 flex-1 group-aria-selected:font-semibold">
-          {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
+        <span className="min-w-0 flex-1">
+          <span className="block group-aria-selected:font-semibold">
+            {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}
+          </span>
+          {absent && (
+            <span id={`${option}-note`} className="block text-xs text-ink-muted">
+              {tReciters('notInSurah')}
+            </span>
+          )}
         </span>
         {isCurrent && (
           <Check aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 text-accent" />

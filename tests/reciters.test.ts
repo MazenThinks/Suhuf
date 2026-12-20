@@ -158,10 +158,42 @@ describe('saved player session', () => {
       volume: 0.6,
       muted: false,
       speed: 1.25,
-      repeat: 'surah' as const,
-      autoAdvance: false,
+      repeatRange: Number.POSITIVE_INFINITY,
+      repeatVerse: 9,
     };
     expect(sanitizeSession(JSON.parse(serializeSession(session)))).toEqual(session);
+  });
+
+  it('keeps the repeat counts, 1 to 9 or endless (saved as 0)', () => {
+    const saved = JSON.parse(
+      serializeSession({
+        queue: [item],
+        index: 0,
+        position: 0,
+        ayah: null,
+        volume: 1,
+        muted: false,
+        speed: 1,
+        repeatRange: Number.POSITIVE_INFINITY,
+        repeatVerse: 4,
+      }),
+    );
+    expect(saved.repeatRange).toBe(0);
+    expect(saved.repeatVerse).toBe(4);
+    const session = sanitizeSession(saved);
+    expect(session.repeatRange).toBe(Number.POSITIVE_INFINITY);
+    expect(session.repeatVerse).toBe(4);
+    // A session saved before the counts (repeat, autoAdvance) plays each once.
+    const before = sanitizeSession({
+      v: 1,
+      queue: [item],
+      index: 0,
+      repeat: 'surah',
+      autoAdvance: true,
+    });
+    expect(before.repeatRange).toBe(1);
+    expect(before.repeatVerse).toBe(1);
+    expect('repeat' in before).toBe(false);
   });
 
   it('keeps the VBR mark of a saved recording', () => {
@@ -184,7 +216,8 @@ describe('saved player session', () => {
       position: -3,
       volume: 4,
       speed: 3,
-      repeat: 'forever',
+      repeatRange: 10,
+      repeatVerse: -1,
     };
     const session = sanitizeSession(bad);
     expect(session.queue).toEqual([item]);
@@ -192,7 +225,8 @@ describe('saved player session', () => {
     expect(session.position).toBe(0);
     expect(session.volume).toBe(1);
     expect(session.speed).toBe(1);
-    expect(session.repeat).toBe('off');
+    expect(session.repeatRange).toBe(1);
+    expect(session.repeatVerse).toBe(1);
     for (const value of [null, 'x', 42, { v: 2, queue: [item] }]) {
       expect(sanitizeSession(value).queue).toEqual([]);
     }

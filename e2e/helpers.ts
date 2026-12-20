@@ -69,8 +69,8 @@ export const rangePlay = (page: Page, locale: 'en' | 'ar' = 'en') =>
 /**
  * Plays a Surah whole, as a reader does at its start: the reader's place is its first Ayah, so the
  * player's range (until the listener sets one) is the Surah, and the idle bar's play button plays
- * it. The reader must be at the Surah's start (its route opens there). What follows it is as the
- * player is set (on to the next Surah by default), until the listener chooses otherwise.
+ * it. The reader must be at the Surah's start (its route opens there). At its end the player stops
+ * (Repeat range 1, the default), and the bar's Next Surah plays what follows.
  */
 export async function playSurah(page: Page, surah: number, locale: 'en' | 'ar' = 'en') {
   const count = (surahs[surah - 1] as SurahMeta).ayahCount;
