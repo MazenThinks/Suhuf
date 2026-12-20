@@ -20,7 +20,8 @@ export type TextSegment = {
   keep: boolean;
 };
 
-export function lineBreakSegments(text: string): TextSegment[] {
+/** The text's tokens, each sign with the word it belongs to. */
+function tokenGroups(text: string): string[][] {
   const groups: string[][] = [];
   for (const token of text.split(' ')) {
     const last = groups.at(-1);
@@ -35,6 +36,25 @@ export function lineBreakSegments(text: string): TextSegment[] {
       groups.push([token]);
     }
   }
+  return groups;
+}
+
+/**
+ * Each word, with the signs kept on its line (keep: true when there are any), at its offset; the
+ * groups, joined by single spaces, are the input string, character for character.
+ */
+export function wordGroups(text: string): TextSegment[] {
+  let offset = 0;
+  return tokenGroups(text).map((group) => {
+    const joined = group.join(' ');
+    const segment = { start: offset, text: joined, keep: group.length > 1 };
+    offset += joined.length + 1;
+    return segment;
+  });
+}
+
+export function lineBreakSegments(text: string): TextSegment[] {
+  const groups = tokenGroups(text);
   const segments: TextSegment[] = [];
   let plain = '';
   let offset = 0;

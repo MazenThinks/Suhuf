@@ -809,7 +809,7 @@ test.describe('the tashkeel, as the browser draws it', () => {
           const { attributes } = await cdp.send('DOM.getAttributes', { nodeId });
           const mark = attributes[attributes.indexOf(attribute) + 1] ?? '';
           const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-          faces[mark] = {};
+          faces[mark] ??= {};
           for (const font of fonts) {
             const family = font.isCustomFont ? font.familyName : `${font.familyName} (system)`;
             faces[mark][family] = (faces[mark][family] ?? 0) + font.glyphCount;
@@ -825,10 +825,17 @@ test.describe('the tashkeel, as the browser draws it', () => {
         await page.evaluate(() => document.fonts.ready);
         const count = quran.surahs[surah - 1]?.length ?? 0;
         // Each Ayah's span (its screen-reader number is positioned out of the line, so not
-        // counted), and the Bismillah heading split from Ayah 1.
+        // counted), and the Bismillah heading split from Ayah 1. Mushaf flow sets each word in a
+        // span of its own (data-w), deeper than Chromium reports a node's fonts: the words are
+        // marked as their Ayah too, and an Ayah's faces are those of all its marked nodes.
         const marked = await page.evaluate((surah) => {
           const spans = [...document.querySelectorAll(`[id^="ayah-${surah}-"]`)];
-          for (const span of spans) span.setAttribute('data-face-check', span.id.slice(5));
+          for (const span of spans) {
+            span.setAttribute('data-face-check', span.id.slice(5));
+            for (const word of span.querySelectorAll('[data-w]')) {
+              word.setAttribute('data-face-check', span.id.slice(5));
+            }
+          }
           document
             .getElementById(`bismillah-${surah}`)
             ?.setAttribute('data-face-check', 'bismillah');

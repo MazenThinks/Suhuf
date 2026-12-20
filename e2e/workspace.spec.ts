@@ -1,7 +1,15 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
-import { bar, hydrated, message, reciterPicker, savePreferences, toolbar } from './helpers';
+import {
+  bar,
+  hydrated,
+  message,
+  reciterDropdown,
+  reciterPicker,
+  savePreferences,
+  toolbar,
+} from './helpers';
 import { mockSources } from './mock-sources';
 
 /**
@@ -64,6 +72,21 @@ test.describe('wide screens', () => {
     await surahs(page).getByRole('radio', { name: 'All' }).check({ force: true });
     await surahs(page).getByRole('radio', { name: 'Hizb' }).check({ force: true });
     await expect(surahs(page).getByRole('status')).toHaveText('120 shown');
+    // Every list draws its Surahs one way (the owner's eleventh pass): the header's calligraphy,
+    // the same size in every row, never a font.
+    const hizb = surahs(page).locator('li.surah-row');
+    await expect(hizb.first().locator('[aria-hidden="true"] .surah-calligraphy')).toHaveCSS(
+      'mask-image',
+      /\/surah-names\/001\.svg/,
+    );
+    await expect(hizb.first()).toContainText('Al-Faatiha');
+    await expect(surahs(page).locator('.font-surah')).toHaveCount(0);
+    const titleHeights = await surahs(page)
+      .locator('.surah-calligraphy')
+      .evaluateAll((titles) => [
+        ...new Set(titles.slice(0, 8).map((title) => title.getBoundingClientRect().height)),
+      ]);
+    expect(titleHeights).toHaveLength(1);
     await surahs(page).getByRole('radio', { name: 'Surahs' }).check({ force: true });
 
     // Moving to another Surah: the column stays (same element, same scroll), the mark moves.
@@ -165,8 +188,12 @@ test.describe('wide screens', () => {
     await page.goto('/en/quran/112/');
     await hydrated(page);
     const picker = await reciterPicker(page);
-    const change = picker.getByRole('button', { name: 'Change reciter' });
+    // A dropdown showing who recites now (the owner's eleventh pass).
+    const change = reciterDropdown(picker);
+    await expect(change).toHaveAccessibleName('Your reciter Mishary Alafasi');
+    await expect(change).toHaveAttribute('aria-expanded', 'false');
     await change.click();
+    await expect(change).toHaveAttribute('aria-expanded', 'true');
     // Opened from the keyboard or a mouse, the search takes focus.
     await expect(picker.getByRole('searchbox')).toBeFocused();
     const list = picker.getByRole('listbox', { name: 'Reciters by name' });
@@ -182,9 +209,12 @@ test.describe('wide screens', () => {
     await page.keyboard.press('ArrowDown');
     await expect(focused).toHaveAttribute('aria-selected', 'true');
     await expect(focused).toContainText('Mishary Alafasi');
-    // Then the first name under A: the Sheikh chosen is pinned above the letters.
+    // Then the featured Sheikhs (content/featured.json), pinned under the one chosen, above the
+    // letters.
+    await expect(list.getByRole('group', { name: 'Featured' })).toBeVisible();
     await page.keyboard.press('ArrowDown');
-    await expect(focused).toContainText('Abdelbari Al-Toubayti');
+    await expect(focused).toContainText('Abdulbasit Abdulsamad');
+    await expect(list.getByRole('group', { name: 'Featured' }).getByRole('option')).toHaveCount(7);
     await page.keyboard.press('End');
     await expect(focused).toContainText('Zaki Daghistani');
     await page.keyboard.press('Home');
@@ -208,6 +238,7 @@ test.describe('wide screens', () => {
     // bar stays open around it.
     await expect(list).toHaveCount(0);
     await expect(change).toBeFocused();
+    await expect(change).toHaveAccessibleName('Your reciter Saad Al-Ghamdi');
     await expect(bar(page)).toHaveAttribute('data-player-expanded', '');
     // What the bar's play button plays is now recited by the Sheikh chosen.
     await expect(bar(page).locator('[data-player-main]')).toContainText('Saad Al-Ghamdi');
@@ -215,6 +246,16 @@ test.describe('wide screens', () => {
     await expect(list.getByRole('option', { selected: true }).first()).toContainText(
       'Saad Al-Ghamdi',
     );
+    // Escape closes the dropdown alone: focus back on its button, the bar still open.
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+    await expect(change).toBeFocused();
+    await expect(bar(page)).toHaveAttribute('data-player-expanded', '');
+    // A press outside the dropdown (in the bar) closes it too.
+    await change.click();
+    await expect(list).toBeVisible();
+    await bar(page).getByRole('heading', { name: 'Range', exact: true }).click();
+    await expect(list).toHaveCount(0);
     expect(problems).toEqual([]);
   });
 
@@ -227,7 +268,10 @@ test.describe('wide screens', () => {
     await page.goto('/ar/quran/112/');
     await hydrated(page);
     let picker = await reciterPicker(page, 'ar');
-    await picker.getByRole('button', { name: message('ar', 'Workspace.changeReciter') }).click();
+    await expect(reciterDropdown(picker, 'ar')).toHaveAccessibleName(
+      'القارئ المختار مشاري العفاسي',
+    );
+    await reciterDropdown(picker, 'ar').click();
     await expect(picker.getByRole('listbox')).toContainText('مشاري العفاسي');
     await expect(picker).not.toContainText('Mishary');
     // In Arabic the calligraphy is the row's only visible name: the link is named in text for
@@ -242,7 +286,7 @@ test.describe('wide screens', () => {
     await page.goto('/en/quran/112/');
     await hydrated(page);
     picker = await reciterPicker(page);
-    await picker.getByRole('button', { name: 'Change reciter' }).click();
+    await reciterDropdown(picker).click();
     await expect(picker.getByRole('listbox')).toContainText('Mishary Alafasi');
     await expect(picker).not.toContainText('مشاري');
     // The calligraphy beside an English Surah name is decoration, not a second label: hidden from
@@ -272,9 +316,7 @@ test.describe('wide screens', () => {
         }, colorScheme);
         // The bar expanded with the reciter list open, so they are checked too.
         const picker = await reciterPicker(page, locale);
-        await picker
-          .getByRole('button', { name: message(locale, 'Workspace.changeReciter') })
-          .click();
+        await reciterDropdown(picker, locale).click();
         await expect(picker.getByRole('searchbox')).toBeVisible();
         await expect(surahs(page).getByRole('searchbox')).toBeVisible();
         await expectNoAxeViolations(page);
@@ -365,7 +407,7 @@ test.describe('phones and tablets', () => {
       await expect(picker).toContainText('Mishary Alafasi');
 
       // A tap opens the list without the phone's keyboard: the search is not focused.
-      const change = picker.getByRole('button', { name: 'Change reciter' });
+      const change = reciterDropdown(picker);
       await change.tap();
       await expect(picker.getByRole('searchbox')).not.toBeFocused();
       await picker.getByRole('searchbox').fill('saad');

@@ -121,7 +121,7 @@ function Column({
       className={cx(
         // Docked to the window's edge, below the pinned header, down to the bottom: the floating
         // player, centered and at most 640px wide, never reaches the outer tracks.
-        'workspace-column hidden border-rule bg-paper xl:sticky xl:top-(--header-height) xl:row-start-1 xl:flex xl:h-[calc(100dvh-var(--header-height))] xl:flex-col',
+        'workspace-column follows-header hidden border-rule bg-paper xl:sticky xl:top-(--header-shown) xl:row-start-1 xl:flex xl:h-[calc(100dvh-var(--header-shown))] xl:flex-col',
         // 320px: room for the controls and names (2026-12-18).
         'xl:col-start-1 xl:w-80 xl:justify-self-start xl:border-e',
       )}

@@ -41,11 +41,10 @@ const HOVER_CLOSE_MS = 400;
  * (the speed) keeps it open while its list is open.
  *
  * Quiet (owner, 2026-12-18): while a recitation plays, the folded bar recedes into a plain strip
- * (the progress line, the Surah in muted text, a quiet pause button, the pill narrowed to a capsule
- * and without its shadow) until a pointer rests on it, a tap lands on it or focus enters it (the
- * `quiet` variant, globals.css). Its row's height never changes, and it floats, so the page never
- * moves. Faded controls stay in the accessibility tree, and the reciter line stays for screen
- * readers.
+ * (the progress line, the Surah in muted text with who recites it under it, a quiet pause button,
+ * the pill narrowed to a capsule and without its shadow) until a pointer rests on it, a tap lands
+ * on it or focus enters it (the `quiet` variant, globals.css). Its row's height never changes, and
+ * it floats, so the page never moves. Faded controls stay in the accessibility tree.
  *
  * Idle (the owner's sixth pass, 2026-12-18): on a reading page before anything has played, the bar
  * is already there, quiet, so the range (RangeEditor) is one hover away; its play button plays the
@@ -74,6 +73,7 @@ export function PlayerBar({
   ref,
 }: {
   title: string;
+  /** Under the title, folded or not: who recites first (the owner's eleventh pass). */
   subtitle: string;
   playing: boolean;
   /** Loading or buffering. */
@@ -136,8 +136,10 @@ export function PlayerBar({
   const onFocus = (event: FocusEvent) => {
     const target = event.target as Element;
     if (target.matches('select')) setChoosing(true);
-    // Keyboard focus opens it; a mouse press on a button inside leaves that to the pointer.
-    if (!dismissed.current && target.matches(':focus-visible, select, input')) setFocused(true);
+    // Keyboard focus (or a field to type in) holds it open; focus moved inside by a mouse press,
+    // or by a choice made with one, leaves that to the pointer again, so it folds once the pointer
+    // leaves (the owner's eleventh pass: it no longer stays open after a reciter is picked).
+    if (!dismissed.current) setFocused(target.matches(':focus-visible, select, input'));
   };
   const onBlur = (event: FocusEvent) => {
     if ((event.target as Element).matches('select')) setChoosing(false);
@@ -238,7 +240,9 @@ export function PlayerBar({
           <span className="block truncate font-semibold quiet:font-normal quiet:text-ink-muted">
             {title}
           </span>
-          <span className="block truncate text-sm text-ink-muted quiet:sr-only">{subtitle}</span>
+          {/* Who recites, under the Surah's name, folded or not (the owner's eleventh pass); in the
+              quiet strip a size smaller. */}
+          <span className="block truncate text-sm text-ink-muted quiet:text-xs">{subtitle}</span>
         </button>
         {volume && <div className={cx('hidden md:flex', fades)}>{volume}</div>}
         <div dir="ltr" className="flex items-center gap-1">
@@ -286,7 +290,10 @@ export function PlayerBar({
           )}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="max-h-[min(70dvh,36rem)] overflow-y-auto px-4 pt-4 pb-1 sm:px-5">
+            <div
+              data-scroll-area
+              className="max-h-[min(70dvh,36rem)] overflow-y-auto overscroll-contain px-4 pt-4 pb-1 sm:px-5"
+            >
               {more}
             </div>
           </div>

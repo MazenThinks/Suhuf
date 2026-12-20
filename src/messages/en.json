@@ -261,9 +261,7 @@
     "followExact": "Followed verse by verse.",
     "followStart": "Followed verse by verse while it plays from the start; not after moving within it.",
     "followNone": "Not followed verse by verse in this Surah: it plays without highlighting.",
-    "stepPaused": "The recitation is paused. Play in the toolbar starts from this Ayah.",
-    "pauseRecitation": "Pause the recitation",
-    "resumeRecitation": "Resume the recitation",
+    "stepPaused": "The recitation is paused: this recording can’t go straight to this Ayah. Play in the player resumes where it stopped.",
     "showTranslation": "Show the translation",
     "pagesError": "These pages couldn't be loaded. Check the connection and try again."
   },
@@ -354,6 +352,7 @@
     "surahLinksHint": "A Surah's name opens it in the Quran, recited in this recording.",
     "listLabel": "Reciters by name",
     "selected": "Selected",
+    "featured": "Featured",
     "notInSurah": "No recording of this Surah",
     "listKeys": "In the list, the arrow keys move from reciter to reciter, a letter goes to the names that begin with it, and Enter chooses."
   },
@@ -449,7 +448,6 @@
     "reciterChosen": "Now recited by {reciter}",
     "reciterNotHere": "{reciter} has no recording of Surah {surah}, so {other} recites it here.",
     "reciterPage": "Reciter's page",
-    "changeReciter": "Change reciter",
     "allReciters": "All reciters",
     "tabsLegend": "Find by",
     "tabs": {

@@ -96,16 +96,28 @@ function divisionHash(division: Division): string {
     : `ayah-${division.start[0]}-${division.start[1]}`;
 }
 
-// 40px rows at least; the marked row also reads in semibold, so it never depends on color alone.
-// Everything in a row sits on one baseline: a Thuluth name's line is taller than the number's, and
-// centred boxes would set the number above the writing.
-const rowClasses =
-  'flex min-h-10 items-baseline gap-3 rounded-control px-3 py-1.5 transition-colors duration-150 hover:bg-paper-sunken aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
 /**
- * A Surah's row: centred on its calligraphy, its focus ring drawn inside (the row is a contained
- * box, globals.css .surah-row, which would clip one drawn outside).
+ * Every row of every list (Surahs, Juz', Hizb, pages): at least 40px, centred on the Surah's
+ * calligraphy, its focus ring drawn inside (the row is a contained box, globals.css .surah-row,
+ * which would clip one drawn outside). The marked row also reads in semibold, so it never depends
+ * on color alone.
  */
-const surahRowClasses = `${rowClasses.replace('items-baseline', 'items-center')} focus-visible:-outline-offset-2`;
+const surahRowClasses =
+  'flex min-h-10 items-center gap-3 rounded-control px-3 py-1.5 transition-colors duration-150 hover:bg-paper-sunken focus-visible:-outline-offset-2 aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
+
+/**
+ * A Surah's title in a row, as its header draws it, compact (the owner's tenth and eleventh
+ * passes): the King Fahd Complex's calligraphy, after an en dash in English (the English name
+ * comes first). One scheme in every list of the panel; decoration, hidden from screen readers.
+ */
+function RowTitle({ surah, english }: { surah: number; english: boolean }) {
+  return (
+    <span aria-hidden="true" className="surah-row-title">
+      {english && <span className="text-ink-muted">–</span>}
+      <SurahCalligraphy surah={surah} />
+    </span>
+  );
+}
 
 /**
  * The workspace's Surahs panel (spec §4.1), in its column or its drawer: one search over four
@@ -206,18 +218,14 @@ export default function SurahsPanel({
             <span className="w-7 shrink-0 text-center text-sm text-ink-muted tabular-nums">
               {number(surah.number)}
             </span>
-            {/* The Surah's title as its header draws it, compact (the owner's tenth pass): the
-                calligraphy is decoration, so the link is named by the text beside it. In Arabic
-                that text is for screen readers only; in English the English name shows first. */}
+            {/* The calligraphy is decoration, so the link is named by the text beside it: in
+                Arabic for screen readers only; in English the English name, shown first. */}
             {locale === 'ar' ? (
               <span className="sr-only">{surah.name}</span>
             ) : (
               <span className="min-w-0 truncate">{surah.transliteration}</span>
             )}
-            <span aria-hidden="true" className="surah-row-title">
-              {locale !== 'ar' && <span className="text-ink-muted">–</span>}
-              <SurahCalligraphy surah={surah.number} />
-            </span>
+            <RowTitle surah={surah.number} english={locale !== 'ar'} />
           </Link>
         </li>
       ))}
@@ -251,12 +259,12 @@ export default function SurahsPanel({
       );
     }
     return (
-      <li key={d.n}>
+      <li key={d.n} className="surah-row">
         <Link
           href={`/quran/${surah}/#${hash}`}
           aria-current={hereIn === d.n ? 'location' : undefined}
           onClick={(event) => jump(event, hash)}
-          className={rowClasses}
+          className={surahRowClasses}
         >
           <span
             className={
@@ -267,14 +275,10 @@ export default function SurahsPanel({
           >
             {label}
           </span>
-          <span aria-hidden="true" className="flex min-w-0 flex-1 items-baseline gap-1">
-            {locale === 'ar' ? (
-              <span className="whitespace-nowrap font-surah text-2xl leading-tight">
-                {meta?.name}
-              </span>
-            ) : (
-              <span className="min-w-0 truncate">{meta?.transliteration}</span>
-            )}
+          {/* Where it begins: the Surah's title as the Surah rows draw it, then its Ayah. */}
+          <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
+            {locale !== 'ar' && <span className="min-w-0 truncate">{meta?.transliteration}</span>}
+            <RowTitle surah={surah} english={locale !== 'ar'} />
             <span className="shrink-0 text-sm text-ink-muted">{number(ayah)}</span>
           </span>
           {u !== 'page' && (

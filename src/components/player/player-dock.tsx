@@ -265,7 +265,7 @@ export default function PlayerDock() {
           idle
           quiet
           title={t('surahTitle', { name: nameOf(startSurah) })}
-          subtitle={[what, by].filter(Boolean).join(' · ')}
+          subtitle={[by, what].filter(Boolean).join(' · ')}
           playing={pending}
           busy={pending}
           progress={0}
@@ -320,7 +320,9 @@ export default function PlayerDock() {
           ? t('errorRange')
           : t('errorUnavailable')
       : undefined;
-  const subtitle = error ?? (detail ? `${detail} · ${reciter}` : reciter);
+  // Who recites first, directly under the Surah's name (the owner's eleventh pass), then which
+  // part of it; an error in their place.
+  const subtitle = error ?? (detail ? `${reciter} · ${detail}` : reciter);
   const canNext = canStep(state.queue, state.index, 1);
   const canPrevious = canStep(state.queue, state.index, -1);
 

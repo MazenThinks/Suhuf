@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
 
 /** Helpers shared by the player and library tests. */
 
@@ -146,9 +146,21 @@ export async function reciterPicker(page: Page, locale: 'en' | 'ar' = 'en') {
   return section;
 }
 
+/**
+ * The reciter dropdown's button in the picker (the owner's eleventh pass, in place of "Change
+ * reciter"): it shows the Sheikh chosen, and is named "Your reciter" and that name.
+ */
+export const reciterDropdown = (picker: Locator, locale: 'en' | 'ar' = 'en') =>
+  picker.getByRole('button', {
+    name: new RegExp(`^${message(locale, 'Workspace.currentReciter')}`),
+  });
+
 /** Goes to a reciter's page within the site (no reload, so the player plays on). */
 export async function openReciterPage(page: Page, name: string) {
-  await page.locator('body > header').getByRole('link', { name: 'Reciters' }).click();
+  // Focused first: scrolled down, the header has stepped aside, and focus brings it back.
+  const link = page.locator('body > header').getByRole('link', { name: 'Reciters' });
+  await link.focus();
+  await link.click();
   await expect(page).toHaveURL(/\/en\/reciters\/$/);
   await page.getByRole('link', { name }).first().click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();

@@ -74,10 +74,23 @@ test.describe('Mushaf pages', () => {
     // One Ayah: its page beside its number.
     await page.goto('/en/quran/2/#ayah-255');
     await hydrated(page);
-    // (Only the address's hash changed: the reader moves there smoothly. Wait until it is there.)
+    // (Only the address's hash changed: the reader moves there smoothly. Wait until it is there and
+    // has stopped: in the middle of the slide, the Ayah above can still be the first on screen.)
     await expect
       .poll(() => page.locator('#ayah-2-255').evaluate((e) => e.getBoundingClientRect().top))
       .toBeLessThan(250);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const y = window.scrollY;
+          await new Promise((done) => setTimeout(done, 150));
+          return window.scrollY - y;
+        }),
+      )
+      .toBe(0);
+    // The jump set the header as it lands (gone, on the way down), so the Ayah stops where it
+    // always did below the toolbar: 2:254, which begins above it, isn't taken for the place.
+    await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
     await page.getByRole('radio', { name: 'One Ayah' }).check({ force: true });
     await expect(page.locator('main')).toContainText('Ayah 255 of 286 · Page 42');
     expect(problems).toEqual([]);

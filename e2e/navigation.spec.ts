@@ -15,8 +15,8 @@ import { mockSources } from './mock-sources';
 
 /**
  * Getting around while reading (design system §4, Navigation; §5, Quran workspace and player bar):
- * the header is pinned to the top of the window; the reader's toolbar and the Surahs column stick
- * below it; the column sits against the window's edge; its button says what it opens (the reciter
+ * the header is pinned to the top of the window and steps aside while the reader scrolls down
+ * (eleventh pass); the reader's toolbar and the Surahs column stick below it; the column sits against the window's edge; its button says what it opens (the reciter
  * is chosen in the player bar, ninth pass); the toolbar never shifts between
  * display modes; the volume is in the player bar, which recedes into a quiet strip while a
  * recitation plays; in One Ayah the arrow keys step; a Surah's heading is quiet (no Listen strip).
@@ -34,7 +34,7 @@ const savedPlayer = (page: Page) =>
 test.describe('wide screens', () => {
   test.use({ viewport: { width: 1920, height: 1000 } });
 
-  test('the header stays at the top while the Mushaf scrolls; the toolbar and the column stick below it, at the edge', async ({
+  test('the header steps aside as the Mushaf scrolls down and comes back up; the toolbar and the column stick at the top, at the edge', async ({
     page,
     context,
   }) => {
@@ -46,23 +46,42 @@ test.describe('wide screens', () => {
 
     // The Mushaf opens clean: the Surahs beside it, nothing at its other side.
     await expect(page.getByRole('complementary')).toHaveCount(1);
+    const html = page.locator('html');
+    await expect(html).not.toHaveAttribute('data-header-hidden');
 
+    // Down: the header slides away (the owner's eleventh pass), and the toolbar and the column
+    // move up to the top of the window, so one bar stays, not two.
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 1500);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(5000);
+    await expect(html).toHaveAttribute('data-header-hidden', '');
+    await expect(header(page)).toHaveCSS('opacity', '0');
+    await expect.poll(async () => (await box(toolbar(page))).y).toBe(0);
+    const start = await box(page.locator('#surahs-panel'));
+    expect(start.x).toBe(0);
+    expect(Math.abs(start.y)).toBeLessThan(1);
+    expect(Math.round(start.width)).toBe(320);
+    expect(Math.round(start.height)).toBe(1000);
 
+    // Up, a little: the header comes back, at the top, and the toolbar and the column sit below it.
+    await page.mouse.wheel(0, -120);
+    await expect(html).not.toHaveAttribute('data-header-hidden');
+    await expect(header(page)).toHaveCSS('opacity', '1');
     const top = await box(header(page));
     expect(top.y).toBe(0);
     await expect(
       header(page).getByRole('navigation', { name: message('en', 'Header.nav') }),
     ).toBeInViewport();
     const below = top.y + top.height;
-    expect(Math.abs((await box(toolbar(page))).y - below)).toBeLessThan(1);
+    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(below);
+    await expect
+      .poll(async () => Math.round((await box(page.locator('#surahs-panel'))).y))
+      .toBe(below);
 
-    // The column: flush with the window's edge, from the header down, 320px wide here.
-    const start = await box(page.locator('#surahs-panel'));
-    expect(start.x).toBe(0);
-    expect(Math.abs(start.y - below)).toBeLessThan(1);
-    expect(Math.round(start.width)).toBe(320);
+    // Hidden again, Tab into the header brings it back (keyboard users never lose it).
+    await page.mouse.wheel(0, 1500);
+    await expect(html).toHaveAttribute('data-header-hidden', '');
+    await header(page).getByRole('link', { name: 'Quran' }).focus();
+    await expect(html).not.toHaveAttribute('data-header-hidden');
     expect(problems).toEqual([]);
   });
 
@@ -76,14 +95,20 @@ test.describe('wide screens', () => {
     await hydrated(page);
     const start = await box(page.locator('#surahs-panel'));
     expect(Math.abs(start.x + start.width - 1920)).toBeLessThan(1);
-    // The toolbar's button sits at its panel's side, named; Play at the other end.
+    // The toolbar's button sits at its panel's side, named. No Play: playback is the floating
+    // bar's alone (the owner's eleventh pass).
     const surahsButton = toolbar(page, 'ar').getByRole('button', { name: 'السور' });
     await expect(surahsButton).toHaveText('السور');
     await expect(toolbar(page, 'ar').getByRole('button', { name: 'القرّاء' })).toHaveCount(0);
-    const play = toolbar(page, 'ar').getByRole('button', {
-      name: new RegExp(`^${message('ar', 'Range.playSpan', { startSurah: '{' }).split('{')[0]}`),
-    });
-    expect((await box(surahsButton)).x).toBeGreaterThan((await box(play)).x);
+    await expect(
+      toolbar(page, 'ar').getByRole('button', {
+        name: new RegExp(`^${message('ar', 'Range.playSpan', { startSurah: '{' }).split('{')[0]}`),
+      }),
+    ).toHaveCount(0);
+    // At the toolbar's right edge (inside its padding).
+    const button = await box(surahsButton);
+    const strip = await box(toolbar(page, 'ar'));
+    expect(strip.x + strip.width - (button.x + button.width)).toBeLessThan(40);
   });
 
   test('a Surah begins quietly: its name and details, its bookmark, no Listen strip', async ({
@@ -109,8 +134,11 @@ test.describe('wide screens', () => {
     await savePreferences(context, { translation: null });
     await page.goto('/en/quran/112/');
     await hydrated(page);
-    // Nothing to play yet: no bar, and no volume anywhere.
+    // Nothing to play yet: no volume anywhere. The bar waits, folded and quiet, and already says
+    // who will recite, under the Surah's name.
     await expect(page.getByRole('group', { name: 'Volume' })).toHaveCount(0);
+    await expect(bar(page)).toHaveAttribute('data-player-quiet', '');
+    await expect(playerTitle(page).getByText('Mishary Alafasi')).toBeVisible();
 
     await playSurah(page, 112);
     await expect(bar(page)).toContainText('Surah Al-Ikhlaas');
@@ -132,7 +160,8 @@ test.describe('wide screens', () => {
     await expectNoAxeViolations(page);
 
     // Quiet: a few seconds into the recitation, with the pointer and focus elsewhere, the bar
-    // recedes. Its height stays; the reciter line stays for screen readers.
+    // recedes. Its height stays; who recites stays on screen under the Surah's name (the owner's
+    // eleventh pass).
     await page.mouse.move(960, 300);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     // (The pointer was on the bar, which it expanded: it folds a moment after the pointer leaves.)
@@ -142,6 +171,13 @@ test.describe('wide screens', () => {
     const next = bar(page).getByRole('button', { name: 'Next Surah' });
     await expect(next).toHaveCSS('opacity', '0');
     await expect(playerTitle(page)).toHaveAccessibleName(/Mishary Alafasi/);
+    const reciterLine = playerTitle(page).getByText('Mishary Alafasi');
+    await expect(reciterLine).toBeVisible();
+    const [nameBox, reciterBox] = [
+      await box(playerTitle(page).getByText('Surah Al-Ikhlaas')),
+      await box(reciterLine),
+    ];
+    expect(reciterBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
     expect((await box(bar(page))).height).toBe(height);
     // A pointer brings it back, and so does focus.
     await bar(page).hover();
@@ -259,9 +295,8 @@ test.describe('One Ayah', () => {
     await page.goto('/en/quran/67/');
     await hydrated(page);
     const position = (n: number) => `Ayah ${n} of 30`;
-    await toolbar(page)
-      .getByRole('button', { name: 'Play from Al-Mulk, Ayah 1, to Al-Mulk, Ayah 30' })
-      .click();
+    // The bar is the one place to play (the owner's eleventh pass): its range is the Surah.
+    await playSurah(page, 67);
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('ArrowRight');
@@ -297,9 +332,7 @@ test.describe('One Ayah', () => {
     await page.goto('/en/quran/112/');
     await hydrated(page);
     const position = (n: number) => `Ayah ${n} of 4`;
-    await toolbar(page)
-      .getByRole('button', { name: 'Play from Al-Ikhlaas, Ayah 1, to Al-Ikhlaas, Ayah 4' })
-      .click();
+    await playSurah(page, 112);
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
     // Into Ayah 1 (mocked at one second), so there is a place to come back to.
     await page.waitForTimeout(1300);
@@ -310,88 +343,22 @@ test.describe('One Ayah', () => {
     await expect(
       page.getByRole('status').filter({ hasText: message('en', 'Reader.stepPaused') }),
     ).toBeVisible();
-    // Nothing pulls the view back: it goes on with the arrows, and Play starts from the Ayah shown.
+    // Nothing pulls the view back: it goes on with the arrows.
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('main').getByText(position(3))).toBeVisible();
     // Stepped away from the recitation: what is shown is not what is being recited.
     await expect(page.locator('main [aria-current="true"]')).toHaveCount(0);
     await page.waitForTimeout(1000);
     await expect(page.locator('main').getByText(position(3))).toBeVisible();
-    await expect(
-      toolbar(page).getByRole('button', {
-        name: 'Play from Al-Ikhlaas, Ayah 3, to Al-Ikhlaas, Ayah 4',
-      }),
-    ).toBeVisible();
-    // The way back to the recitation, where it paused.
+    // The way back to the recitation, where it paused; the bar's Play resumes it there.
     await page.getByRole('button', { name: 'Return to the current Ayah' }).click();
     await expect(page.locator('main').getByText(position(1))).toBeVisible();
-    await expect(
-      toolbar(page).getByRole('button', { name: 'Resume the recitation' }),
-    ).toBeVisible();
-    expect(problems).toEqual([]);
-  });
-});
-
-test.describe('the toolbar’s Play', () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
-
-  test('plays from where the reader is, pauses, resumes; somewhere else, it starts there', async ({
-    page,
-    context,
-  }) => {
-    const problems = watchConsole(page);
-    await mockSources(context);
-    await savePreferences(context, { translation: null });
-    await page.goto('/en/quran/67/');
-    await hydrated(page);
-    // In Mushaf flow, whose Ayahs have no buttons: one press, from the reader's place.
-    const play = toolbar(page).getByRole('button', {
-      name: 'Play from Al-Mulk, Ayah 1, to Al-Mulk, Ayah 30',
-    });
-    await expect(play).toHaveAttribute('title', 'Play from Al-Mulk, Ayah 1, to Al-Mulk, Ayah 30');
-    await play.click();
-    await expect(bar(page)).toContainText('Al-Mulk');
-    await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
-    await expect(page.locator('main [aria-current="true"]')).toHaveCount(1);
-
-    // The same button pauses, then resumes where the recitation stopped (its Ayah still on screen).
-    const pause = toolbar(page).getByRole('button', { name: 'Pause the recitation' });
-    await pause.click();
-    await expect.poll(async () => (await mediaState(page)).state).toBe('paused');
-    await toolbar(page).getByRole('button', { name: 'Resume the recitation' }).click();
-    await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
-    await expect(bar(page)).toContainText('Al-Mulk');
-
-    // Paused, then another Surah: Play starts where the reader is now.
-    await pause.click();
-    await expect.poll(async () => (await mediaState(page)).state).toBe('paused');
-    await page
-      .locator('#surahs-panel')
-      .getByRole('link', { name: /Al-Insaan/ })
+    await bar(page)
+      .locator('[data-player-main]')
+      .getByRole('button', { name: 'Play', exact: true })
       .click();
-    await expect(page).toHaveURL(/\/en\/quran\/76\/$/);
-    // The reader goes there, and is not pulled back to the paused Ayah (a way back is offered).
-    const back = page.getByRole('button', { name: 'Return to the current Ayah' });
-    await expect(page.locator('#surah-76')).toBeInViewport();
-    await expect(back).toBeVisible();
-    await toolbar(page)
-      .getByRole('button', { name: 'Play from Al-Insaan, Ayah 1, to Al-Insaan, Ayah 31' })
-      .click();
-    await expect(bar(page)).toContainText('Al-Insaan');
     await expect.poll(async () => (await mediaState(page)).state).toBe('playing');
-    await expect(back).toBeHidden();
-
-    // While it plays, another Surah opened from the panel is where the reader stays.
-    await page
-      .locator('#surahs-panel')
-      .getByRole('link', { name: /Al-Mulk/ })
-      .click();
-    await expect(page).toHaveURL(/\/en\/quran\/67\/$/);
-    await expect(page.locator('#surah-67')).toBeInViewport();
-    await page.waitForTimeout(1500);
-    await expect(page.locator('#surah-67')).toBeInViewport();
-    await expect(back).toBeVisible();
-    await expect(bar(page)).toContainText('Al-Insaan');
+    await expect(page.locator('main').getByText(position(1))).toBeVisible();
     expect(problems).toEqual([]);
   });
 });
@@ -420,13 +387,13 @@ test.describe('tablets and phones', () => {
     await expect(surahsButton).toBeVisible();
     // Screen-reader only: a 1px box, not a name on screen.
     expect((await box(surahsButton.getByText('Surahs'))).width).toBeLessThanOrEqual(1);
-    // Still in one row, stuck below the pinned header once the text scrolls.
+    // Still in one row, stuck at the top once the text scrolls down and the header steps aside.
     await page.evaluate(() => window.scrollBy(0, 1200));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
+    await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
+    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(0);
     const strip = await box(toolbar(page));
     expect(strip.height).toBeLessThan(64);
-    const top = await box(header(page));
-    expect(Math.abs(strip.y - (top.y + top.height))).toBeLessThan(1);
     // Every control fits inside the window.
     for (const control of await toolbar(page).locator('fieldset, button').all()) {
       if (!(await control.isVisible())) continue;
@@ -436,26 +403,5 @@ test.describe('tablets and phones', () => {
     }
     await surahsButton.click();
     await expect(page.getByRole('dialog', { name: 'Surahs' })).toBeVisible();
-  });
-});
-
-test.describe('the toolbar’s Play on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('(ar) named in Arabic, it plays without opening anything over the text', async ({
-    page,
-    context,
-  }) => {
-    await mockSources(context);
-    await savePreferences(context, { translation: null });
-    await page.goto('/ar/quran/67/');
-    await hydrated(page);
-    await toolbar(page, 'ar').getByRole('button', { name: 'شغّل من سورة الملك، الآية ١' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(bar(page)).toContainText('الملك');
-    await expect(
-      toolbar(page, 'ar').getByRole('button', { name: message('ar', 'Reader.pauseRecitation') }),
-    ).toBeVisible();
-    await expectNoAxeViolations(page);
   });
 });

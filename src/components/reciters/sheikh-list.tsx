@@ -1,5 +1,6 @@
 'use client';
 
+import featuredFile from '@content/featured.json';
 import { Check, Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -24,12 +25,15 @@ import {
 } from '@/lib/reciter-search';
 import type { Sheikh } from '@/lib/sheikhs';
 
+const FEATURED: readonly string[] = featuredFile.reciters;
+
 /**
  * Choosing a reciter (spec §4.3): Sheikhs by name only, never one entry per recording. A search
- * field, then the Sheikh chosen now, pinned, and every Sheikh in sections by first letter, each by
- * name alone (the choice between a Sheikh's recordings comes once the Sheikh is chosen). Every
- * Sheikh is listed (the owner's tenth pass): one without a recording of the Surah being read says
- * so under their name. The list scrolls inside its container; the search stays above it.
+ * field, then the Sheikh chosen now and the owner's featured Sheikhs, pinned (the owner's eleventh
+ * pass), and every Sheikh in sections by first letter, each by name alone (the choice between a
+ * Sheikh's recordings comes once the Sheikh is chosen). Every Sheikh is listed (the owner's tenth
+ * pass): one without a recording of the Surah being read says so under their name. The list
+ * scrolls inside its container (never the page once it reaches an end); the search stays above.
  */
 export function SheikhList({
   sheikhs,
@@ -63,8 +67,16 @@ export function SheikhList({
   const sections = useMemo(() => {
     if (parsed) return [];
     const chosen = sheikhs.find((s) => s.code === current);
+    // The owner's featured Sheikhs (content/featured.json), in their order, after the one chosen.
+    const featured = FEATURED.flatMap((code) => {
+      const found = code === current ? undefined : sheikhs.find((s) => s.code === code);
+      return found ? [found] : [];
+    });
     return [
       ...(chosen ? [{ key: 'selected', title: tReciters('selected'), sheikhs: [chosen] }] : []),
+      ...(featured.length > 0
+        ? [{ key: 'featured', title: tReciters('featured'), sheikhs: featured }]
+        : []),
       ...groupByInitial(sheikhs, locale).map((group) => ({
         key: `letter-${group.initial}`,
         title: group.initial,
@@ -193,7 +205,7 @@ export function SheikhList({
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="px-3 pt-3 pb-2">
         <div className="relative">
           <label htmlFor={`${id}-q`} className="sr-only">
@@ -234,7 +246,7 @@ export function SheikhList({
         )}
       </div>
 
-      <div className="min-h-72 flex-1 overflow-y-auto px-2 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
         {parsed ? (
           matches.length === 0 ? (
             <div className="px-1">

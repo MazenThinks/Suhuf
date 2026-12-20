@@ -123,6 +123,22 @@
 }
 
 /*
+ * Mushaf flow's lines (components/quran/mushaf-view.tsx, lib/mushaf-lines.ts; the owner's eleventh
+ * pass): set from the right edge, never justified by the browser (which only opens the gaps
+ * between words). Each line is then filled toward the left as a printed Mushaf's are, with the
+ * Madinah Mushaf's lengthened letters (data-jalt: DigitalKhatt's justification alternates, a font
+ * feature, so the text is unchanged) and a little added to its gaps. text-wrap: pretty keeps a
+ * paragraph from ending on one stranded word where the browser can.
+ */
+.mushaf-lines {
+  text-align: start;
+  text-wrap: pretty;
+}
+.mushaf-lines [data-jalt] {
+  font-feature-settings: 'jalt' 1;
+}
+
+/*
  * The player's one seek slider (components/player/player-controls.tsx; design system §5): a native
  * range input drawn as a thumb alone over its own track, which shows what is loaded and what has
  * played. The track is inset by the thumb's radius, so the played part ends under the thumb's
@@ -255,7 +271,12 @@ html[data-surahs-panel='closed'] .workspace-column[data-panel='surahs'] {
  */
 :root {
   --header-height: 3rem;
+  /* How much of the header shows: all of it, or none while it has stepped aside (below). */
+  --header-shown: var(--header-height);
   --tabbar-height: 0px;
+}
+:root[data-header-hidden] {
+  --header-shown: 0px;
 }
 @media (width < 40rem) {
   :root {
@@ -527,8 +548,9 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
     --body-leading: 1.6;
     background-color: var(--paper);
     color: var(--ink);
-    /* Links to #ayah-…, scrollIntoView and focus stop below the pinned header. */
-    scroll-padding-top: var(--header-height);
+    /* Links to #ayah-…, scrollIntoView and focus stop below the pinned header, while it shows: the
+       reader's jumps set it as it will be when they land first (headerForJump). */
+    scroll-padding-top: var(--header-shown);
   }
   html[lang|='ar'] {
     --body-size: 1.0625rem;
@@ -577,4 +599,32 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
 /* The page behind a modal dialog (the Tafsir) does not scroll. */
 html:has(dialog[open]:modal) {
   overflow: hidden;
+}
+
+/*
+ * The header steps aside while the reader scrolls down and comes back as they scroll up
+ * (components/header-on-scroll.tsx; the owner's eleventh pass): it slides up and fades, and what
+ * sticks below it (.follows-header: the reader's toolbar, the Surahs column) moves up with it, so
+ * the toolbar is the one bar at the top. Nothing in the page's flow moves. With reduced motion it
+ * goes and comes back without sliding.
+ */
+.site-header {
+  transition:
+    translate 200ms var(--ease-enter),
+    opacity 200ms var(--ease-enter);
+}
+:root[data-header-hidden] .site-header {
+  translate: 0 -100%;
+  opacity: 0;
+}
+.follows-header {
+  transition:
+    top 200ms var(--ease-enter),
+    height 200ms var(--ease-enter);
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .follows-header {
+    transition: none;
+  }
 }

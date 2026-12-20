@@ -2,8 +2,9 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useRef } from 'react';
 import { AyahText } from '@/components/quran/ayah-text';
+import { useMushafLines } from '@/components/quran/use-mushaf-lines';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { formatNumber, mushafNumber } from '@/lib/format';
@@ -193,9 +194,13 @@ export function MushafPageView({
 function FlowText({ segment, current }: { segment: MushafSegment; current: ReaderCurrent }) {
   const t = useTranslations('Quran');
   const locale = useLocale();
+  const ref = useRef<HTMLParagraphElement>(null);
+  // Each line set from the right and filled toward the left as a Mushaf's are: lengthened letters
+  // first, a little added to the gaps after (lib/mushaf-lines; the owner's eleventh pass), never
+  // the browser's justification, which only opens the gaps between words.
+  useMushafLines(ref, segment);
   return (
-    // Justified like a Mushaf from 640px; on narrow phones justification opens wide gaps.
-    <p lang="ar" dir="rtl" className="quran-text isolate px-4 py-2 sm:text-justify">
+    <p ref={ref} lang="ar" dir="rtl" className="mushaf-lines quran-text isolate px-4 py-2">
       {numbers(segment.from, segment.to).map((number) => {
         const isCurrent = current?.surah === segment.surah && current.ayah === number;
         return (
@@ -214,9 +219,10 @@ function FlowText({ segment, current }: { segment: MushafSegment; current: Reade
                 <span lang={locale} className="sr-only">
                   {t('ayahNumber', { number })}{' '}
                 </span>
-                <AyahText text={segment.ayahs[number - segment.from] ?? ''} />
+                <AyahText text={segment.ayahs[number - segment.from] ?? ''} words />
                 {' '}
                 <span
+                  data-w=""
                   aria-hidden="true"
                   className={cx(
                     'ayah-end whitespace-nowrap transition-colors duration-200',

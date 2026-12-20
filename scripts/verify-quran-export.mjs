@@ -9,8 +9,9 @@
 //    Bismillah heading split off: heading + " " + rest equals Tanzil's Ayah 1).
 // 2. The pages in each language's HTML, before any script runs: out/{locale}/quran/{n}/ for every
 //    Surah, and out/{locale}/quran/ (the Mushaf from page 1). The text is rendered in the Mushaf
-//    flow: span#ayah-{s}-{a}, its words, a no-break space, the end-of-Ayah sign with the right
-//    number. Every Ayah of the Surah must be there once, in order, with its Bismillah heading
+//    flow: span#ayah-{s}-{a}, its words (each in a span of its own since the owner's eleventh pass,
+//    joined by single spaces, so that the reader can fill the lines), a no-break space, the
+//    end-of-Ayah sign with the right number. Every Ayah of the Surah must be there once, in order, with its Bismillah heading
 //    (div#bismillah-{s}) on every Surah but 1 and 9; Ayahs of the Surahs sharing its first and last
 //    pages are checked too.
 
@@ -94,7 +95,7 @@ const chunkAyahs = [...seen.values()].filter((count) => count === 1).length;
 
 // 2. The HTML.
 const AYAH =
-  /<span id="ayah-(\d+)-(\d+)"[^>]*>([\s\S]*?)<span aria-hidden="true"[^>]*>([^<]*)<\/span>/g;
+  /<span id="ayah-(\d+)-(\d+)"[^>]*>([\s\S]*?)<span[^>]* aria-hidden="true"[^>]*>([^<]*)<\/span>/g;
 const SR_ONLY = /<span[^>]*class="sr-only"[^>]*>[\s\S]*?<\/span>/g;
 
 /** The Ayahs a page's HTML shows, in order, each checked against Tanzil. */

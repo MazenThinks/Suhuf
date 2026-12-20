@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { headerForJump } from '@/components/header-on-scroll';
 import { useLibraryStatus, useToggleBookmark } from '@/components/library/use-library';
 import { type AyahAction, QuranCredits } from '@/components/quran/ayah-block';
 import { type AyahDisplayMode, AyahDisplaySwitch } from '@/components/quran/ayah-view';
@@ -52,7 +53,6 @@ import { chooseRecitation, setPlace, useWorkspace } from '@/stores/workspace';
 import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
 import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
 import { SurahTitle } from './surah-banner';
-import { ToolbarPlay } from './toolbar-play';
 import type { SurahTexts, TranslationReport } from './translation-source';
 
 // Loaded the first time a reader opens a Tafsir.
@@ -427,11 +427,15 @@ export function MushafReader({
   useEffect(() => {
     if (!hydrated || !jump) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const bring = (smooth: boolean) =>
-      (
+    const bring = (smooth: boolean) => {
+      const target =
         (mode === 'focus' && document.querySelector('[data-focus-view]')) ||
-        document.getElementById(jump.id)
-      )?.scrollIntoView({ block: jump.block, behavior: smooth ? 'smooth' : 'instant' });
+        document.getElementById(jump.id);
+      if (!target) return;
+      // The header as it will be after the jump, so the jump measures from where the toolbar lands.
+      if (jump.block === 'start') headerForJump(target);
+      target.scrollIntoView({ block: jump.block, behavior: smooth ? 'smooth' : 'instant' });
+    };
     bring(jump.smooth && !reduce);
     // The text above can still grow (a web font loading, pages added above), which would push the
     // target down. Keep it in place until the reader scrolls or types, or for 10 seconds.
@@ -945,12 +949,12 @@ export function MushafReader({
       <section
         ref={toolbarRef}
         aria-label={t('toolbar')}
-        className="sticky top-(--header-height) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-1.5 sm:-mx-6 sm:px-6"
+        className="follows-header sticky top-(--header-shown) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-1.5 sm:-mx-6 sm:px-6"
       >
-        {/* Three zones: Surahs at the start, Play at the end, the reading controls centred
-            between them. Nothing changes size with the mode (the translation switch keeps its
-            place, hidden where no translation shows), so the bar never shifts. The row is the
-            container the display switch measures to show its labels. */}
+        {/* Three zones: Surahs at the start, the reading controls centred, an empty end. Nothing
+            changes size with the mode (the translation switch keeps its place, hidden where no
+            translation shows), so the bar never shifts. The row is the container the display
+            switch measures to show its labels. */}
         <div className="@container">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
             <div className="flex justify-start">
@@ -983,26 +987,9 @@ export function MushafReader({
                 icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
               />
             </div>
-            <div className="flex items-center justify-end gap-1">
-              <ToolbarPlay
-                active={player.status === 'playing' || player.status === 'loading'}
-                resume={
-                  player.status === 'paused' &&
-                  currentId !== null &&
-                  currentInView &&
-                  !(mode === 'focus' && detached)
-                }
-                fallback={position}
-                catalog={catalog}
-                onStart={() => setFollowing(true)}
-                onPause={() => withEngine((engine) => engine.pause())}
-                onResume={() => {
-                  setFollowing(true);
-                  withEngine((engine) => engine.resume());
-                }}
-                className={NARROWEST}
-              />
-            </div>
+            {/* The end zone balances the Surahs button, so the controls stay centred. Playback is
+                the floating bar's alone (the owner's eleventh pass). */}
+            <div aria-hidden="true" />
           </div>
         </div>
         <div id={`${id}-settings`} hidden={!settingsOpen} className="max-h-[60vh] overflow-y-auto">

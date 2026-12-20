@@ -16,6 +16,7 @@ import {
   rangeEnd,
   rangePlay,
   rangeSection,
+  reciterDropdown,
   reciterPicker,
   savePreferences,
   span,
@@ -35,14 +36,17 @@ import { mockSources } from './mock-sources';
  * reached with the seek bar, not by waiting.
  */
 
+const RECITERS = (
+  JSON.parse(readFileSync('content/reciters.json', 'utf8')) as {
+    recitations: { reciter: { code: string; en: string } }[];
+  }
+).recitations.map((r) => r.reciter);
 /** How many Sheikhs the catalog has (content/reciters.json): the reciter list shows them all. */
-const SHEIKH_COUNT = new Set(
-  (
-    JSON.parse(readFileSync('content/reciters.json', 'utf8')) as {
-      recitations: { reciter: { code: string } }[];
-    }
-  ).recitations.map((r) => r.reciter.code),
-).size;
+const SHEIKH_COUNT = new Set(RECITERS.map((r) => r.code)).size;
+/** The owner's featured Sheikhs (content/featured.json), by English name, in their order. */
+const FEATURED_NAMES = (
+  JSON.parse(readFileSync('content/featured.json', 'utf8')) as { reciters: string[] }
+).reciters.map((code) => RECITERS.find((r) => r.code === code)?.en ?? code);
 
 /** The player bar's "Your reciter" (ReciterPicker, in the bar's expanded controls). */
 const yourReciter = (page: Page) => bar(page).getByRole('region', { name: 'Your reciter' });
@@ -271,8 +275,9 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   await expect(reciters).toContainText('Mishary Alafasi');
   await expect(reciters.getByRole('group', { name: 'Recording' })).toHaveCount(0);
 
-  // The list waits behind "Change reciter", so the section is the reciter.
-  const change = reciters.getByRole('button', { name: 'Change reciter' });
+  // The list waits behind a dropdown that shows who recites now (the owner's eleventh pass).
+  const change = reciterDropdown(reciters);
+  await expect(change).toHaveAccessibleName('Your reciter Mishary Alafasi');
   await expect(change).toHaveAttribute('aria-expanded', 'false');
   await expect(reciters.getByRole('searchbox')).toHaveCount(0);
   await change.click();
@@ -280,13 +285,19 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   const search = reciters.getByRole('searchbox');
   // The list is one listbox; its sections are groups named by their visible headers.
   await expect(reciters.getByRole('listbox', { name: 'Reciters by name' })).toBeVisible();
-  // The Sheikh chosen now, pinned first, then every Sheikh by letter: none left out (the owner's
-  // tenth pass), whether or not they have this Surah.
+  // The Sheikh chosen now, pinned first, then the featured ones (content/featured.json, the owner's
+  // eleventh pass), then every Sheikh by letter: none left out (the owner's tenth pass), whether or
+  // not they have this Surah.
   await expect(reciters.getByRole('group', { name: 'Selected' })).toBeVisible();
   await expect(reciters.getByRole('group', { name: 'Selected' }).getByRole('option')).toHaveText([
     'Mishary Alafasi',
   ]);
-  await expect(reciters.getByRole('listbox').getByRole('option')).toHaveCount(SHEIKH_COUNT + 1);
+  await expect(reciters.getByRole('group', { name: 'Featured' }).getByRole('option')).toHaveText(
+    FEATURED_NAMES.filter((name) => name !== 'Mishary Alafasi'),
+  );
+  await expect(reciters.getByRole('listbox').getByRole('option')).toHaveCount(
+    SHEIKH_COUNT + FEATURED_NAMES.length,
+  );
   // People only: no recording style in any name of the list.
   const list = reciters.getByRole('listbox');
   for (const style of ['Murattal', 'Mujawwad', 'Teaching', 'Archival']) {
@@ -304,8 +315,9 @@ test('choosing a reciter: the Sheikh by name first, then which of their recordin
   const row = reciters.getByRole('option', { name: /Minshawi/ });
   await expect(row).toHaveText('Mohammed Siddiq Al-Minshawi');
   await row.click();
-  // Chosen, the list closes again.
+  // Chosen, the list closes again, and the dropdown shows the Sheikh.
   await expect(change).toHaveAttribute('aria-expanded', 'false');
+  await expect(change).toHaveAccessibleName('Your reciter Mohammed Siddiq Al-Minshawi');
   await expect(reciters.getByRole('listbox')).toHaveCount(0);
 
   // Then the recording: the same style as before (Murattal), followed verse by verse.
@@ -854,7 +866,8 @@ test('a recording that cannot start at an Ayah: the range says which one plays i
   );
   await playRange(page);
   await expectHighlights(page, ['ayah-67-3']);
-  await expect(bar(page)).toContainText('Ayahs 3–5 · Mohammed Siddiq Al-Minshawi');
+  // The subtitle: the reciter first (shown under the title even while folded), then the Ayahs.
+  await expect(bar(page)).toContainText('Mohammed Siddiq Al-Minshawi · Ayahs 3–5');
 });
 
 test('a VBR recording plays a range that starts with its file, then stops at its end', async ({

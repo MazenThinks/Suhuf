@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_EXTRA_GAP_EM, MAX_LENGTHENED, planLine } from '@/lib/mushaf-lines';
+
+/**
+ * Filling a Mushaf flow line (lib/mushaf-lines): lengthened letters first, a little in the gaps
+ * after, never more than the room the line has, and never gaping.
+ */
+const EM = 30;
+const filled = (gains: number[], plan: ReturnType<typeof planLine>) =>
+  plan.lengthen.reduce((sum, i) => sum + (gains[i] ?? 0), 0) + plan.gap * (gains.length - 1);
+
+describe('planLine', () => {
+  it('fills a line with lengthened words before widening its gaps', () => {
+    const gains = [0, 10, 0, 0, 30, 0];
+    const plan = planLine(42, gains, EM);
+    expect(plan.lengthen).toEqual([1, 4]);
+    expect(filled(gains, plan)).toBeCloseTo(42);
+    expect(plan.gap).toBeCloseTo(0.4);
+  });
+
+  it('never fills past the room the line has, so no word moves to another line', () => {
+    for (const slack of [0, 1, 3, 9.5, 17, 40, 63, 120]) {
+      for (const gains of [
+        [0, 0, 0],
+        [12, 12, 12, 12, 12],
+        [3, 5.2, 10.4, 29.4, 0, 0, 7],
+        [40, 0, 0],
+      ]) {
+        const plan = planLine(slack, gains, EM);
+        expect(filled(gains, plan)).toBeLessThanOrEqual(slack + 1e-9);
+        expect(plan.lengthen.length).toBeLessThanOrEqual(MAX_LENGTHENED);
+        for (const i of plan.lengthen) expect(gains[i]).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('never opens a gap by more than a quarter of the text size: a line that would need more is left short', () => {
+    const gains = [0, 0, 0, 0];
+    const plan = planLine(200, gains, EM);
+    expect(plan.lengthen).toEqual([]);
+    expect(plan.gap).toBe(MAX_EXTRA_GAP_EM * EM);
+    expect(filled(gains, plan)).toBeLessThan(200);
+  });
+
+  it('prefers one lengthened word to several when either fills the line', () => {
+    const plan = planLine(30, [10, 10, 10, 30, 0], EM);
+    expect(plan.lengthen).toEqual([3]);
+  });
+
+  it('leaves a line with no room alone', () => {
+    expect(planLine(0.2, [10, 10], EM)).toEqual({ lengthen: [], gap: 0 });
+    expect(planLine(-4, [10, 10], EM)).toEqual({ lengthen: [], gap: 0 });
+  });
+});

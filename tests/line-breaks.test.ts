@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineBreakSegments } from '@/lib/line-breaks';
+import { lineBreakSegments, wordGroups } from '@/lib/line-breaks';
 import { getAyahs, getSurahText } from '@/lib/quran';
 
 const PAUSE = 'ۖ'; // small high ligature sad with lam with alef maksura
@@ -73,5 +73,27 @@ describe('lineBreakSegments', () => {
     const spaces = [...text].filter((c) => c === ' ').length;
     const signs = text.split(' ').filter((t) => /^[ۖ-ۜ۩۞]+$/.test(t)).length;
     expect(breakable.size).toBe(spaces - signs);
+  });
+});
+
+describe('wordGroups (Mushaf flow: one span per word)', () => {
+  it('groups each sign with its word, as lineBreakSegments keeps them', () => {
+    expect(wordGroups(`${HIZB} a b ${PAUSE} c`)).toEqual([
+      { start: 0, text: `${HIZB} a`, keep: true },
+      { start: 4, text: `b ${PAUSE}`, keep: true },
+      { start: 8, text: 'c', keep: false },
+    ]);
+  });
+
+  it('joined by single spaces, is the text unchanged, character for character, for all 6,236 Ayahs', () => {
+    const ayahs = Array.from({ length: 114 }, (_, i) => getSurahText(i + 1).ayahs).flat();
+    expect(ayahs).toHaveLength(6236);
+    for (const text of ayahs) {
+      const groups = wordGroups(text);
+      expect(groups.map((g) => g.text).join(' ')).toBe(text);
+      for (const g of groups) expect(text.slice(g.start, g.start + g.text.length)).toBe(g.text);
+      // A group is a word with its signs: a space inside only when it keeps a sign.
+      for (const g of groups) expect(g.text.includes(' ')).toBe(g.keep);
+    }
   });
 });
