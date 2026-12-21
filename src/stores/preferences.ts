@@ -29,6 +29,7 @@ function pick(state: Preferences): Preferences {
     surahsPanel,
     showTranslation,
     focusBlur,
+    mushafSpread,
     hints,
   } = state;
   return {
@@ -42,6 +43,7 @@ function pick(state: Preferences): Preferences {
     surahsPanel,
     showTranslation,
     focusBlur,
+    mushafSpread,
     hints,
   };
 }

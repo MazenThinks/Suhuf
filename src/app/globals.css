@@ -114,12 +114,36 @@
  * A component may scale the size with --quran-size (the one-Ayah mode does).
  */
 /*
- * Mushaf flow's pages (components/quran/mushaf-view.tsx; design system §5): no box and no frame
- * since 2026-12-18 (the owner's fifth pass), the text on the page's own canvas, one hairline
- * between a page and the next.
+ * Mushaf flow's pages (components/quran/mushaf-view.tsx; design system §5): each page's text in a
+ * quiet frame (the owner's fifteenth pass), a double gilt hairline, with nothing behind the text:
+ * no fill, so the current Ayah's band and the printed lines are as without it. From 704px the
+ * frame stands 16px outside the page's box, in its margin, so the text keeps its measure; on phones
+ * it is the page's own edge, where the text reflows anyway. The page's number stays above it. Pages
+ * 1 and 2 have the illuminated frame (.opening-frame, below) on the same lines.
  */
-.mushaf-page + .mushaf-page {
-  border-top: 1px solid var(--rule);
+.page-frame {
+  --frame-bleed: 0px;
+  position: relative;
+  isolation: isolate;
+  margin-inline: calc(-1 * var(--frame-bleed));
+  padding: 0.5rem var(--frame-bleed);
+}
+@media (width >= 44rem) {
+  .page-frame {
+    --frame-bleed: 1rem;
+  }
+}
+/* The double hairline: the outer rule, and an inner one 4px inside it. */
+.page-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid color-mix(in oklab, var(--gilt) 55%, transparent);
+  border-radius: 2px;
+  outline: 1px solid color-mix(in oklab, var(--gilt) 32%, transparent);
+  outline-offset: -5px;
 }
 
 /*
@@ -192,13 +216,16 @@
  * can't be filled within the gap limit sits in the middle. --mushaf-printed tells the script which
  * paragraphs are printed.
  */
-.mushaf-measure {
-  container: mushaf-measure / inline-size;
+.mushaf-measure,
+.opening-medallion {
   font-size: var(--quran-size, var(--quran-user-size, 1.625rem));
 
   @media (width >= 56.25rem) {
     font-size: var(--quran-size, var(--quran-user-size, 1.875rem));
   }
+}
+.mushaf-measure {
+  container: mushaf-measure / inline-size;
 }
 .mushaf-lines br[data-l] {
   display: none;
@@ -489,7 +516,7 @@ html[data-quran-font='amiri'] {
 }
 
 /*
- * The opening pages' frame (components/quran/mushaf-view.tsx's OpeningFrame; design system §5; the
+ * The opening pages' frame (mushaf-view.tsx's PageFrame, `opening`; design system §5; the
  * owner's fourteenth pass, 2026-12-21): pages 1 and 2 in Mushaf flow, Al-Fatiha and the beginning
  * of Al-Baqara, framed as the printed Mushaf illuminates its opening, in a few lines instead of its
  * full-page art. A double rule with a band of the accent between (the print's turquoise borders),
@@ -502,33 +529,25 @@ html[data-quran-font='amiri'] {
  * printed lines are as on every other page.
  */
 .opening-frame {
-  --frame-bleed: 0px;
   --frame-corner: 3.25rem;
   --finial-w: 2.25rem;
   --finial-h: 1.35rem;
-  position: relative;
-  isolation: isolate;
   margin-block: calc(var(--finial-h) + 0.5rem) calc(var(--finial-h) + 0.25rem);
-  margin-inline: calc(-1 * var(--frame-bleed));
-  padding: 0.5rem var(--frame-bleed) 3rem;
+  padding-block: 0.5rem 3rem;
 }
 @media (width >= 44rem) {
   .opening-frame {
-    --frame-bleed: 1rem;
     --frame-corner: 5rem;
     --finial-w: 2.75rem;
     --finial-h: 1.65rem;
     padding-block: 1rem 4rem;
   }
 }
-/* The double rule, the band between its lines. */
+/* The double rule, the band between its lines (in place of the other pages' hairlines). */
 .opening-frame::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
   border: 1px solid color-mix(in oklab, var(--gilt) 85%, transparent);
   border-radius: 2px;
+  outline: none;
   box-shadow:
     inset 0 0 0 4px color-mix(in oklab, var(--accent) 16%, var(--paper)),
     inset 0 0 0 5px color-mix(in oklab, var(--gilt) 60%, transparent);
@@ -627,6 +646,115 @@ html[data-quran-font='amiri'] {
 }
 
 /*
+ * The opening pages' medallion (components/quran/mushaf-view.tsx's OpeningMedallion; the owner's
+ * fifteenth pass): as the printed Mushaf sets pages 1 and 2, the Bismillah and the Ayahs inside a
+ * circle, their lines (the print's own, shorter toward the top and the bottom) shaped to it. Drawn
+ * around the text, never behind it: a double gilt ring with the frame's band between, and a ring of
+ * beads outside (the print's rope border). Only with the printed lines (the same room, in the
+ * Mushaf's own face, as globals.css's printed lines above): the text then has the print's shape,
+ * which the circle's diameter (--medallion-d) clears with room to spare on both pages, measured
+ * word by word (e2e/mushaf.spec.ts). Where the text reflows, there is no circle. The area is at
+ * least the circle's height, the text centred in it, so the circle meets neither the title above
+ * nor the flourish below. The Bismillah's band, while it is recited, is as wide as its words.
+ */
+.opening-medallion {
+  container: opening-medallion / inline-size;
+}
+@container opening-medallion (inline-size >= 20em) {
+  :root:not([data-quran-font]) .opening-medallion-disc {
+    --medallion-d: 19.5em;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(var(--medallion-d) + 1.25em);
+    /* The text a little below the circle's centre: both pages reach farthest at their top line. */
+    padding-block-start: 0.5em;
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: 50%;
+      left: 50%;
+      width: var(--medallion-d);
+      height: var(--medallion-d);
+      translate: -50% -50%;
+      pointer-events: none;
+      border: 1px solid color-mix(in oklab, var(--gilt) 85%, transparent);
+      border-radius: 50%;
+      box-shadow:
+        inset 0 0 0 4px color-mix(in oklab, var(--accent) 16%, var(--paper)),
+        inset 0 0 0 5px color-mix(in oklab, var(--gilt) 60%, transparent);
+      outline: 1.5px dotted color-mix(in oklab, var(--gilt) 75%, transparent);
+      outline-offset: 4px;
+    }
+    & [id^='bismillah-'] {
+      width: fit-content;
+      margin-inline: auto;
+      padding: 0 0.75rem;
+      border-radius: var(--radius-control);
+    }
+  }
+}
+
+/*
+ * The Mushaf's two-page spread (the owner's fifteenth pass; a switch in the reader's toolbar, saved
+ * and marked on <html> before the first paint): from 1280px, in Mushaf flow, facing pages side by
+ * side as a printed Mushaf opens, in its own order in every language: an odd page on the right, the
+ * even page after it on the left (1 and 2, 3 and 4, …). The grid runs right to left so that a page
+ * whose partner is not loaded (the spread's other half, above the first page shown) leaves its side
+ * empty.
+ *
+ * As an open Mushaf, the spread is seen whole: unless the reader chose a size, the text takes the
+ * size at which a page of fifteen printed lines (33em) fits the window's height under the reader's
+ * toolbar (--spread-fit), at most the reading size (30px) and at least 22px (on a shorter window a
+ * page then scrolls a little), and never more than the window's width allows two pages of. Each
+ * page is as wide as its printed lines (20.2em, the measure's 19.3em and a little air; the frame
+ * stands outside it), centred in the window, clear of what floats at its edges (the Surahs' handle,
+ * the player's rail). A size the reader chose is kept: where it is too large for a page's lines in
+ * the room there is, the text reflows. A row's two pages are as tall as each other, and so are their
+ * frames. Below 1280px, one page.
+ */
+@media (width >= 80rem) {
+  html[data-mushaf-spread]:not([data-ayah-display]) .mushaf-pages {
+    --spread-gap: 3rem;
+    --spread-room: min(82rem, 100vw - 11rem);
+    --spread-fit: max(
+      1.375rem,
+      min(1.875rem, (100dvh - 9.5rem) / 33, (var(--spread-room) - var(--spread-gap)) / 40.4)
+    );
+    --spread-text: var(--quran-user-size, var(--spread-fit));
+    --spread-page: min(20.2 * var(--spread-text), (var(--spread-room) - var(--spread-gap)) / 2);
+    display: grid;
+    grid-template-columns: repeat(2, var(--spread-page));
+    column-gap: var(--spread-gap);
+    direction: rtl;
+    width: calc(2 * var(--spread-page) + var(--spread-gap));
+    margin-inline: calc(50% - var(--spread-page) - var(--spread-gap) / 2);
+
+    & > .mushaf-page {
+      --quran-size: var(--spread-text);
+      display: flex;
+      flex-direction: column;
+    }
+    & > [data-side='right'] {
+      grid-column: 1;
+    }
+    & > [data-side='left'] {
+      grid-column: 2;
+    }
+    & .page-frame {
+      flex: 1;
+    }
+  }
+  html[dir='ltr'][data-mushaf-spread]:not([data-ayah-display]) .mushaf-pages > * {
+    direction: ltr;
+  }
+}
+
+/*
  * The Surahs panel's rows (components/workspace/surahs-panel.tsx; the owner's tenth pass): each
  * Surah's title as its header draws it, compact. A row far from the list's visible part is not
  * drawn, so its calligraphy is fetched only as the list nears it (114 masks, about 4 KB each);
@@ -691,8 +819,11 @@ html[data-quran-font='amiri'] {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
-  .opening-frame::before {
+  .page-frame::before {
     border-color: CanvasText;
+    outline-color: CanvasText;
+  }
+  .opening-frame::before {
     box-shadow: none;
   }
 }
@@ -898,10 +1029,14 @@ html:has(dialog[open]:modal) {
   transition: visibility 0s 250ms;
 }
 @media (width >= 90rem) {
-  html:not([data-surahs-panel='closed']) .workspace-dock {
+  /* Not beside the two-page spread, which spans the window: the panel floats there (above). */
+  html:not([data-surahs-panel='closed'], [data-mushaf-spread]:not([data-ayah-display]))
+    .workspace-dock {
     translate: none;
   }
-  html:not([data-surahs-panel='closed']) .workspace-dock > [data-panel] {
+  html:not([data-surahs-panel='closed'], [data-mushaf-spread]:not([data-ayah-display]))
+    .workspace-dock
+    > [data-panel] {
     visibility: visible;
   }
 }

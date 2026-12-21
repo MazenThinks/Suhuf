@@ -7,6 +7,7 @@ import {
   mediaState,
   message,
   openPlayer,
+  playSurah,
   rangeDivision,
   rangeEnd,
   rangePlay,
@@ -14,6 +15,7 @@ import {
   repeatOn,
   savePreferences,
   span,
+  toolbar,
 } from './helpers';
 import { mockSources } from './mock-sources';
 
@@ -57,20 +59,21 @@ test.describe('Mushaf pages', () => {
     await expect(page.locator('#page-42 #ayah-2-253')).toHaveCount(1);
     await expect(page.locator('#page-43 #ayah-2-257')).toHaveCount(1);
 
-    // Mushaf flow: no box and no frame (2026-12-18): a quiet line over each page, its number and
-    // its divisions, and one hairline between a page and the next.
+    // Mushaf flow: no box (2026-12-18): a quiet line over each page, its number and its divisions,
+    // and the page's text in a frame of hairlines (the owner's fifteenth pass), with nothing behind.
     await page.getByRole('radio', { name: 'Mushaf flow' }).check({ force: true });
     await expect(page.locator('[data-reader-view="flow"]')).toBeVisible();
     await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Page 42');
     await expect(sheet).toContainText("Juz' 3 · Hizb 5");
     await expect(page.locator('#page-42 p.quran-text [id^="ayah-"]')).toHaveCount(4);
+    await expect(page.locator('#page-42 .page-frame p.quran-text')).toHaveCount(1);
+    await expect(page.locator('#page-42 .page-frame').getByRole('heading')).toHaveCount(0);
     const next = page.locator('#page-43');
-    await expect(next).toHaveCSS('border-top-style', 'solid');
-    await expect(next).toHaveCSS('border-top-width', '1px');
-    for (const side of ['bottom', 'left', 'right'] as const) {
+    for (const side of ['top', 'bottom', 'left', 'right'] as const) {
       await expect(next).toHaveCSS(`border-${side}-width`, '0px');
     }
     await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(next.locator('.page-frame')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
     // One Ayah: its page beside its number.
     await page.goto('/en/quran/2/#ayah-255');
@@ -121,7 +124,7 @@ test.describe('Mushaf pages', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the opening pages have a frame of their own; the text keeps its printed lines and measure', async ({
+  test('every page has a frame, the opening pages their own; the text keeps its printed lines and measure', async ({
     page,
     context,
   }) => {
@@ -130,21 +133,35 @@ test.describe('Mushaf pages', () => {
     await savePreferences(context, { translation: null, ayahDisplay: 'flow' });
     await page.goto('/en/quran/1/');
     await hydrated(page);
-    const frame = (n: number) => page.locator(`[data-page="${n}"] .opening-frame`);
-    // Pages 1 and 2 only (the owner's fourteenth pass), the page's number above the frame and the
-    // Surah's title and text inside it.
-    await expect(frame(1)).toHaveCount(1);
-    await expect(frame(2)).toHaveCount(1);
-    await expect(page.locator('[data-page="3"]')).toHaveCount(1);
-    await expect(page.locator('[data-page="3"] .opening-frame')).toHaveCount(0);
+    const frame = (n: number) => page.locator(`[data-page="${n}"] .page-frame`);
+    // Every page (the owner's fifteenth pass): a quiet double hairline in place of the hairline
+    // between pages; pages 1 and 2 have the illuminated frame (the fourteenth pass). The page's
+    // number stays above the frame, the Surah's title and text inside it.
+    for (const n of [1, 2, 3]) await expect(frame(n)).toHaveCount(1);
+    await expect(page.locator('[data-page] .opening-frame')).toHaveCount(2);
+    await expect(frame(3)).not.toHaveClass(/opening-frame/);
+    const rule = (n: number) =>
+      frame(n).evaluate((element) => {
+        const style = getComputedStyle(element, '::before');
+        return `${style.borderTopWidth} ${style.outlineStyle} ${style.outlineOffset}`;
+      });
+    expect(await rule(3)).toBe('1px solid -5px');
+    expect(await rule(1)).toBe('1px none -5px');
+    expect(
+      await page
+        .locator('[data-page="3"]')
+        .evaluate((element) => getComputedStyle(element).borderTopWidth),
+    ).toBe('0px');
     await expect(frame(1).locator('#surah-1')).toHaveCount(1);
     await expect(frame(2).locator('#surah-2, #bismillah-2, #ayah-2-5')).toHaveCount(3);
+    await expect(frame(3).locator('#ayah-2-6')).toHaveCount(1);
     await expect(frame(1).getByRole('heading', { name: 'Page 1' })).toHaveCount(0);
     // Drawn, not written: its corners, finials and flourish are hidden, with no text of their own.
     const art = frame(1).locator('.opening-frame-art');
     await expect(art).toHaveAttribute('aria-hidden', 'true');
     await expect(art.locator('> span')).toHaveCount(8);
     expect(await art.textContent()).toBe('');
+    await expect(frame(3).locator('.opening-frame-art')).toHaveCount(0);
     // In the theme's gilt.
     const gilt = await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--gilt').trim(),
@@ -157,13 +174,15 @@ test.describe('Mushaf pages', () => {
     ).toBe('rgb(201, 168, 103)');
     // 16px outside the page's box, in its margin, so the text keeps its measure: the printed lines
     // as on every page, centred in the window with the frame.
-    const [box, sheet] = await Promise.all([
-      frame(1).boundingBox(),
-      page.locator('[data-page="1"]').boundingBox(),
-    ]);
-    expect(Math.round((box?.x ?? 0) - (sheet?.x ?? 0))).toBe(-16);
-    expect(Math.round((box?.width ?? 0) - (sheet?.width ?? 0))).toBe(32);
-    expect(Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2)).toBe(720);
+    for (const n of [1, 3]) {
+      const [box, sheet] = await Promise.all([
+        frame(n).boundingBox(),
+        page.locator(`[data-page="${n}"]`).boundingBox(),
+      ]);
+      expect(Math.round((box?.x ?? 0) - (sheet?.x ?? 0))).toBe(-16);
+      expect(Math.round((box?.width ?? 0) - (sheet?.width ?? 0))).toBe(32);
+      expect(Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2)).toBe(720);
+    }
     const printed = (n: number) =>
       page
         .locator(`[data-page="${n}"] .mushaf-lines`)
@@ -171,18 +190,132 @@ test.describe('Mushaf pages', () => {
         .evaluate((element) =>
           getComputedStyle(element).getPropertyValue('--mushaf-printed').trim(),
         );
-    expect(await printed(1)).toBe('1');
-    expect(await printed(2)).toBe('1');
+    for (const n of [1, 2, 3]) expect(await printed(n)).toBe('1');
+
+    // Pages 1 and 2: the Bismillah and the Ayahs in a medallion, the title above it. Every line of
+    // the text, and the band of an Ayah being recited, inside the circle's inner ring.
+    const medallion = (n: number) => page.locator(`[data-page="${n}"] .opening-medallion`);
+    await expect(medallion(2).locator('#bismillah-2, #ayah-2-1, #ayah-2-5')).toHaveCount(3);
+    await expect(medallion(2).locator('#surah-2')).toHaveCount(0);
+    await expect(page.locator('[data-page="3"] .opening-medallion')).toHaveCount(0);
+    const circle = (n: number) =>
+      medallion(n).evaluate((element) => {
+        const disc = element.querySelector('.opening-medallion-disc') as HTMLElement;
+        const ring = getComputedStyle(disc, '::before');
+        const box = disc.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+        const lines: DOMRect[] = [];
+        const walker = document.createTreeWalker(disc, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim() || node.parentElement?.closest('.sr-only')) continue;
+          range.selectNodeContents(node);
+          lines.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+        }
+        const reach = Math.max(
+          ...lines.flatMap((r) =>
+            [
+              [r.left, r.top],
+              [r.right, r.top],
+              [r.left, r.bottom],
+              [r.right, r.bottom],
+            ].map(([a, b]) => Math.hypot((a ?? 0) - x, (b ?? 0) - y)),
+          ),
+        );
+        // The ring's inner edge: its border and band (5px) inside its radius.
+        return {
+          round: ring.borderRadius,
+          width: ring.width,
+          room: parseFloat(ring.width) / 2 - 5 - reach,
+        };
+      });
+    for (const n of [1, 2]) {
+      const { round, width, room } = await circle(n);
+      expect(round).toBe('50%');
+      expect(width).toBe('585px');
+      expect(room).toBeGreaterThan(0);
+    }
+    // The circle meets neither the title above it nor the closing flourish below.
+    const [title, disc, end] = await Promise.all([
+      page.locator('#surah-2').boundingBox(),
+      medallion(2).locator('.opening-medallion-disc').boundingBox(),
+      frame(2).boundingBox(),
+    ]);
+    const top = (disc?.y ?? 0) + (disc?.height ?? 0) / 2 - 292.5;
+    expect(top).toBeGreaterThan((title?.y ?? 0) + (title?.height ?? 0));
+    expect(top + 585).toBeLessThan((end?.y ?? 0) + (end?.height ?? 0) - 40);
     await expectNoAxeViolations(page);
 
-    // A phone: the frame on the page's own edges, inside the screen, the text reflowing in it.
+    // In another face the text has no printed lines, so no circle either.
+    await page.evaluate(() => {
+      document.documentElement.dataset.quranFont = 'amiri';
+    });
+    const drawn = () =>
+      medallion(1)
+        .locator('.opening-medallion-disc')
+        .evaluate((element) => getComputedStyle(element, '::before').content);
+    await expect.poll(drawn).toBe('none');
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.quranFont;
+    });
+    await expect.poll(drawn).toBe('""');
+
+    // A phone: the frame on the page's own edges, inside the screen, the text reflowing in it, with
+    // no circle to cut through it.
     await page.setViewportSize({ width: 320, height: 640 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-    const small = await frame(1).boundingBox();
-    expect(Math.round(small?.x ?? 0)).toBe(16);
-    expect(Math.round((small?.x ?? 0) + (small?.width ?? 0))).toBe(304);
+    for (const n of [1, 3]) {
+      const small = await frame(n).boundingBox();
+      expect(Math.round(small?.x ?? 0)).toBe(16);
+      expect(Math.round((small?.x ?? 0) + (small?.width ?? 0))).toBe(304);
+    }
     await expect(art.locator('[data-at="left"]')).toBeHidden();
     expect(await printed(1)).toBe('');
+    await expect.poll(drawn).toBe('none');
+    expect(problems).toEqual([]);
+  });
+
+  test("a recited Ayah's band stays inside the opening medallion", async ({ page, context }) => {
+    const problems = watchConsole(page);
+    await mockSources(context);
+    await savePreferences(context, { translation: null });
+    await page.goto('/en/quran/2/');
+    await hydrated(page);
+    await playSurah(page, 2);
+    // The band: each line of the Ayah's box and its 0.12em shadow, all inside the inner ring.
+    const room = (id: string) =>
+      page.evaluate((id) => {
+        const disc = document.querySelector('[data-page="2"] .opening-medallion-disc');
+        const element = document.getElementById(id);
+        if (!disc || !element) return -1;
+        const box = disc.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+        const radius = parseFloat(getComputedStyle(disc, '::before').width) / 2 - 5;
+        const shadow = parseFloat(getComputedStyle(element).fontSize) * 0.12;
+        let reach = 0;
+        for (const r of element.getClientRects()) {
+          for (const [a, b] of [
+            [r.left - shadow, r.top - shadow],
+            [r.right + shadow, r.top - shadow],
+            [r.left - shadow, r.bottom + shadow],
+            [r.right + shadow, r.bottom + shadow],
+          ]) {
+            reach = Math.max(reach, Math.hypot((a ?? 0) - x, (b ?? 0) - y));
+          }
+        }
+        return radius - reach;
+      }, id);
+    for (const id of ['bismillah-2', 'ayah-2-2', 'ayah-2-4']) {
+      const recited = page.locator(`#${id}[aria-current="true"]`);
+      await expect(recited).toHaveCount(1, { timeout: 10_000 });
+      expect(await room(id)).toBeGreaterThan(0);
+    }
+    // The Bismillah's band is as wide as its words, not the page's.
+    const [band, disc] = await Promise.all([
+      page.locator('#bismillah-2').boundingBox(),
+      page.locator('[data-page="2"] .opening-medallion-disc').boundingBox(),
+    ]);
+    expect(band?.width ?? 0).toBeLessThan((disc?.width ?? 0) * 0.6);
     expect(problems).toEqual([]);
   });
 
@@ -263,6 +396,162 @@ test.describe('Mushaf pages', () => {
       await expectNoAxeViolations(page);
     });
   }
+});
+
+test.describe('two facing pages', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("Mushaf flow opens as a printed Mushaf: facing pages side by side, in the Mushaf's order, saved", async ({
+    page,
+    context,
+  }) => {
+    const problems = watchConsole(page);
+    await savePreferences(context, { translation: null });
+    await page.goto('/en/quran/2/#page-6');
+    await hydrated(page);
+    await expect(page.locator('#page-6')).toBeInViewport();
+    const toggle = toolbar(page).getByRole('button', { name: 'Two facing pages' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    const box = async (n: number) => {
+      const rect = await page.locator(`[data-page="${n}"]`).boundingBox();
+      if (!rect) throw new Error(`page ${n} is not shown`);
+      return rect;
+    };
+    // One page at a time: each under the one before, in the middle of the window.
+    expect((await box(6)).y).toBeGreaterThanOrEqual((await box(5)).y + (await box(5)).height - 1);
+    expect(Math.round((await box(6)).x + (await box(6)).width / 2)).toBe(720);
+
+    // The reader's place: the first Ayah under the toolbar stays where it is. (Once the link's page
+    // is no longer held in place: until the reader's first key or press, it is.)
+    await page.keyboard.press('Shift');
+    await page.waitForTimeout(300);
+    const first = () =>
+      page.evaluate(() => {
+        const toolbar = document.querySelector('section[aria-label]')?.getBoundingClientRect();
+        for (const element of document.querySelectorAll('[data-page] [id^="ayah-"]')) {
+          const rect = element.getBoundingClientRect();
+          if (rect.bottom > (toolbar?.bottom ?? 0)) return { id: element.id, top: rect.top };
+        }
+        return null;
+      });
+    const before = await first();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-mushaf-spread', '');
+    // (Polled: the lines are filled again for their new size a frame later, and the place kept.)
+    await expect
+      .poll(async () => {
+        const top = await page.evaluate(
+          (id) => document.getElementById(id)?.getBoundingClientRect().top ?? 0,
+          before?.id ?? '',
+        );
+        return Math.abs(top - (before?.top ?? 0)) < 2;
+      })
+      .toBe(true);
+
+    // An odd page on the right, the even page after it on the left, as tall as each other; the
+    // next two below them.
+    const [five, six, seven, eight] = await Promise.all([box(5), box(6), box(7), box(8)]);
+    expect(five.x).toBeGreaterThan(six.x + six.width);
+    expect(five.y).toBe(six.y);
+    expect(five.height).toBe(six.height);
+    expect(seven.x).toBe(five.x);
+    expect(eight.x).toBe(six.x);
+    expect(seven.y).toBeGreaterThanOrEqual(five.y + five.height);
+    // Centred in the window, clear of its edges (the Surahs' handle, the player's rail).
+    expect(Math.round((five.x + five.width + six.x) / 2)).toBe(720);
+    expect(six.x).toBeGreaterThan(80);
+    expect(five.x + five.width).toBeLessThan(1440 - 80);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+    // Each page keeps the print's lines, its text fitted so that the spread is seen whole.
+    for (const n of [5, 6]) {
+      const text = await page
+        .locator(`[data-page="${n}"] .mushaf-lines`)
+        .first()
+        .evaluate((element) => ({
+          printed: getComputedStyle(element).getPropertyValue('--mushaf-printed').trim(),
+          size: parseFloat(getComputedStyle(element.parentElement as Element).fontSize),
+        }));
+      expect(text.printed).toBe('1');
+      expect(text.size).toBeGreaterThanOrEqual(22);
+      expect(text.size).toBeLessThanOrEqual(30);
+    }
+    const [frameFive, frameSix] = await Promise.all([
+      page.locator('[data-page="5"] .page-frame').boundingBox(),
+      page.locator('[data-page="6"] .page-frame').boundingBox(),
+    ]);
+    expect(frameFive?.height).toBe(frameSix?.height);
+
+    // The Surahs float at the window's edge beside the spread, never in a column: folded until
+    // their handle opens them, over the pages, which do not move.
+    const dock = page.locator('.workspace-dock');
+    await expect(dock).not.toHaveAttribute('data-open');
+    await page.getByRole('button', { name: 'Surahs', exact: true }).click();
+    await expect(dock).toHaveAttribute('data-open', '');
+    expect((await box(6)).x).toBe(six.x);
+    await page.keyboard.press('Escape');
+    await expect(dock).not.toHaveAttribute('data-open');
+    await expectNoAxeViolations(page);
+
+    // Saved on this device: the next visit opens on the spread, from the first paint.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => JSON.parse(localStorage.getItem('suhuf.preferences') ?? '{}').state?.mushafSpread,
+        ),
+      )
+      .toBe(true);
+
+    // Narrower than 1280px there is no room for two pages: one page, and no switch.
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await expect(toggle).toBeHidden();
+    await expect.poll(async () => (await box(6)).y > (await box(5)).y).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(toggle).toBeVisible();
+    await expect.poll(async () => (await box(6)).y === (await box(5)).y).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
+  test('in Arabic as in English, page 1 on the right; a Surah that opens on a left-hand page has the page facing it', async ({
+    page,
+    context,
+  }) => {
+    const problems = watchConsole(page);
+    await savePreferences(context, { translation: null, mushafSpread: true });
+    await page.goto('/ar/quran/');
+    await hydrated(page);
+    // Marked before the first paint (the head script), as the app marks it.
+    await expect(page.locator('html')).toHaveAttribute('data-mushaf-spread', '');
+    await expect(
+      toolbar(page, 'ar').getByRole('button', { name: message('ar', 'Reader.spread') }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    const box = async (n: number) => {
+      const rect = await page.locator(`[data-page="${n}"]`).boundingBox();
+      if (!rect) throw new Error(`page ${n} is not shown`);
+      return rect;
+    };
+    const [one, two] = await Promise.all([box(1), box(2)]);
+    expect(one.x).toBeGreaterThan(two.x + two.width);
+    expect(one.y).toBe(two.y);
+    // The opening pages keep their medallion in the spread.
+    const ring = await page
+      .locator('[data-page="2"] .opening-medallion-disc')
+      .evaluate((element) => getComputedStyle(element, '::before').content);
+    expect(ring).toBe('""');
+
+    // Al-Baqara begins on page 2, a left-hand page: page 1 stands beside it.
+    await page.goto('/en/quran/2/');
+    await hydrated(page);
+    await expect(page.locator('[data-page="1"]')).toHaveCount(1);
+    const [right, left] = await Promise.all([box(1), box(2)]);
+    expect(right.y).toBe(left.y);
+    expect(right.x).toBeGreaterThan(left.x);
+    // Ayah per line has one column, whatever was chosen for the flow.
+    await toolbar(page).getByRole('radio', { name: 'Ayah per line' }).check({ force: true });
+    await expect(page.locator('html')).toHaveAttribute('data-ayah-display', 'lines');
+    await expect(toolbar(page).getByRole('button', { name: 'Two facing pages' })).toHaveCount(0);
+    expect(problems).toEqual([]);
+  });
 });
 
 test.describe('a range across Surahs and divisions', () => {

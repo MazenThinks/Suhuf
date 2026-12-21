@@ -25,6 +25,7 @@ import {
   togglePanel,
   useEdge,
   usePanelShown,
+  useSpread,
   useWide,
   useWorkspace,
 } from '@/stores/workspace';
@@ -135,7 +136,10 @@ function SurahsDock({
   hideLabel: string;
 }) {
   const pathname = usePathname();
-  const wide = useWide();
+  // From 1440px the panel can stand in its column, except beside the two-page spread, which spans
+  // the window (the owner's fifteenth pass): there it floats as below 1440px.
+  const spread = useSpread();
+  const wide = useWide() && !spread;
   const hydrated = usePreferences((s) => s.hydrated);
   const shown = usePanelShown('surahs');
   // Kept open in its column (from 1440px, the saved preference).
@@ -258,7 +262,8 @@ function SurahsDock({
         // bottom; from 1440px it stands in the workspace's first column.
         'workspace-dock follows-header z-30 hidden w-80 md:block',
         'fixed start-0 top-(--header-shown) bottom-0',
-        'xl:sticky xl:bottom-auto xl:col-start-1 xl:row-start-1 xl:h-[calc(100dvh-var(--header-shown))] xl:self-start',
+        !spread &&
+          'xl:sticky xl:bottom-auto xl:col-start-1 xl:row-start-1 xl:h-[calc(100dvh-var(--header-shown))] xl:self-start',
       )}
     >
       {/* The handle: first for the keyboard, drawn on the panel's outer edge. */}

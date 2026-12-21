@@ -31,6 +31,12 @@ export const WIDE_QUERY = '(width >= 90rem)';
  */
 export const EDGE_QUERY = '(width >= 56.25rem)';
 
+/**
+ * From 1280px the Mushaf flow can open as a printed Mushaf does, two facing pages side by side (the
+ * owner's fifteenth pass; a switch in the reader's toolbar, saved). Below it, one page at a time.
+ */
+export const SPREAD_QUERY = '(width >= 80rem)';
+
 const PREFERENCE = { surahs: 'surahsPanel' } as const;
 
 /** The Surahs panel's lists: the Surahs, or where each Juz', Hizb or page begins. */
@@ -95,6 +101,26 @@ function subscribeEdge(onChange: () => void) {
  */
 export function useEdge(): boolean {
   return useSyncExternalStore(subscribeEdge, isEdge, () => false);
+}
+
+const isSpreadRoom = () => window.matchMedia(SPREAD_QUERY).matches;
+
+function subscribeSpreadRoom(onChange: () => void) {
+  const query = window.matchMedia(SPREAD_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+/**
+ * True while the Mushaf flow shows two facing pages: the reader chose the spread, reads in the flow,
+ * and the window has room for it (SPREAD_QUERY; globals.css lays it out). Then the Surahs float at
+ * the window's edge at every width, never in a column, which the spread needs. False on the server
+ * and during hydration, then the real value.
+ */
+export function useSpread(): boolean {
+  const room = useSyncExternalStore(subscribeSpreadRoom, isSpreadRoom, () => false);
+  const chosen = usePreferences((s) => s.hydrated && s.mushafSpread && s.ayahDisplay === 'flow');
+  return room && chosen;
 }
 
 /** Whether a side column is shown on wide screens (the saved preference). */

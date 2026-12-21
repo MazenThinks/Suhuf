@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownToLine, Languages, ScanText, Settings2 } from 'lucide-react';
+import { ArrowDownToLine, BookOpen, Languages, ScanText, Settings2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -49,7 +49,13 @@ import { surahs } from '@/lib/surah-list';
 import { useLibrary } from '@/stores/library';
 import { currentItem, loadEngine, playerStore, usePlayer, withEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
-import { chooseRecitation, EDGE_QUERY, setPlace, useWorkspace } from '@/stores/workspace';
+import {
+  chooseRecitation,
+  EDGE_QUERY,
+  setPlace,
+  useSpread,
+  useWorkspace,
+} from '@/stores/workspace';
 import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
 import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
 import { SurahTitle } from './surah-banner';
@@ -209,16 +215,18 @@ export function MushafReader({
   const id = useId();
   const routeSurah = 'surah' in start ? start.surah : null;
 
-  const { hydrated, mode, saved, showTranslation, focusBlur, update } = usePreferences(
-    useShallow((s) => ({
-      hydrated: s.hydrated,
-      mode: s.ayahDisplay,
-      saved: s.translation,
-      showTranslation: s.showTranslation,
-      focusBlur: s.focusBlur,
-      update: s.update,
-    })),
-  );
+  const { hydrated, mode, saved, showTranslation, focusBlur, spreadChosen, update } =
+    usePreferences(
+      useShallow((s) => ({
+        hydrated: s.hydrated,
+        mode: s.ayahDisplay,
+        saved: s.translation,
+        showTranslation: s.showTranslation,
+        focusBlur: s.focusBlur,
+        spreadChosen: s.mushafSpread,
+        update: s.update,
+      })),
+    );
 
   // Pages: those the route rendered, then the chunks loaded as the reader goes.
   const given = useMemo(() => new Map(initial.map((page) => [page.page, page])), [initial]);
@@ -329,21 +337,29 @@ export function MushafReader({
     const html = document.documentElement;
     html.style.overflowAnchor = 'none';
     const view = viewRef.current;
+    const above = aboveRef.current;
+    // The sizes the place was last kept at.
+    const sizes = () => `${view?.offsetHeight}/${above?.offsetHeight}`;
+    let keptAt = sizes();
     // As browsers do with their own scroll anchoring: at the very top of the page, nothing is
     // held in place; what changes above the text simply moves it.
     const observer = new ResizeObserver(() => {
       if (window.scrollY > 0) putBack();
       keepPlace();
+      keptAt = sizes();
     });
     if (view) observer.observe(view);
     // A note appearing or going above the text (a recording that can't be followed, the guide
     // dismissed) moves nothing either.
-    if (aboveRef.current) observer.observe(aboveRef.current);
+    if (above) observer.observe(above);
     let frame = 0;
     const onScroll = () => {
       frame ||= requestAnimationFrame(() => {
         frame = 0;
-        keepPlace();
+        // Something changed size since the place was kept (two facing pages switched on or off,
+        // lines filled again for a new text size): the observer puts the place back later in this
+        // frame. Taken here, the place would already be the moved one, and stay moved.
+        if (sizes() === keptAt) keepPlace();
       });
     };
     keepPlace();
@@ -551,6 +567,16 @@ export function MushafReader({
       window.removeEventListener('keydown', onKey);
     };
   }, [upward]);
+
+  // The two-page spread (the owner's fifteenth pass): where the first page shown is an even one
+  // (a Surah that begins on a left-hand page), the page facing it is shown beside it, so the first
+  // spread is whole. It stands in the same row, so nothing below it moves.
+  const spread = useSpread();
+  const partner = spread && lo % 2 === 0 ? lo - 1 : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pages arriving (pagesVersion) look again.
+  useEffect(() => {
+    if (partner !== null && !pageData(partner)) loadPage(partner).catch(() => {});
+  }, [partner, pageData, pagesVersion]);
 
   // Pages added as the reader nears either end of the window, and dropped far behind them.
   const topRef = useRef<HTMLDivElement>(null);
@@ -1022,7 +1048,7 @@ export function MushafReader({
   const surahHead = (surah: number) => <SurahTitle surah={surah} />;
 
   const pagesShown: MushafPage[] = [];
-  for (let n = lo; n <= hi; n++) {
+  for (let n = partner !== null && pageData(partner) ? partner : lo; n <= hi; n++) {
     const page = pageData(n);
     if (page) pagesShown.push(page);
   }
@@ -1083,23 +1109,40 @@ export function MushafReader({
               />
             </div>
             {/* The end zone balances the start, so the controls stay centred whatever shows here.
-                Playback is the floating bar's alone (the owner's eleventh pass). In Ayah per line,
-                the focus switch (the owner's thirteenth pass), at the start of the zone, beside the
-                other view controls; in the other modes it keeps its place, hidden (as the
-                translation switch), so nothing moves. */}
+                Playback is the floating bar's alone (the owner's eleventh pass). At the start of the
+                zone, beside the other view controls, one switch for the mode shown: in Ayah per
+                line, the focus switch (the owner's thirteenth pass); in Mushaf flow, from 1280px,
+                the two-page spread (the owner's fifteenth pass; narrower, there is no room for it,
+                so no switch). Elsewhere the place stays, hidden (as the translation switch), so
+                nothing moves. */}
             <div className="flex justify-start">
-              <IconButton
-                size="sm"
-                label={t('focusBlur')}
-                aria-pressed={hydrated && focusBlur}
-                onClick={() => update({ focusBlur: !focusBlur })}
-                className={cx(
-                  'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
-                  NARROWEST,
-                  mode !== 'lines' && 'invisible',
-                )}
-                icon={<ScanText aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-              />
+              {mode === 'flow' ? (
+                <IconButton
+                  size="sm"
+                  label={t('spread')}
+                  aria-pressed={hydrated && spreadChosen}
+                  onClick={() => update({ mushafSpread: !spreadChosen })}
+                  className={cx(
+                    'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                    NARROWEST,
+                    'max-[80rem]:invisible',
+                  )}
+                  icon={<BookOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+                />
+              ) : (
+                <IconButton
+                  size="sm"
+                  label={t('focusBlur')}
+                  aria-pressed={hydrated && focusBlur}
+                  onClick={() => update({ focusBlur: !focusBlur })}
+                  className={cx(
+                    'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                    NARROWEST,
+                    mode !== 'lines' && 'invisible',
+                  )}
+                  icon={<ScanText aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -1197,22 +1240,26 @@ export function MushafReader({
           <div>
             <div ref={topRef} aria-hidden="true" />
             {edgeError === -1 && <EdgeError onRetry={() => setEdgeError(null)} />}
-            {pagesShown.map((page) => (
-              <MushafPageView
-                key={page.page}
-                page={page}
-                mode={mode}
-                current={current}
-                handlers={{
-                  actionsFor,
-                  onAction,
-                  bookmarked,
-                  translationOf,
-                  surahHead,
-                  segmentNote,
-                }}
-              />
-            ))}
+            {/* In Mushaf flow, from 1280px, two facing pages side by side where the reader chose
+                the spread (globals.css). */}
+            <div className="mushaf-pages">
+              {pagesShown.map((page) => (
+                <MushafPageView
+                  key={page.page}
+                  page={page}
+                  mode={mode}
+                  current={current}
+                  handlers={{
+                    actionsFor,
+                    onAction,
+                    bookmarked,
+                    translationOf,
+                    surahHead,
+                    segmentNote,
+                  }}
+                />
+              ))}
+            </div>
             {edgeError === 1 && <EdgeError onRetry={() => setEdgeError(null)} />}
             <div ref={bottomRef} aria-hidden="true" />
           </div>

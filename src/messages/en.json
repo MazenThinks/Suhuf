@@ -265,6 +265,7 @@
     "stepPaused": "The recitation is paused: this recording can’t go straight to this Ayah. Play in the player resumes where it stopped.",
     "showTranslation": "Show the translation",
     "focusBlur": "Focus on the current Ayah",
+    "spread": "Two facing pages",
     "pagesError": "These pages couldn't be loaded. Check the connection and try again."
   },
   "Tafsir": {

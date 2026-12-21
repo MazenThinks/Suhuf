@@ -47,6 +47,11 @@ export type Preferences = {
    * the middle of the screen) are softly blurred (the owner's thirteenth pass).
    */
   focusBlur: boolean;
+  /**
+   * Mushaf flow on wide screens: two facing pages side by side, as a printed Mushaf opens (the
+   * owner's fifteenth pass), or one page at a time.
+   */
+  mushafSpread: boolean;
   /** Guides the reader has dismissed. */
   hints: HintId[];
 };
@@ -65,6 +70,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   surahsPanel: true,
   showTranslation: true,
   focusBlur: false,
+  mushafSpread: false,
   hints: [],
 };
 
@@ -122,6 +128,7 @@ export function sanitizePreferences(stored: unknown): Preferences {
     surahsPanel: typeof s.surahsPanel === 'boolean' ? s.surahsPanel : d.surahsPanel,
     showTranslation: typeof s.showTranslation === 'boolean' ? s.showTranslation : d.showTranslation,
     focusBlur: typeof s.focusBlur === 'boolean' ? s.focusBlur : d.focusBlur,
+    mushafSpread: typeof s.mushafSpread === 'boolean' ? s.mushafSpread : d.mushafSpread,
     hints: Array.isArray(s.hints)
       ? HINTS.filter((hint) => (s.hints as unknown[]).includes(hint))
       : [],
@@ -142,20 +149,27 @@ export function migratePreferences(stored: unknown, version: number): Preference
 
 /**
  * Runs in <head> before the first paint: applies the saved Quran face, size, display mode, Surah
- * index layout and workspace columns to <html>, so a reader who changed them never sees the
- * defaults flash first (the Surahs column is marked when collapsed). It reads the same storage as the store (Zustand's persist format:
+ * index layout, workspace columns and the Mushaf's two-page spread to <html>, so a reader who
+ * changed them never sees the defaults flash first (the Surahs column is marked when collapsed,
+ * the spread when chosen). It reads the same storage as the store (Zustand's persist format:
  * { state, version }). Keep it in step with `applyPreferencesToDocument` below.
  */
-export const preferencesInitScript = `(function(){try{var r=localStorage.getItem(${JSON.stringify(PREFERENCES_STORAGE_KEY)});if(!r)return;var p=JSON.parse(r)||{},s=p.state||{},h=document.documentElement;if((s.quranFont==="amiri"&&p.version>=2)||(s.quranFont==="scheherazade"&&p.version>=5))h.dataset.quranFont=s.quranFont;var z=s.quranSize;if(typeof z==="number"&&z%1===0&&z>=${QURAN_SIZE.min}&&z<=${QURAN_SIZE.max})h.style.setProperty("--quran-user-size",z+"px");if((s.ayahDisplay==="lines"&&p.version>=3)||s.ayahDisplay==="focus")h.dataset.ayahDisplay=s.ayahDisplay;if(s.indexView==="grid")h.dataset.indexView="grid";if(s.indexGroup==="juz"||s.indexGroup==="hizb")h.dataset.indexGroup=s.indexGroup;if(s.surahsPanel===false)h.dataset.surahsPanel="closed"}catch(e){}})()`;
+export const preferencesInitScript = `(function(){try{var r=localStorage.getItem(${JSON.stringify(PREFERENCES_STORAGE_KEY)});if(!r)return;var p=JSON.parse(r)||{},s=p.state||{},h=document.documentElement;if((s.quranFont==="amiri"&&p.version>=2)||(s.quranFont==="scheherazade"&&p.version>=5))h.dataset.quranFont=s.quranFont;var z=s.quranSize;if(typeof z==="number"&&z%1===0&&z>=${QURAN_SIZE.min}&&z<=${QURAN_SIZE.max})h.style.setProperty("--quran-user-size",z+"px");if((s.ayahDisplay==="lines"&&p.version>=3)||s.ayahDisplay==="focus")h.dataset.ayahDisplay=s.ayahDisplay;if(s.indexView==="grid")h.dataset.indexView="grid";if(s.indexGroup==="juz"||s.indexGroup==="hizb")h.dataset.indexGroup=s.indexGroup;if(s.surahsPanel===false)h.dataset.surahsPanel="closed";if(s.mushafSpread===true)h.dataset.mushafSpread=""}catch(e){}})()`;
 
 /**
- * Applies the Quran face, size, display mode, index layout and the collapsed Surahs column to
- * <html> (after hydration and on change).
+ * Applies the Quran face, size, display mode, index layout, the collapsed Surahs column and the
+ * two-page spread to <html> (after hydration and on change).
  */
 export function applyPreferencesToDocument(
   p: Pick<
     Preferences,
-    'quranFont' | 'quranSize' | 'ayahDisplay' | 'indexView' | 'indexGroup' | 'surahsPanel'
+    | 'quranFont'
+    | 'quranSize'
+    | 'ayahDisplay'
+    | 'indexView'
+    | 'indexGroup'
+    | 'surahsPanel'
+    | 'mushafSpread'
   >,
 ): void {
   const html = document.documentElement;
@@ -171,4 +185,6 @@ export function applyPreferencesToDocument(
   else html.dataset.indexGroup = p.indexGroup;
   if (p.surahsPanel) delete html.dataset.surahsPanel;
   else html.dataset.surahsPanel = 'closed';
+  if (p.mushafSpread) html.dataset.mushafSpread = '';
+  else delete html.dataset.mushafSpread;
 }

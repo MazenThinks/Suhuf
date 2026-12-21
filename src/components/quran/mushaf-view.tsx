@@ -98,19 +98,23 @@ export function MushafPageView({
 }) {
   const isCurrent = (surah: number, ayah: number) =>
     current?.surah === surah && current.ayah === ayah;
-  const head = (segment: MushafSegment) =>
-    segment.from === 1 && (
-      <>
-        {handlers.surahHead?.(segment.surah)}
-        {segment.bismillah && (
-          <BismillahHeading
-            id={bismillahId(segment.surah)}
-            text={segment.bismillah}
-            current={isCurrent(segment.surah, 0)}
-          />
-        )}
-      </>
+  const title = (segment: MushafSegment) =>
+    segment.from === 1 && handlers.surahHead?.(segment.surah);
+  const bismillah = (segment: MushafSegment) =>
+    segment.from === 1 &&
+    segment.bismillah && (
+      <BismillahHeading
+        id={bismillahId(segment.surah)}
+        text={segment.bismillah}
+        current={isCurrent(segment.surah, 0)}
+      />
     );
+  const head = (segment: MushafSegment) => (
+    <>
+      {title(segment)}
+      {bismillah(segment)}
+    </>
+  );
 
   if (mode === 'lines') {
     return (
@@ -159,24 +163,33 @@ export function MushafPageView({
   }
 
   const opening = page !== null && page.page <= 2;
-  const text = segments.map((segment) => (
-    <Fragment key={segment.surah}>
-      {head(segment)}
-      <FlowText segment={segment} current={current} centred={opening} />
-    </Fragment>
-  ));
+  const text = segments.map((segment) =>
+    opening ? (
+      // Pages 1 and 2: the title above, the Bismillah and the Ayahs in the medallion.
+      <Fragment key={segment.surah}>
+        {title(segment)}
+        <OpeningMedallion>
+          {bismillah(segment)}
+          <FlowText segment={segment} current={current} centred />
+        </OpeningMedallion>
+      </Fragment>
+    ) : (
+      <Fragment key={segment.surah}>
+        {head(segment)}
+        <FlowText segment={segment} current={current} centred={false} />
+      </Fragment>
+    ),
+  );
   return (
     <div
       id={page ? pageId(page.page) : undefined}
       data-page={page?.page}
-      className={cx(
-        'scroll-mt-40',
-        // No box: the text on the canvas, a hairline from the page before (globals.css).
-        page && 'mushaf-page py-6',
-      )}
+      // In the two-page spread, the side the page stands on in a printed Mushaf (globals.css).
+      data-side={page ? (page.page % 2 === 1 ? 'right' : 'left') : undefined}
+      className={cx('scroll-mt-40', page && 'mushaf-page py-6')}
     >
       {page && <PageHead page={page} variant="flow" />}
-      {opening ? <OpeningFrame>{text}</OpeningFrame> : text}
+      {page ? <PageFrame opening={opening}>{text}</PageFrame> : text}
     </div>
   );
 }
@@ -185,21 +198,41 @@ export function MushafPageView({
 const OPENING_ART = ['tl', 'tr', 'bl', 'br', 'top', 'bottom', 'left', 'right'] as const;
 
 /**
- * The Mushaf's two opening pages, Al-Fatiha and the beginning of Al-Baqara, in a frame of their own
- * (the owner's fourteenth pass; design system §5): a quiet homage to the printed Mushaf's
- * illuminated opening, drawn by the stylesheet in the theme's gilt (a double rule with a band
- * between, arabesque corners, finials at the middle of each side, a closing flourish). The page's
- * number stays above it; the text keeps its measure. Decoration only: hidden from screen readers.
+ * A page's frame in Mushaf flow (the owner's fifteenth pass; design system §5): a quiet double gilt
+ * hairline around the page's text, drawn by the stylesheet, nothing behind the text. The page's
+ * number stays above it; the text keeps its measure.
+ *
+ * The two opening pages, Al-Fatiha and the beginning of Al-Baqara, have a frame of their own (the
+ * owner's fourteenth pass): a quiet homage to the printed Mushaf's illuminated opening, in the
+ * theme's gilt (a double rule with a band between, arabesque corners, finials at the middle of each
+ * side, a closing flourish). Decoration only: hidden from screen readers.
  */
-function OpeningFrame({ children }: { children: ReactNode }) {
+function PageFrame({ opening, children }: { opening: boolean; children: ReactNode }) {
   return (
-    <div className="opening-frame">
-      <span aria-hidden="true" className="opening-frame-art">
-        {OPENING_ART.map((at) => (
-          <span key={at} data-at={at} />
-        ))}
-      </span>
+    <div className={cx('page-frame', opening && 'opening-frame')}>
+      {opening && (
+        <span aria-hidden="true" className="opening-frame-art">
+          {OPENING_ART.map((at) => (
+            <span key={at} data-at={at} />
+          ))}
+        </span>
+      )}
       {children}
+    </div>
+  );
+}
+
+/**
+ * Pages 1 and 2: the Bismillah and the Ayahs inside a medallion, as the printed Mushaf sets its two
+ * opening pages, their lines shaped to a circle (the owner's fifteenth pass). The stylesheet draws
+ * the circle around the text, not behind it, and only where the printed lines are shown (the same
+ * room, in the Mushaf's own face): where the text reflows, the circle would cut through it, so
+ * there is none. The text is laid out as without it.
+ */
+function OpeningMedallion({ children }: { children: ReactNode }) {
+  return (
+    <div className="opening-medallion">
+      <div className="opening-medallion-disc">{children}</div>
     </div>
   );
 }
