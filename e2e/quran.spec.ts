@@ -245,6 +245,66 @@ test.describe('the Mushaf', () => {
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
+  test('a computer shows the printed Mushaf’s lines, filled; a phone reflows them', async ({
+    page,
+  }) => {
+    // The owner's twelfth pass: the lines of the Madinah Mushaf as printed (content/mushaf-lines.json).
+    const problems = watchConsole(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/ar/quran/2/#page-5');
+    await hydrated(page, READER_READY);
+    const sheet = page.locator('#page-5');
+    await expect(sheet).toBeInViewport();
+    await expect
+      .poll(() => sheet.evaluate((n) => (n as HTMLElement).style.getPropertyValue('--page-scale')))
+      .not.toBe('');
+    const lines = () =>
+      sheet.locator('.mushaf-lines').evaluate((p) => {
+        const out: { first: string; last: string; width: number }[] = [];
+        let items: Element[] = [];
+        const flush = () => {
+          if (items.length === 0) return;
+          const boxes = items.map((i) => i.getBoundingClientRect());
+          out.push({
+            first: items[0]?.textContent ?? '',
+            last: items.at(-1)?.textContent ?? '',
+            width: Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left)),
+          });
+          items = [];
+        };
+        for (const node of p.querySelectorAll('[data-w], br[data-l]')) {
+          if (node.tagName === 'BR' && getComputedStyle(node).display !== 'none') flush();
+          else if (node.tagName !== 'BR') items.push(node);
+        }
+        flush();
+        return {
+          lines: out,
+          measure: p.getBoundingClientRect().width,
+          printed: getComputedStyle(p).getPropertyValue('--mushaf-printed').trim(),
+        };
+      });
+    const printed = await lines();
+    expect(printed.printed).toBe('1');
+    // Fifteen lines, broken where the print breaks them: line 4 ends with "۞ إِنَّ" (2:26).
+    expect(printed.lines).toHaveLength(15);
+    expect(printed.lines[3]?.last).toBe(tanzil(2, 26).split(' ').slice(0, 2).join(' '));
+    expect(printed.lines[4]?.first).toBe(tanzil(2, 26).split(' ')[2]);
+    // Every line fills the measure, and none runs past it.
+    for (const line of printed.lines) {
+      expect(line.width).toBeLessThanOrEqual(printed.measure + 1);
+      expect(line.width).toBeGreaterThan(printed.measure - 3);
+    }
+    await expect(page.locator('#ayah-2-26')).toContainText(tanzil(2, 26));
+
+    // A phone: the text reflows, its lines filled as before, the print's breaks hidden.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => (await lines()).printed).toBe('');
+    const phone = await lines();
+    expect(phone.lines).toHaveLength(1);
+    await expect(page.locator('#ayah-2-26')).toContainText(tanzil(2, 26));
+    expect(problems).toEqual([]);
+  });
+
   test('pages above join only once the reader goes up, and the text stays put', async ({
     page,
   }) => {

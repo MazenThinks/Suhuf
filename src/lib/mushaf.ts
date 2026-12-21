@@ -1,9 +1,9 @@
 import { ayahCountOf, type Place, unitOf } from '@/lib/divisions';
 
 /**
- * The Mushaf as the reader shows it (spec §4.2): the 604 pages of the Madina Mushaf, from Tanzil's
- * page divisions, each with the Ayahs on it split by Surah. Safe in the browser: no Quran text
- * here. The server builds the pages from Tanzil's text (lib/quran.ts getMushafPage); the reader
+ * The Mushaf as the reader shows it (spec §4.2): the 604 pages of the Madina Mushaf as printed
+ * today (content/quran-divisions.json), each with the Ayahs on it split by Surah and where each of
+ * its lines begins. Safe in the browser: no Quran text here. The server builds the pages from Tanzil's text (lib/quran.ts getMushafPage); the reader
  * gets the pages it opens with in its HTML and the rest in chunks of ten pages
  * (/data/mushaf/{chunk}.json, generated at build time with Tanzil's copyright block).
  */
@@ -26,7 +26,17 @@ export type MushafSegment = {
   bismillah: string | null;
   /** Ayahs `from` to `to`, exactly as published by Tanzil (but for the Bismillah, as above). */
   ayahs: readonly string[];
+  /**
+   * Where the printed Mushaf begins each line of these Ayahs after the first (which begins with
+   * `from`), as [ayah, word]: the word counted from 0 in the Ayah's `ayahs` text as
+   * lib/line-breaks wordGroups groups it; a word equal to the Ayah's word count, its end-of-Ayah
+   * sign (content/mushaf-lines.json). Absent outside the Mushaf's pages (the design review).
+   */
+  breaks?: readonly LineStart[];
 };
+
+/** Where a printed line begins: an Ayah and its word, from 0 (see MushafSegment.breaks). */
+export type LineStart = readonly [ayah: number, word: number];
 
 export type MushafPage = {
   page: number;

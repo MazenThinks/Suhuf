@@ -303,6 +303,8 @@
     "onward": "Ayah {from} to {surah}, Ayah {to}",
     "repeatRange": "Repeat range",
     "repeatVerse": "Repeat verse",
+    "repeatRangeTimes": "Times to play the range",
+    "repeatVerseTimes": "Times to play each Ayah",
     "round": "{round} of {total}",
     "roundEndless": "Round {round}",
     "repeatVerseUnavailable": "This recording can't go back to a single Ayah, so each Ayah plays once.",

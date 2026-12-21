@@ -7,7 +7,9 @@ import { AyahText } from '@/components/quran/ayah-text';
 import { useMushafLines } from '@/components/quran/use-mushaf-lines';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
+import { ayahCountOf } from '@/lib/divisions';
 import { formatNumber, mushafNumber } from '@/lib/format';
+import { wordGroups } from '@/lib/line-breaks';
 import { ayahId, bismillahId, type MushafPage, type MushafSegment, pageId } from '@/lib/mushaf';
 import {
   type AyahAction,
@@ -169,7 +171,7 @@ export function MushafPageView({
       {segments.map((segment) => (
         <Fragment key={segment.surah}>
           {head(segment)}
-          <FlowText segment={segment} current={current} />
+          <FlowText segment={segment} current={current} centred={(page?.page ?? 3) <= 2} />
         </Fragment>
       ))}
     </div>
@@ -177,10 +179,17 @@ export function MushafPageView({
 }
 
 /**
- * The flow mode's text: the Ayahs one after another in a justified block, as in a Mushaf. The Ayah
- * being recited gets the same soft band, drawn behind its words only (it can span lines). The band
- * is a background and a shadow, neither of which takes space, so no word moves when it changes.
- * Arabic only: translations are read in the other two modes.
+ * The flow mode's text: the Ayahs one after another, as in a Mushaf. The Ayah being recited gets
+ * the same soft band, drawn behind its words only (it can span lines). The band is a background
+ * and a shadow, neither of which takes space, so no word moves when it changes. Arabic only:
+ * translations are read in the other two modes.
+ *
+ * Printed lines (the owner's twelfth pass): each line of the printed Madinah Mushaf begins after a
+ * <br data-l> (segment.breaks, from content/mushaf-lines.json). They are inert until the text has
+ * room for a printed line in the Mushaf's own face (globals.css, "Mushaf flow's printed lines");
+ * on narrower screens and in the other faces the text reflows, and the breaks stay hidden. A line
+ * may begin with an Ayah's end-of-Ayah sign: the no-break space that otherwise keeps the sign on
+ * its word's line is then a span of its own (data-nb), dropped from a printed line's end.
  *
  * Layering: each line of the band (the face's glyph box plus a 0.12em shadow: 2.28em in Scheherazade
  * New, 2.69em in Amiri Quran) is taller than the 2.2 line height, so it reaches into the lines
@@ -191,52 +200,87 @@ export function MushafPageView({
  * mode are not interactive; if they become so, hit-testing must be rechecked, since a negative
  * z-index puts the current Ayah under the paragraph's own box.
  */
-function FlowText({ segment, current }: { segment: MushafSegment; current: ReaderCurrent }) {
+function FlowText({
+  segment,
+  current,
+  centred,
+}: {
+  segment: MushafSegment;
+  current: ReaderCurrent;
+  /** Pages 1 and 2, whose short lines the Mushaf centres as they are. */
+  centred: boolean;
+}) {
   const t = useTranslations('Quran');
   const locale = useLocale();
   const ref = useRef<HTMLParagraphElement>(null);
   // Each line set from the right and filled toward the left as a Mushaf's are: lengthened letters
-  // first, a little added to the gaps after (lib/mushaf-lines; the owner's eleventh pass), never
-  // the browser's justification, which only opens the gaps between words.
+  // first, a little added to the gaps after (lib/mushaf-lines; the owner's eleventh and twelfth
+  // passes), never the browser's justification, which only opens the gaps between words.
   useMushafLines(ref, segment);
+  const breaks = new Map<number, number[]>();
+  for (const [ayah, word] of segment.breaks ?? []) {
+    breaks.set(ayah, [...(breaks.get(ayah) ?? []), word]);
+  }
   return (
-    <p ref={ref} lang="ar" dir="rtl" className="mushaf-lines quran-text isolate px-4 py-2">
-      {numbers(segment.from, segment.to).map((number) => {
-        const isCurrent = current?.surah === segment.surah && current.ayah === number;
-        return (
-          <Fragment key={number}>
-            <span
-              id={ayahId(segment.surah, number)}
-              aria-current={isCurrent ? 'true' : undefined}
-              className={cx(
-                'scroll-mt-40 scroll-mb-24 rounded-control box-decoration-clone',
-                'transition-[background-color,box-shadow] duration-200 ease-enter',
-                isCurrent &&
-                  'relative -z-1 bg-accent-soft shadow-[0_0_0_0.12em_var(--accent-soft)]',
-              )}
-            >
-              <span className={isCurrent ? 'relative' : undefined}>
-                <span lang={locale} className="sr-only">
-                  {t('ayahNumber', { number })}{' '}
-                </span>
-                <AyahText text={segment.ayahs[number - segment.from] ?? ''} words />
-                {' '}
-                <span
-                  data-w=""
-                  aria-hidden="true"
-                  className={cx(
-                    'ayah-end whitespace-nowrap transition-colors duration-200',
-                    isCurrent && 'text-accent',
+    // The printed lines' measure is set in the Quran text's size (globals.css).
+    <div className="mushaf-measure">
+      <p
+        ref={ref}
+        lang="ar"
+        dir="rtl"
+        data-lines={segment.breaks ? '' : undefined}
+        data-surah-end={segment.to === ayahCountOf(segment.surah) ? '' : undefined}
+        data-centred={centred ? '' : undefined}
+        className="mushaf-lines quran-text isolate px-4 py-2"
+      >
+        {numbers(segment.from, segment.to).map((number) => {
+          const isCurrent = current?.surah === segment.surah && current.ayah === number;
+          const text = segment.ayahs[number - segment.from] ?? '';
+          const starts = breaks.get(number) ?? [];
+          const signStarts = starts.length > 0 && starts.includes(wordGroups(text).length);
+          return (
+            <Fragment key={number}>
+              {starts.includes(0) && <br data-l="" />}
+              <span
+                id={ayahId(segment.surah, number)}
+                aria-current={isCurrent ? 'true' : undefined}
+                className={cx(
+                  'scroll-mt-40 scroll-mb-24 rounded-control box-decoration-clone',
+                  'transition-[background-color,box-shadow] duration-200 ease-enter',
+                  isCurrent &&
+                    'relative -z-1 bg-accent-soft shadow-[0_0_0_0.12em_var(--accent-soft)]',
+                )}
+              >
+                <span className={isCurrent ? 'relative' : undefined}>
+                  <span lang={locale} className="sr-only">
+                    {t('ayahNumber', { number })}{' '}
+                  </span>
+                  <AyahText text={text} words breaks={starts} />
+                  {signStarts ? (
+                    <>
+                      <span data-nb="">{'\u00a0'}</span>
+                      <br data-l="" />
+                    </>
+                  ) : (
+                    '\u00a0'
                   )}
-                >
-                  {ayahEnd(number)}
+                  <span
+                    data-w=""
+                    aria-hidden="true"
+                    className={cx(
+                      'ayah-end whitespace-nowrap transition-colors duration-200',
+                      isCurrent && 'text-accent',
+                    )}
+                  >
+                    {ayahEnd(number)}
+                  </span>
                 </span>
-              </span>
-            </span>{' '}
-          </Fragment>
-        );
-      })}
-    </p>
+              </span>{' '}
+            </Fragment>
+          );
+        })}
+      </p>
+    </div>
   );
 }
 

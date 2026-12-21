@@ -11,6 +11,7 @@ import {
   rangeEnd,
   rangePlay,
   rangeSection,
+  repeatOn,
   savePreferences,
   span,
 } from './helpers';
@@ -352,7 +353,7 @@ test.describe('a range across Surahs and divisions', () => {
     }
     await expect(player.getByRole('button', { name: /^Repeat:/ })).toHaveCount(0);
     // Endless while it plays: which time through it this is shows beside it.
-    await section.getByLabel('Repeat range').selectOption('∞');
+    await (await repeatOn(page, 'range')).selectOption('∞');
     await expect(section).toContainText('Round 1');
     expect(problems).toEqual([]);
   });

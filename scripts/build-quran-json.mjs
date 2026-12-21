@@ -1,8 +1,10 @@
 // Converts Tanzil's Quran text and metadata (content/raw/) into the JSON files the site reads:
 //   content/quran-uthmani.json  every Ayah, as published, with Tanzil's copyright block
 //   content/surahs.json         Surah names, type, Ayah counts, Juz' and Hizb range, from Tanzil's metadata
-//   content/quran-divisions.json where each Juz', quarter of a Hizb (rub') and Mushaf page begins,
-//                                from Tanzil's metadata, checked against the text's rub el hizb marks
+//   content/quran-divisions.json where each Juz', quarter of a Hizb (rub') and Mushaf page begins:
+//                                Juz' and quarters from Tanzil's metadata, checked against the text's
+//                                rub el hizb marks; pages from the printed Mushaf's lines
+//                                (content/mushaf-lines.json, scripts/mushaf-layout.mjs)
 //
 // The Quran text is never changed: each Ayah string is copied byte-for-byte; only the file
 // format changes. The script refuses to write anything unless every check passes.
@@ -35,6 +37,13 @@ const RUB_EL_HIZB = '\u06DE';
  * عِبَادِىٓ", where the Madina Mushaf also begins this quarter.
  */
 const QUARTER_CORRECTIONS = [{ quarter: 106, metadata: [15, 50], text: [15, 49] }];
+/**
+ * The pages follow the Madinah Mushaf as printed today, whose lines the reader sets (the owner's
+ * twelfth pass, 2026-12-21): content/mushaf-lines.json, from the King Fahd Complex's QPC2 layout.
+ * Tanzil's page metadata (version 1.0) follows an earlier printing; each page whose first Ayah
+ * differs is named in the divisions file. Every page of the layout begins at an Ayah's first word.
+ */
+const LINES = 'content/mushaf-lines.json';
 
 function fail(message) {
   console.error(`build-quran-json: ${message}`);
@@ -112,7 +121,37 @@ function divisionStarts(container, tag, expected) {
   return starts;
 }
 const quarterStarts = divisionStarts('hizbs', 'quarter', EXPECTED_QUARTERS);
-const pageStarts = divisionStarts('pages', 'page', EXPECTED_PAGES);
+const metadataPageStarts = divisionStarts('pages', 'page', EXPECTED_PAGES);
+const pageStarts = JSON.parse(readFileSync(LINES, 'utf8')).pages.map((lines, i) => {
+  const first = lines.find((line) => Array.isArray(line));
+  if (!first) fail(`${LINES}: page ${i + 1} has no line of text`);
+  const [surah, ayah, word] = first;
+  if (word !== 0) fail(`${LINES}: page ${i + 1} begins inside Ayah ${surah}:${ayah}`);
+  return { index: i + 1, surah, ayah };
+});
+if (pageStarts.length !== EXPECTED_PAGES)
+  fail(`${LINES} has ${pageStarts.length} pages, expected ${EXPECTED_PAGES}`);
+pageStarts.forEach((start, i) => {
+  const previous = pageStarts[i - 1];
+  if (
+    previous &&
+    (start.surah < previous.surah ||
+      (start.surah === previous.surah && start.ayah <= previous.ayah))
+  )
+    fail(`${LINES}: page ${i + 1} does not come after page ${i}`);
+});
+const PAGE_DIFFERENCES = pageStarts.flatMap((start, i) => {
+  const metadata = metadataPageStarts[i];
+  return metadata.surah === start.surah && metadata.ayah === start.ayah
+    ? []
+    : [
+        {
+          page: start.index,
+          mushaf: [start.surah, start.ayah],
+          metadata: [metadata.surah, metadata.ayah],
+        },
+      ];
+});
 juzStarts.forEach((juz) => {
   const quarter = quarterStarts[(juz.index - 1) * 8];
   if (quarter.surah !== juz.surah || quarter.ayah !== juz.ayah)
@@ -283,13 +322,14 @@ const surahsJson = {
 const divisionsJson = {
   tanzilMetadata: surahsJson.tanzilMetadata,
   about: [
-    "Where each division of the Quran begins, as [surah, ayah], in order: from Tanzil's metadata.",
+    "Where each division of the Quran begins, as [surah, ayah], in order: Juz' and quarters from Tanzil's metadata, pages from the Madinah Mushaf as printed today (content/mushaf-lines.json).",
     "juz: the 30 Juz'. quarters: the 240 quarters of a Hizb (rub'); Hizb n is quarters 4n-3 to 4n, Half Hizb n quarters 2n-1 to 2n. pages: the 604 pages of the Madina Mushaf.",
     "Quarters are checked against the rub el hizb signs (U+06DE) in Tanzil's text, which begins every quarter that is not a Surah's start. Where the two differ the text is used: " +
       QUARTER_CORRECTIONS.map(
         (c) => `quarter ${c.quarter} at ${c.text.join(':')} (metadata: ${c.metadata.join(':')})`,
       ).join('; ') +
       '.',
+    `Pages begin as the printed Mushaf's lines do; Tanzil's page metadata, from an earlier printing, begins ${PAGE_DIFFERENCES.length} of them at another Ayah (scripts/build-quran-json.mjs lists them).`,
   ],
   juz: juzStarts.map(({ surah, ayah }) => [surah, ayah]),
   quarters,
@@ -303,6 +343,10 @@ writeFileSync(
   'content/quran-divisions.json',
   `${JSON.stringify(divisionsJson, null, 2).replace(/\[\s+(\d+),\s+(\d+)\s+\]/g, '[$1, $2]')}\n`,
 );
+for (const d of PAGE_DIFFERENCES)
+  console.log(
+    `build-quran-json: page ${d.page} begins at ${d.mushaf.join(':')} (Tanzil's page metadata: ${d.metadata.join(':')})`,
+  );
 console.log(
   `build-quran-json: ${surahs.length} Surahs, ${ayahTotal} Ayahs (${edition}); wrote content/quran-uthmani.json, content/surahs.json and content/quran-divisions.json (${quarters.length} quarters, ${marks} rub el hizb signs, ${pageStarts.length} pages)`,
 );

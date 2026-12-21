@@ -85,6 +85,29 @@ export async function playSurah(page: Page, surah: number, locale: 'en' | 'ar' =
 export const rangeSection = (page: Page, locale: 'en' | 'ar' = 'en') =>
   bar(page).getByRole('region', { name: message(locale, 'Range.heading') });
 
+/**
+ * Repeat range or Repeat verse (the owner's twelfth pass): a switch, off by default; its count
+ * (1–9, ∞) shows beside it once it is on.
+ */
+export const repeatSwitch = (page: Page, kind: 'range' | 'verse', locale: 'en' | 'ar' = 'en') =>
+  rangeSection(page, locale).getByRole('switch', {
+    name: message(locale, kind === 'range' ? 'Range.repeatRange' : 'Range.repeatVerse'),
+  });
+
+/** The count beside a repeat switch (there only while the switch is on). */
+export const repeatTimes = (page: Page, kind: 'range' | 'verse', locale: 'en' | 'ar' = 'en') =>
+  rangeSection(page, locale).getByLabel(
+    message(locale, kind === 'range' ? 'Range.repeatRangeTimes' : 'Range.repeatVerseTimes'),
+  );
+
+/** Turns a repeat switch on (if it is off) and returns its count. */
+export async function repeatOn(page: Page, kind: 'range' | 'verse', locale: 'en' | 'ar' = 'en') {
+  const toggle = repeatSwitch(page, kind, locale);
+  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  return repeatTimes(page, kind, locale);
+}
+
 /** The range's one Division (Ayah, Surah, page, Juz', Hizb or half Hizb), for both its ends. */
 export const rangeDivision = (page: Page, locale: 'en' | 'ar' = 'en') =>
   rangeSection(page, locale).getByLabel(message(locale, 'Range.kindLabel'), { exact: true });

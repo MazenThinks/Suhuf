@@ -5,13 +5,15 @@
 //
 // 1. The Mushaf's chunk files, out/data/mushaf/{1..61}.json (lib/mushaf.ts), which the reader loads
 //    as it goes: Tanzil's copyright block, exactly; pages 1 to 604 once each, in order, each as
-//    Tanzil's page divisions split it; every Ayah once, equal to Tanzil's (Ayah 1 with the
-//    Bismillah heading split off: heading + " " + rest equals Tanzil's Ayah 1).
+//    the page divisions split it, with the printed Mushaf's lines (content/mushaf-lines.json: the
+//    owner's twelfth pass); every Ayah once, equal to Tanzil's (Ayah 1 with the Bismillah heading
+//    split off: heading + " " + rest equals Tanzil's Ayah 1).
 // 2. The pages in each language's HTML, before any script runs: out/{locale}/quran/{n}/ for every
 //    Surah, and out/{locale}/quran/ (the Mushaf from page 1). The text is rendered in the Mushaf
 //    flow: span#ayah-{s}-{a}, its words (each in a span of its own since the owner's eleventh pass,
-//    joined by single spaces, so that the reader can fill the lines), a no-break space, the
-//    end-of-Ayah sign with the right number. Every Ayah of the Surah must be there once, in order, with its Bismillah heading
+//    joined by single spaces, so that the reader can fill the lines; a printed line's break, a
+//    <br>, between two of them adds no text), a no-break space, the end-of-Ayah sign with the
+//    right number. Every Ayah of the Surah must be there once, in order, with its Bismillah heading
 //    (div#bismillah-{s}) on every Surah but 1 and 9; Ayahs of the Surahs sharing its first and last
 //    pages are checked too.
 
@@ -23,6 +25,7 @@ const outDir = join(root, 'out');
 const locales = ['ar', 'en'];
 const quran = JSON.parse(readFileSync(join(root, 'content', 'quran-uthmani.json'), 'utf8'));
 const divisions = JSON.parse(readFileSync(join(root, 'content', 'quran-divisions.json'), 'utf8'));
+const printed = JSON.parse(readFileSync(join(root, 'content', 'mushaf-lines.json'), 'utf8'));
 const mushafDigits = new Intl.NumberFormat('ar-u-nu-arab', { useGrouping: false });
 const PAGES = 604;
 const CHUNK = 10;
@@ -62,7 +65,16 @@ for (let chunk = 1; chunk <= Math.ceil(PAGES / CHUNK); chunk += 1) {
     const [startSurah, startAyah] = divisions.pages[page.page - 1] ?? [];
     const first = page.segments?.[0];
     if (!first || first.surah !== startSurah || first.from !== startAyah) {
-      fail(`${where}: does not begin where Tanzil's page does (${startSurah}:${startAyah})`);
+      fail(`${where}: does not begin where the Mushaf's page does (${startSurah}:${startAyah})`);
+    }
+    // Its lines: each segment begins one, and its breaks begin the rest, as printed.
+    const lines = (page.segments ?? []).flatMap((segment) => [
+      [segment.surah, segment.from, 0],
+      ...(segment.breaks ?? []).map(([ayah, word]) => [segment.surah, ayah, word]),
+    ]);
+    const expected = (printed.pages[page.page - 1] ?? []).filter((line) => Array.isArray(line));
+    if (JSON.stringify(lines) !== JSON.stringify(expected)) {
+      fail(`${where}: its lines differ from the printed Mushaf's`);
     }
     for (const segment of page.segments ?? []) {
       if (segment.ayahs.length !== segment.to - segment.from + 1) {

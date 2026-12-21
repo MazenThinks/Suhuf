@@ -18,6 +18,9 @@ import {
   rangeSection,
   reciterDropdown,
   reciterPicker,
+  repeatOn,
+  repeatSwitch,
+  repeatTimes,
   savePreferences,
   span,
   surahTitle,
@@ -142,7 +145,7 @@ test('a range from an Ayah, then Repeat verse ∞ holds an Ayah; Next Ayah moves
   await expectHighlights(page, ['ayah-67-3']);
 
   const panel = moreControls(page);
-  const verse = rangeSection(page).getByLabel('Repeat verse');
+  const verse = await repeatOn(page, 'verse');
   await verse.selectOption('∞');
   await expect(verse.getByRole('option')).toHaveText([
     '1',
@@ -206,9 +209,11 @@ test('a VBR recording is followed from its start only, and says so when a move l
   await expect(panel).not.toContainText(message('en', 'Player.syncLost'));
   await expect(panel.getByRole('button', { name: 'Next Ayah' })).toHaveCount(0);
   // It can't go straight back to an Ayah: Repeat verse says each Ayah plays once.
-  await rangeSection(page).getByLabel('Repeat verse').selectOption('3');
+  await (await repeatOn(page, 'verse')).selectOption('3');
   await expect(rangeSection(page)).toContainText(message('en', 'Range.repeatVerseUnavailable'));
-  await rangeSection(page).getByLabel('Repeat verse').selectOption('1');
+  // Turned off, it plays each Ayah once again, and its count goes away.
+  await repeatSwitch(page, 'verse').click();
+  await expect(repeatTimes(page, 'verse')).toHaveCount(0);
   await expect(rangeSection(page)).not.toContainText(message('en', 'Range.repeatVerseUnavailable'));
 
   // A move within the file: the Ayah is no longer known exactly, so nothing is highlighted.
@@ -666,8 +671,15 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(rangeSection(page, locale)).toContainText(span([67, 3], [67, 5], locale));
     // Once each, until the listener asks for more; the legacy choices are gone.
     const section = rangeSection(page, locale);
-    await expect(section.getByLabel(message(locale, 'Range.repeatRange'))).toHaveValue('1');
-    await expect(section.getByLabel(message(locale, 'Range.repeatVerse'))).toHaveValue('1');
+    // Two switches, off; their counts show only once they are on (the owner's twelfth pass).
+    for (const kind of ['range', 'verse'] as const) {
+      await expect(repeatSwitch(page, kind, locale)).toHaveAttribute('aria-checked', 'false');
+      await expect(repeatTimes(page, kind, locale)).toHaveCount(0);
+    }
+    await repeatSwitch(page, 'range', locale).click();
+    await expect(repeatTimes(page, 'range', locale)).toHaveValue('2');
+    await repeatSwitch(page, 'range', locale).click();
+    await expect(repeatTimes(page, 'range', locale)).toHaveCount(0);
     await expect(section.getByRole('radio')).toHaveCount(0);
     await expect(section.getByRole('button', { name: /queue|قائمة/ })).toHaveCount(0);
     await expect(rangePlay(page, locale)).toHaveAccessibleName(
@@ -707,7 +719,7 @@ test('Repeat range 2: two Ayahs twice, then it stops; the seek bar covers only t
   const { from, to } = await openRange(page);
   await from.getByLabel('Ayah', { exact: true }).fill('3');
   await to.getByLabel('Ayah', { exact: true }).fill('4');
-  const times = rangeSection(page).getByLabel('Repeat range');
+  const times = await repeatOn(page, 'range');
   await expect(times.getByRole('option')).toHaveText([
     '1',
     '2',
@@ -733,7 +745,8 @@ test('Repeat range 2: two Ayahs twice, then it stops; the seek bar covers only t
   await page.reload();
   await hydrated(page);
   await openPlayer(page);
-  await expect(rangeSection(page).getByLabel('Repeat range')).toHaveValue('2');
+  await expect(repeatSwitch(page, 'range')).toHaveAttribute('aria-checked', 'true');
+  await expect(repeatTimes(page, 'range')).toHaveValue('2');
   expect(problems).toEqual([]);
 });
 
@@ -749,7 +762,7 @@ test('Repeat verse 3: each Ayah of the range three times, then the next; then it
   const { from, to } = await openRange(page);
   await from.getByLabel('Ayah', { exact: true }).fill('3');
   await to.getByLabel('Ayah', { exact: true }).fill('4');
-  const verse = rangeSection(page).getByLabel('Repeat verse');
+  const verse = await repeatOn(page, 'verse');
   await verse.selectOption('3');
   await playRange(page);
   await expectHighlights(page, ['ayah-67-3']);

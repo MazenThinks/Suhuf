@@ -303,6 +303,8 @@
     "onward": "الآية {from} إلى سورة {surah}، الآية {to}",
     "repeatRange": "تكرار النطاق",
     "repeatVerse": "تكرار الآية",
+    "repeatRangeTimes": "عدد مرات تلاوة النطاق",
+    "repeatVerseTimes": "عدد مرات تلاوة كل آية",
     "round": "{round} من {total}",
     "roundEndless": "المرة {round}",
     "repeatVerseUnavailable": "لا يستطيع هذا التسجيل الرجوع إلى آية بعينها، لذا تُتلى كل آية مرة واحدة.",

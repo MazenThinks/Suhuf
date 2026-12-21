@@ -139,6 +139,53 @@
 }
 
 /*
+ * Mushaf flow's printed lines (the owner's twelfth pass, 2026-12-21; design system §5): the lines of
+ * the Madinah Mushaf as printed, each begun by a <br data-l> (content/mushaf-lines.json,
+ * components/quran/mushaf-view.tsx). They are shown where a printed line fits: a measure of 19.3em
+ * of the Quran text's own size (the container's font size here), the width DigitalKhatt New Madina
+ * fills the print's lines at (measured over all 8,820: design system §3.1). Narrower (phones, a
+ * large text size) or in another face, which has none of the Mushaf's lengthened letters, the text
+ * reflows as before and the breaks stay hidden.
+ *
+ * lib/mushaf-lines.ts scales each page's text a little (--page-scale on the page: 0.88–1.08, lower
+ * only where a line fits no other way) so that its lines fill the measure with the least change to
+ * their gaps; the measure and the line pitch stay the text size's. Lines are centred: a filled line
+ * spans the measure, and a line the print leaves short (a Surah's last, pages 1 and 2) or that
+ * can't be filled within the gap limit sits in the middle. --mushaf-printed tells the script which
+ * paragraphs are printed.
+ */
+.mushaf-measure {
+  container: mushaf-measure / inline-size;
+  font-size: var(--quran-size, var(--quran-user-size, 1.625rem));
+
+  @media (width >= 56.25rem) {
+    font-size: var(--quran-size, var(--quran-user-size, 1.875rem));
+  }
+}
+.mushaf-lines br[data-l] {
+  display: none;
+}
+@container mushaf-measure (inline-size >= 20em) {
+  :root:not([data-quran-font]) .mushaf-lines[data-lines] {
+    --mushaf-printed: 1;
+    width: calc(19.3em / var(--page-scale, 1));
+    margin-inline: auto;
+    padding-inline: 0;
+    font-size: calc(1em * var(--page-scale, 1));
+    line-height: calc(2.2em / var(--page-scale, 1));
+    text-align: center;
+    white-space: nowrap;
+
+    & br[data-l] {
+      display: inline;
+    }
+    & [data-nb] {
+      display: none;
+    }
+  }
+}
+
+/*
  * The player's one seek slider (components/player/player-controls.tsx; design system §5): a native
  * range input drawn as a thumb alone over its own track, which shows what is loaded and what has
  * played. The track is inset by the thumb's radius, so the played part ends under the thumb's

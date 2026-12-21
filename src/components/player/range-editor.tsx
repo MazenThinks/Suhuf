@@ -308,11 +308,16 @@ function RangeFields({ plan, from, to }: { plan: RangePlan; from: RangeEnd; to: 
   );
 }
 
+/** The count a switch turned on comes back with: the last one chosen in this tab (2 at first). */
+const lastCounts = { range: 2, verse: 2 };
+
 /**
- * Repeat range and Repeat verse (the owner's tenth pass): 1 to 9 times, or ∞, until stopped. They
- * are the player's settings, kept on this device, and apply at once to what is playing. While it
- * plays, which time through it is shows beside each. Where the recording can't go back to an Ayah
- * exactly (no timings, a VBR file), each Ayah plays once, and a line says so.
+ * Repeat range and Repeat verse (the owner's tenth pass): 1 to 9 times, or ∞, until stopped. Each is
+ * a switch first, off by default (the owner's twelfth pass), so the bar stays compact: turned on,
+ * its count shows beside it, at the last count chosen; turned off, it plays once. They are the
+ * player's settings, kept on this device, and apply at once to what is playing. While it plays,
+ * which time through it is shows beside each. Where the recording can't go back to an Ayah exactly
+ * (no timings, a VBR file), each Ayah plays once, and a line says so.
  */
 function RepeatCounts({ plan }: { plan: RangePlan }) {
   const t = useTranslations('Range');
@@ -332,6 +337,9 @@ function RepeatCounts({ plan }: { plan: RangePlan }) {
       };
     }),
   );
+  // On while its count is above 1, and while the listener has it on (a count of 1 chosen in it
+  // keeps it open until turned off).
+  const [open, setOpen] = useState({ range: player.range !== 1, verse: player.verse !== 1 });
   // Each Ayah again needs the player to go straight back to it.
   const exact =
     player.recitation && player.surah !== null
@@ -345,36 +353,70 @@ function RepeatCounts({ plan }: { plan: RangePlan }) {
     round: number,
     shown: boolean,
     onChange: (count: number) => void,
-  ) => (
-    <div className="flex items-center gap-2">
-      <label htmlFor={`${id}-${kind}`} className="text-sm text-ink-muted">
-        {kind === 'range' ? t('repeatRange') : t('repeatVerse')}
-      </label>
-      <select
-        id={`${id}-${kind}`}
-        value={Number.isFinite(value) ? String(value) : 'all'}
-        onChange={(event) =>
-          onChange(
-            event.target.value === 'all' ? Number.POSITIVE_INFINITY : Number(event.target.value),
-          )
-        }
-        className={cx(fieldClasses, 'w-16')}
-      >
-        {REPEAT_COUNTS.map((n) => (
-          <option key={n} value={Number.isFinite(n) ? String(n) : 'all'}>
-            {Number.isFinite(n) ? formatNumber(n, locale) : '∞'}
-          </option>
-        ))}
-      </select>
-      {shown && (value > 1 || round > 1) && (
-        <span className="text-sm text-ink-muted tabular-nums">
-          {Number.isFinite(value)
-            ? t('round', { round: formatNumber(round, locale), total: formatNumber(value, locale) })
-            : t('roundEndless', { round: formatNumber(round, locale) })}
-        </span>
-      )}
-    </div>
-  );
+  ) => {
+    const on = open[kind] || value !== 1;
+    const toggle = () => {
+      if (on) {
+        if (value !== 1) lastCounts[kind] = value;
+        setOpen((o) => ({ ...o, [kind]: false }));
+        onChange(1);
+      } else {
+        setOpen((o) => ({ ...o, [kind]: true }));
+        onChange(lastCounts[kind]);
+      }
+    };
+    return (
+      <div className="flex min-h-9 items-center gap-2">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          onClick={toggle}
+          className="group inline-flex items-center gap-2 rounded-control text-sm text-ink-muted hover:text-ink aria-checked:text-ink"
+        >
+          <span
+            aria-hidden="true"
+            className="relative h-5 w-9 shrink-0 rounded-full bg-ink-faint transition-colors duration-200 group-aria-checked:bg-accent motion-reduce:transition-none"
+          >
+            <span className="absolute top-0.5 start-0.5 size-4 rounded-full bg-paper shadow-sm transition-[inset-inline-start] duration-200 group-aria-checked:start-4.5 motion-reduce:transition-none" />
+          </span>
+          {kind === 'range' ? t('repeatRange') : t('repeatVerse')}
+        </button>
+        {on && (
+          <select
+            id={`${id}-${kind}`}
+            aria-label={kind === 'range' ? t('repeatRangeTimes') : t('repeatVerseTimes')}
+            value={Number.isFinite(value) ? String(value) : 'all'}
+            onChange={(event) => {
+              const count =
+                event.target.value === 'all'
+                  ? Number.POSITIVE_INFINITY
+                  : Number(event.target.value);
+              if (count !== 1) lastCounts[kind] = count;
+              onChange(count);
+            }}
+            className={cx(fieldClasses, 'w-16')}
+          >
+            {REPEAT_COUNTS.map((n) => (
+              <option key={n} value={Number.isFinite(n) ? String(n) : 'all'}>
+                {Number.isFinite(n) ? formatNumber(n, locale) : '∞'}
+              </option>
+            ))}
+          </select>
+        )}
+        {on && shown && (value > 1 || round > 1) && (
+          <span className="text-sm text-ink-muted tabular-nums">
+            {Number.isFinite(value)
+              ? t('round', {
+                  round: formatNumber(round, locale),
+                  total: formatNumber(value, locale),
+                })
+              : t('roundEndless', { round: formatNumber(round, locale) })}
+          </span>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

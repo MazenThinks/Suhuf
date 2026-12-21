@@ -17,6 +17,19 @@
       }
     },
     {
+      "id": "mushaf-layout",
+      "name": {
+        "ar": "أسطر مصحف المدينة (mushaf-layout)",
+        "en": "Madinah Mushaf line layout (mushaf-layout)"
+      },
+      "url": "https://github.com/zonetecde/mushaf-layout",
+      "provides": {
+        "ar": "مواضع بدايات الأسطر في صفحات مصحف المدينة كما طبعه مجمع الملك فهد لطباعة المصحف الشريف، بالصورة التي يعرضها موقع Quran.com؛ بها تُقسَّم أسطر عرض المصحف كما في المطبوع. تؤخذ مواضع الأسطر وحدها، والنص نص تنزيل.",
+        "en": "Where each line of the Madinah Mushaf's pages begins, as printed by the King Fahd Glorious Quran Printing Complex and laid out by Quran.com; Mushaf flow breaks its lines there. Only the lines' positions are used: the text is Tanzil's."
+      },
+      "license": null
+    },
+    {
       "id": "alquran-cloud",
       "name": {
         "ar": "Al-Quran Cloud",

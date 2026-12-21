@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { splitBismillah } from '@/lib/bismillah';
 import { segmentsBetween, unitBounds, unitOf } from '@/lib/divisions';
-import { chunkPages, type MushafChunk, type MushafPage } from '@/lib/mushaf';
+import { wordGroups } from '@/lib/line-breaks';
+import { chunkPages, type LineStart, type MushafChunk, type MushafPage } from '@/lib/mushaf';
 import { hizbStarts, juzStarts, type Surah, surahs } from '@/lib/surah-list';
 import type { DivisionStart } from '@/lib/surah-search';
 
@@ -82,25 +83,53 @@ export function getQuranEdition(): string {
   return loadQuran().source.edition;
 }
 
-/** One Mushaf page: the Ayahs Tanzil's page divisions put on it, split by Surah. */
+/** A line of a printed page (content/mushaf-lines.json): a title, a Basmala, or text from [surah, ayah, word]. */
+type PrintedLine = 'title' | 'basmala' | [number, number, number];
+
+let printedPages: PrintedLine[][] | undefined;
+
+function loadPrintedPages(): PrintedLine[][] {
+  printedPages ??= (
+    JSON.parse(readFileSync(join(process.cwd(), 'content', 'mushaf-lines.json'), 'utf8')) as {
+      pages: PrintedLine[][];
+    }
+  ).pages;
+  return printedPages;
+}
+
+/**
+ * One Mushaf page: the Ayahs on it, split by Surah, with where the printed Mushaf begins each
+ * line (content/mushaf-lines.json). Fails the build if the lines and the page's Ayahs disagree.
+ */
 export function getMushafPage(page: number): MushafPage {
   const bounds = unitBounds('page', page);
   if (!bounds) throw new Error(`No page ${page}`);
+  const starts = (loadPrintedPages()[page - 1] ?? []).filter((line) => Array.isArray(line));
+  const segments = segmentsBetween(bounds.start, bounds.end).map(({ surah, from, to }) => {
+    const texts = getAyahs(surah).slice(from - 1, to);
+    const first = from === 1 ? splitBismillah(surah, texts[0] ?? '') : null;
+    const ayahs = first ? [first.rest, ...texts.slice(1)] : texts;
+    const lines = starts.filter(([s]) => s === surah);
+    const [head, ...rest] = lines;
+    if (!head || head[1] !== from || head[2] !== 0)
+      throw new Error(
+        `Page ${page}: the printed lines do not begin Surah ${surah} at Ayah ${from}`,
+      );
+    const breaks = rest.map(([, ayah, word]): LineStart => {
+      const words = wordGroups(ayahs[ayah - from] ?? '').length;
+      if (ayah < from || ayah > to || word > words || (word === 0 && ayah === from))
+        throw new Error(`Page ${page}: a printed line begins outside its Ayahs (${surah}:${ayah})`);
+      return [ayah, word];
+    });
+    return { surah, from, to, bismillah: first?.bismillah ?? null, ayahs, breaks };
+  });
+  if (segments.reduce((n, s) => n + 1 + (s.breaks?.length ?? 0), 0) !== starts.length)
+    throw new Error(`Page ${page}: printed lines outside the page's Ayahs`);
   return {
     page,
     juz: unitOf('juz', ...bounds.start),
     hizb: unitOf('hizb', ...bounds.start),
-    segments: segmentsBetween(bounds.start, bounds.end).map(({ surah, from, to }) => {
-      const texts = getAyahs(surah).slice(from - 1, to);
-      const first = from === 1 ? splitBismillah(surah, texts[0] ?? '') : null;
-      return {
-        surah,
-        from,
-        to,
-        bismillah: first?.bismillah ?? null,
-        ayahs: first ? [first.rest, ...texts.slice(1)] : texts,
-      };
-    }),
+    segments,
   };
 }
 
