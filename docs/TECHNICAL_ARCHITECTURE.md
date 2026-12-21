@@ -302,6 +302,8 @@ After the twelfth pass (2026-12-21: the printed Mushaf's lines, Repeat range and
 
 After the thirteenth pass (2026-12-21: One Ayah locked to the window's height, the Ayah-per-line rules and focus switch, the player rail and the Surahs handle at the window's edges from 900px): **193.6 KB** on reader pages (+1.5 KB: the rail's markup and its progress ring, the Surahs dock with its hover, focus and press rules, the focus switch and the effect that marks the active Ayah, One Ayah's measured height), **169.7 KB** on the Surah index (+1.0 KB: the dock's code is in the Quran layout, though the index shows no Surahs panel), **162.6 KB** home, **165.5 KB** Reciters library, **167.5 KB** a reciter's page, **174.6 KB** My Library (+0.1 KB each: the rail is part of the player every page carries), **161.6 KB** About. All within the 200 KB budget.
 
+After the fourteenth pass (2026-12-21: the opening pages' frame): **193.7 KB** on reader pages (+0.1 KB: the frame's few elements on pages 1 and 2), the other pages unchanged. The frame is drawn by the stylesheet: +1.2 KB gzip of CSS on every page (13.3 KB in all; +9.0 KB raw, since the build writes each of its three SVG masks twice, with the `-webkit-` prefix for older Safari, as it does the banner's), and under 0.1 KB gzip of HTML on the pages that show it. No image is fetched.
+
 ---
 
 ## 10. Accessibility

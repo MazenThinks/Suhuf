@@ -121,6 +121,71 @@ test.describe('Mushaf pages', () => {
     expect(problems).toEqual([]);
   });
 
+  test('the opening pages have a frame of their own; the text keeps its printed lines and measure', async ({
+    page,
+    context,
+  }) => {
+    const problems = watchConsole(page);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await savePreferences(context, { translation: null, ayahDisplay: 'flow' });
+    await page.goto('/en/quran/1/');
+    await hydrated(page);
+    const frame = (n: number) => page.locator(`[data-page="${n}"] .opening-frame`);
+    // Pages 1 and 2 only (the owner's fourteenth pass), the page's number above the frame and the
+    // Surah's title and text inside it.
+    await expect(frame(1)).toHaveCount(1);
+    await expect(frame(2)).toHaveCount(1);
+    await expect(page.locator('[data-page="3"]')).toHaveCount(1);
+    await expect(page.locator('[data-page="3"] .opening-frame')).toHaveCount(0);
+    await expect(frame(1).locator('#surah-1')).toHaveCount(1);
+    await expect(frame(2).locator('#surah-2, #bismillah-2, #ayah-2-5')).toHaveCount(3);
+    await expect(frame(1).getByRole('heading', { name: 'Page 1' })).toHaveCount(0);
+    // Drawn, not written: its corners, finials and flourish are hidden, with no text of their own.
+    const art = frame(1).locator('.opening-frame-art');
+    await expect(art).toHaveAttribute('aria-hidden', 'true');
+    await expect(art.locator('> span')).toHaveCount(8);
+    expect(await art.textContent()).toBe('');
+    // In the theme's gilt.
+    const gilt = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--gilt').trim(),
+    );
+    expect(gilt).toBe('#c9a867');
+    expect(
+      await art
+        .locator('[data-at="tl"]')
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    ).toBe('rgb(201, 168, 103)');
+    // 16px outside the page's box, in its margin, so the text keeps its measure: the printed lines
+    // as on every page, centred in the window with the frame.
+    const [box, sheet] = await Promise.all([
+      frame(1).boundingBox(),
+      page.locator('[data-page="1"]').boundingBox(),
+    ]);
+    expect(Math.round((box?.x ?? 0) - (sheet?.x ?? 0))).toBe(-16);
+    expect(Math.round((box?.width ?? 0) - (sheet?.width ?? 0))).toBe(32);
+    expect(Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2)).toBe(720);
+    const printed = (n: number) =>
+      page
+        .locator(`[data-page="${n}"] .mushaf-lines`)
+        .first()
+        .evaluate((element) =>
+          getComputedStyle(element).getPropertyValue('--mushaf-printed').trim(),
+        );
+    expect(await printed(1)).toBe('1');
+    expect(await printed(2)).toBe('1');
+    await expectNoAxeViolations(page);
+
+    // A phone: the frame on the page's own edges, inside the screen, the text reflowing in it.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    const small = await frame(1).boundingBox();
+    expect(Math.round(small?.x ?? 0)).toBe(16);
+    expect(Math.round((small?.x ?? 0) + (small?.width ?? 0))).toBe(304);
+    await expect(art.locator('[data-at="left"]')).toBeHidden();
+    expect(await printed(1)).toBe('');
+    expect(problems).toEqual([]);
+  });
+
   test("the Surahs column finds a Juz', a Hizb or its half, or a page, and marks the reader's", async ({
     page,
     context,

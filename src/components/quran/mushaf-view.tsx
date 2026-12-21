@@ -158,6 +158,13 @@ export function MushafPageView({
     );
   }
 
+  const opening = page !== null && page.page <= 2;
+  const text = segments.map((segment) => (
+    <Fragment key={segment.surah}>
+      {head(segment)}
+      <FlowText segment={segment} current={current} centred={opening} />
+    </Fragment>
+  ));
   return (
     <div
       id={page ? pageId(page.page) : undefined}
@@ -169,12 +176,30 @@ export function MushafPageView({
       )}
     >
       {page && <PageHead page={page} variant="flow" />}
-      {segments.map((segment) => (
-        <Fragment key={segment.surah}>
-          {head(segment)}
-          <FlowText segment={segment} current={current} centred={(page?.page ?? 3) <= 2} />
-        </Fragment>
-      ))}
+      {opening ? <OpeningFrame>{text}</OpeningFrame> : text}
+    </div>
+  );
+}
+
+/** Where the opening frame's corners and side finials stand (globals.css draws them). */
+const OPENING_ART = ['tl', 'tr', 'bl', 'br', 'top', 'bottom', 'left', 'right'] as const;
+
+/**
+ * The Mushaf's two opening pages, Al-Fatiha and the beginning of Al-Baqara, in a frame of their own
+ * (the owner's fourteenth pass; design system §5): a quiet homage to the printed Mushaf's
+ * illuminated opening, drawn by the stylesheet in the theme's gilt (a double rule with a band
+ * between, arabesque corners, finials at the middle of each side, a closing flourish). The page's
+ * number stays above it; the text keeps its measure. Decoration only: hidden from screen readers.
+ */
+function OpeningFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="opening-frame">
+      <span aria-hidden="true" className="opening-frame-art">
+        {OPENING_ART.map((at) => (
+          <span key={at} data-at={at} />
+        ))}
+      </span>
+      {children}
     </div>
   );
 }
