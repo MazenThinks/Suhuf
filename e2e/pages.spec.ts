@@ -414,7 +414,7 @@ test.describe('/design review page', () => {
     }
   });
 
-  test('docked player bar floats at the bottom of the viewport, above the phone’s section bar', async ({
+  test('docked player bar floats at the bottom of the viewport, above the phone’s section bar; from 900px along the end edge', async ({
     page,
   }) => {
     test.skip(!againstDevServer, '/design exists only on the dev server');
@@ -432,12 +432,21 @@ test.describe('/design review page', () => {
     }
     // From 640px there is no section bar: the pill floats 12px above the bottom edge, centered,
     // no wider than a Mushaf page.
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 800, height: 800 });
     await expect(tabs).toBeHidden();
     const box = await bar.boundingBox();
     expect(box && Math.round(box.y + box.height)).toBe(788);
     expect(box && Math.round(box.width)).toBe(640);
-    expect(box && Math.round(box.x + box.width / 2)).toBe(640);
+    expect(box && Math.round(box.x + box.width / 2)).toBe(400);
+    // From 900px, a rail along the end edge (the right one in English), 12px in, at mid-height
+    // (the owner's thirteenth pass); the page keeps no room for it at the bottom.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(bar).toHaveAttribute('data-player-edge', '');
+    const rail = await bar.boundingBox();
+    expect(rail && Math.round(rail.x + rail.width)).toBe(1268);
+    expect(rail && Math.round(rail.y + rail.height / 2)).toBe(400);
+    expect(rail?.width ?? 999).toBeLessThan(80);
+    expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px');
   });
 
   test('Ayah actions appear on hover for mouse users', async ({ page }) => {

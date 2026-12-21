@@ -328,9 +328,10 @@ test.describe('wide screens', () => {
 test.describe('laptops', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('below 1440px the Surahs open as a drawer over the text, which stays where it is', async ({
+  test('below 1440px the Surahs float along the start edge, over the text, which stays where it is', async ({
     page,
   }) => {
+    const problems = watchConsole(page);
     await savePreferences(page.context(), { translation: null });
     await page.goto('/en/quran/67/');
     await hydrated(page);
@@ -339,17 +340,88 @@ test.describe('laptops', () => {
       const box = await sheet.boundingBox();
       return Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2);
     };
-    // No column beside the text.
+    // Folded behind a handle on the start edge (the left one in English); no button in the
+    // reader's toolbar, no column beside the text.
+    const handle = page.getByRole('button', { name: 'Surahs', exact: true });
+    await expect(handle).toHaveCount(1);
+    await expect(handle).toHaveAttribute('aria-expanded', 'false');
+    expect(Math.round((await handle.boundingBox())?.x ?? -1)).toBe(0);
     await expect(surahs(page)).toBeHidden();
     expect(await middle()).toBe(640);
-    await page.getByRole('button', { name: 'Surahs', exact: true }).click();
-    const drawer = page.getByRole('dialog', { name: 'Surahs' });
-    await expect(drawer).toBeVisible();
-    await settled(drawer);
-    expect(await middle(), 'with the drawer').toBe(640);
+
+    // A pointer resting on the handle opens them, the handle on their outer edge; not a dialog.
+    await handle.hover();
+    await expect(surahs(page)).toBeVisible();
+    await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(surahs(page).locator('[aria-current="page"]')).toContainText('Al-Mulk');
+    // (Once it has slid out.)
+    await expect.poll(async () => Math.round((await surahs(page).boundingBox())?.x ?? -1)).toBe(0);
+    const panel = await surahs(page).boundingBox();
+    expect(Math.round((await handle.boundingBox())?.x ?? -1)).toBe(Math.round(panel?.width ?? 0));
+    expect(await middle(), 'with the Surahs').toBe(640);
+    await expectNoAxeViolations(page);
+    // The pointer leaving folds them.
+    await page.mouse.move(640, 400);
+    await expect(surahs(page)).toBeHidden();
+
+    // A press keeps them open without the pointer; Escape folds them, and they stay folded under
+    // the pointer until it leaves (WCAG 1.4.13).
+    await handle.click();
+    await page.mouse.move(1000, 760);
+    await page.waitForTimeout(600);
+    await expect(surahs(page)).toBeVisible();
+    await handle.hover();
     await page.keyboard.press('Escape');
-    await expect(drawer).toBeHidden();
-    expect(await middle()).toBe(640);
+    await expect(surahs(page)).toBeHidden();
+    await page.waitForTimeout(300);
+    await expect(surahs(page)).toBeHidden();
+    // A press elsewhere folds them.
+    await page.mouse.move(1000, 760);
+    await handle.click();
+    await expect(surahs(page)).toBeVisible();
+    await page.mouse.click(1000, 760);
+    await expect(surahs(page)).toBeHidden();
+    // A Surah picked: the page moves, and they fold.
+    await handle.click();
+    await surahs(page)
+      .getByRole('link', { name: /Al-Ikhlaas/ })
+      .click();
+    await expect(page).toHaveURL(/\/en\/quran\/112\/$/);
+    await expect(surahs(page)).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+
+  test('keyboard focus opens them; in Arabic they fold along the right edge', async ({ page }) => {
+    await savePreferences(page.context(), { translation: null });
+    await page.goto('/ar/quran/2/');
+    await hydrated(page);
+    const handle = page.getByRole('button', { name: 'السور', exact: true });
+    const box = await handle.boundingBox();
+    expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(1280);
+    // The player's rail at the other edge, the left one in Arabic, 12px in.
+    await expect(bar(page)).toHaveAttribute('data-player-edge', '');
+    expect(Math.round((await bar(page).boundingBox())?.x ?? -1)).toBe(12);
+    await expect(surahs(page)).toBeHidden();
+    // Keyboard focus opens them (as the player bar) and holds them open inside; Escape folds them,
+    // focus going back to the handle, where it stays folded.
+    await handle.focus();
+    await expect(surahs(page)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(
+      surahs(page).getByRole('button', { name: message('ar', 'Workspace.hideSurahs') }),
+    ).toBeFocused();
+    // (Once it has slid out.)
+    await expect
+      .poll(async () => {
+        const panel = await surahs(page).boundingBox();
+        return Math.round((panel?.x ?? 0) + (panel?.width ?? 0));
+      })
+      .toBe(1280);
+    await page.keyboard.press('Escape');
+    await expect(surahs(page)).toBeHidden();
+    await expect(handle).toBeFocused();
+    await expect(handle).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

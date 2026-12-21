@@ -17,8 +17,19 @@ export type Panel = 'surahs';
 /** The ids of the column (and, with "-drawer", of the drawer). */
 export const panelIds = { surahs: 'surahs-panel' } as const;
 
-/** The workspace's breakpoint (xl, 1440px): side columns from here, drawers below (design system §5). */
+/**
+ * The workspace's breakpoint (xl, 1440px): from here the Surahs panel, kept open, stands in its own
+ * column beside the text (a saved preference), and the text keeps the middle of the window.
+ */
 export const WIDE_QUERY = '(width >= 90rem)';
+
+/**
+ * From 900px (md) the reader's margins have room for what floats along the window's edges (the
+ * owner's thirteenth pass, design system §5): the Surahs at the start edge, the player's controls at
+ * the end. Below it, the Surahs are a button in the reader's toolbar that opens a drawer, and the
+ * player floats along the bottom.
+ */
+export const EDGE_QUERY = '(width >= 56.25rem)';
 
 const PREFERENCE = { surahs: 'surahsPanel' } as const;
 
@@ -68,6 +79,22 @@ function subscribeWide(onChange: () => void) {
 /** True on wide screens. False on the server and during hydration, then the real value. */
 export function useWide(): boolean {
   return useSyncExternalStore(subscribeWide, isWide, () => false);
+}
+
+const isEdge = () => window.matchMedia(EDGE_QUERY).matches;
+
+function subscribeEdge(onChange: () => void) {
+  const query = window.matchMedia(EDGE_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+/**
+ * True where the Surahs and the player float along the window's edges (EDGE_QUERY). False on the
+ * server and during hydration, then the real value.
+ */
+export function useEdge(): boolean {
+  return useSyncExternalStore(subscribeEdge, isEdge, () => false);
 }
 
 /** Whether a side column is shown on wide screens (the saved preference). */

@@ -1,6 +1,6 @@
 'use client';
 
-import { LoaderCircle, Pause, Play, SkipForward } from 'lucide-react';
+import { AudioLines, LoaderCircle, Pause, Play, SkipForward } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type FocusEvent,
@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { IconButton } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
+import { useEdge } from '@/stores/workspace';
 
 const icon = 'size-5';
 /**
@@ -29,9 +30,16 @@ const HOVER_CLOSE_MS = 400;
 
 /**
  * The floating controls bar (design system §5): title, the volume (from 900px), play/pause, next
- * Surah, and a thin progress line along its lower edge. Docked, it floats as a pill above the
- * bottom edge (or the phone's section bar), centered in the window like the Mushaf, and no wider
- * than a Mushaf page. Media controls keep their left-to-right order in both languages (§8).
+ * Surah, and a thin progress line along its lower edge. Docked below 900px, it floats as a pill
+ * above the bottom edge (or the phone's section bar), centered in the window like the Mushaf, and
+ * no wider than a Mushaf page. Media controls keep their left-to-right order in both languages (§8).
+ *
+ * Along the end edge (the owner's thirteenth pass): docked from 900px, where the reader's margins
+ * have room, it floats instead as a slim rail along the window's end edge (the right one in
+ * English, the left in Arabic), at mid-height, clear of the reading column: the button that opens
+ * it (its icon in place of the title, which stays its name), play/pause inside a ring that shows
+ * the progress, and next Surah. It expands the same way, its controls opening beside the rail, over
+ * the page, with the title, who recites and the volume at their top; the rail stays where it is.
  *
  * Expanding in place (owner, 2026-12-18, in place of the full player's side panel): with `more`,
  * the bar grows upward to reveal those controls above its own row, which stays where it is, while a
@@ -175,11 +183,46 @@ export function PlayerBar({
     return () => document.removeEventListener('keydown', onEscape);
   }, [expanded, open]);
 
+  // Docked from 900px: the rail along the end edge (above).
+  const edge = useEdge() && docked;
+  const percent = Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 10;
+  const playButton = (
+    <IconButton
+      variant="primary"
+      label={playing ? t('pause') : (playLabel ?? t('play'))}
+      onClick={onToggle}
+      className="quiet:bg-transparent quiet:text-accent"
+      icon={
+        busy ? (
+          <LoaderCircle
+            aria-hidden="true"
+            strokeWidth={1.5}
+            className={cx(icon, 'motion-safe:animate-spin')}
+          />
+        ) : playing ? (
+          <Pause aria-hidden="true" strokeWidth={1.5} className={icon} />
+        ) : (
+          <Play aria-hidden="true" strokeWidth={1.5} className={icon} />
+        )
+      }
+    />
+  );
+  const nextButton = !idle && (
+    <IconButton
+      label={t('nextSurah')}
+      onClick={onNext}
+      disabled={!canNext}
+      className={edge ? 'quiet:text-ink-faint' : fades}
+      icon={<SkipForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
+    />
+  );
+
   return (
     <section
       ref={ref}
       aria-label={t('region')}
       data-player-docked={docked ? '' : undefined}
+      data-player-edge={edge ? '' : undefined}
       data-player-quiet={quiet && !expanded ? '' : undefined}
       data-player-expanded={expanded ? '' : undefined}
       onPointerEnter={(event) => hover(event, true)}
@@ -192,32 +235,45 @@ export function PlayerBar({
         if ((event.target as Element).matches('select')) setChoosing(false);
       }}
       className={cx(
-        // A pill floating over the page, as wide as the reading column at most. The row below is
-        // 60px tall, so a 30px radius makes it a pill folded and a rounded card expanded.
-        'mx-auto flex max-w-[40rem] flex-col-reverse rounded-[1.875rem] border border-rule bg-paper-raised/95 shadow-float backdrop-blur-sm',
-        // Quiet: a small capsule, without its shadow.
-        'quiet:max-w-80 quiet:border-rule/60 quiet:bg-paper/90 quiet:shadow-none',
+        'flex border border-rule bg-paper-raised/95 shadow-float backdrop-blur-sm',
+        // Quiet: without its shadow, and fainter.
+        'quiet:border-rule/60 quiet:bg-paper/90 quiet:shadow-none',
         'motion-safe:transition-[background-color,border-color,box-shadow,max-width] motion-safe:duration-300',
-        // One position utility only: with both, Tailwind's order (not ours) decides which wins.
-        // Centered in the window, as the Mushaf is (the workspace's columns sit outside it).
-        docked
-          ? 'fixed inset-x-2 bottom-[calc(var(--tabbar-height)+var(--player-gap))] z-40 sm:inset-x-4'
-          : 'relative',
+        edge
+          ? // A rail along the end edge, at mid-height; its controls open beside it (absolute).
+            'fixed end-3 top-1/2 z-40 -translate-y-1/2 flex-col rounded-full p-1.5'
+          : cx(
+              // A pill floating over the page, as wide as the reading column at most. The row
+              // below is 60px tall, so a 30px radius makes it a pill folded and a rounded card
+              // expanded. Quiet: a small capsule.
+              'mx-auto max-w-[40rem] flex-col-reverse rounded-[1.875rem] quiet:max-w-80',
+              // One position utility only: with both, Tailwind's order (not ours) decides which
+              // wins. Centered in the window, as the Mushaf is (the workspace's columns sit
+              // outside it).
+              docked
+                ? 'fixed inset-x-2 bottom-[calc(var(--tabbar-height)+var(--player-gap))] z-40 sm:inset-x-4'
+                : 'relative',
+            ),
       )}
     >
-      {/* The bar's own row: first for the keyboard and screen readers, drawn at the bottom. */}
-      <div data-player-main className="relative flex h-15 shrink-0 items-center gap-2 ps-5 pe-2">
-        {/* Along the pill's lower edge, inside its curve; expanded, the seek slider shows it. */}
-        {!idle && !expanded && (
+      {/* The bar's own row: first for the keyboard and screen readers, drawn at the bottom (in the
+          rail, the rail itself). */}
+      <div
+        data-player-main
+        className={cx(
+          'relative flex shrink-0 items-center',
+          edge ? 'flex-col gap-1.5' : 'h-15 gap-2 ps-5 pe-2',
+        )}
+      >
+        {/* Along the pill's lower edge, inside its curve; expanded, the seek slider shows it. (The
+            rail's is the ring around its play button.) */}
+        {!edge && !idle && !expanded && (
           <div
             dir="ltr"
             aria-hidden="true"
             className="absolute inset-x-7 bottom-1 h-0.5 overflow-hidden rounded-full bg-rule quiet:bg-rule/60"
           >
-            <div
-              className="h-full bg-accent"
-              style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 10}%` }}
-            />
+            <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
           </div>
         )}
         <button
@@ -234,69 +290,119 @@ export function PlayerBar({
               setPinned(true);
             }
           }}
-          className="min-w-0 flex-1 rounded-control px-1 py-1 text-start"
+          className={
+            edge
+              ? 'grid size-10 place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-paper-sunken hover:text-ink aria-expanded:text-accent quiet:text-ink-faint'
+              : 'min-w-0 flex-1 rounded-control px-1 py-1 text-start'
+          }
         >
           <span className="sr-only">{t('controls')}: </span>
-          <span className="block truncate font-semibold quiet:font-normal quiet:text-ink-muted">
+          {/* In the rail the title and who recites stay its name, for screen readers; its icon
+              shows, and they head its controls once open. */}
+          <span
+            className={cx(
+              'block truncate font-semibold quiet:font-normal quiet:text-ink-muted',
+              edge && 'sr-only',
+            )}
+          >
             {title}
           </span>
           {/* Who recites, under the Surah's name, folded or not (the owner's eleventh pass); in the
               quiet strip a size smaller. */}
-          <span className="block truncate text-sm text-ink-muted quiet:text-xs">{subtitle}</span>
+          <span
+            className={cx('block truncate text-sm text-ink-muted quiet:text-xs', edge && 'sr-only')}
+          >
+            {subtitle}
+          </span>
+          {edge && <AudioLines aria-hidden="true" strokeWidth={1.5} className={icon} />}
         </button>
-        {volume && <div className={cx('hidden md:flex', fades)}>{volume}</div>}
-        <div dir="ltr" className="flex items-center gap-1">
-          <IconButton
-            variant="primary"
-            label={playing ? t('pause') : (playLabel ?? t('play'))}
-            onClick={onToggle}
-            className="quiet:bg-transparent quiet:text-accent"
-            icon={
-              busy ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  strokeWidth={1.5}
-                  className={cx(icon, 'motion-safe:animate-spin')}
+        {!edge && volume && <div className={cx('hidden md:flex', fades)}>{volume}</div>}
+        <div dir="ltr" className={cx('flex items-center', edge ? 'flex-col gap-1.5' : 'gap-1')}>
+          {edge && !idle ? (
+            // The progress, a ring around the play button: clockwise from the top.
+            <span className="relative grid place-items-center p-1">
+              {playButton}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 48 48"
+                className="pointer-events-none absolute inset-0 size-full -rotate-90"
+              >
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="23"
+                  fill="none"
+                  strokeWidth="1.5"
+                  className="stroke-rule"
                 />
-              ) : playing ? (
-                <Pause aria-hidden="true" strokeWidth={1.5} className={icon} />
-              ) : (
-                <Play aria-hidden="true" strokeWidth={1.5} className={icon} />
-              )
-            }
-          />
-          {!idle && (
-            <IconButton
-              label={t('nextSurah')}
-              onClick={onNext}
-              disabled={!canNext}
-              className={fades}
-              icon={<SkipForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
-            />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="23"
+                  fill="none"
+                  strokeWidth="1.5"
+                  pathLength={100}
+                  strokeDasharray={`${percent} 100`}
+                  className="stroke-accent"
+                />
+              </svg>
+            </span>
+          ) : (
+            playButton
           )}
+          {nextButton}
         </div>
       </div>
       {more && (
-        // Folded to no height (and hidden once folded), unfolding upward over 300ms (none with
-        // reduced motion). Taller than the screen allows, it scrolls.
+        // Below 900px, folded to no height (and hidden once folded), unfolding upward over 300ms
+        // (none with reduced motion); in the rail, a card beside it that fades in. Taller than
+        // the screen allows, it scrolls.
         <fieldset
           ref={moreRef}
           id={moreId}
           aria-label={t('moreControls')}
           inert={!expanded}
-          className={cx(
-            'grid min-w-0 motion-safe:transition-[grid-template-rows,visibility] motion-safe:duration-300 motion-safe:ease-enter',
-            expanded ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]',
-          )}
+          className={
+            edge
+              ? cx(
+                  // The padding at its end bridges the gap to the rail, so the pointer can cross.
+                  'absolute end-full top-1/2 w-[min(23rem,calc(100vw-6rem))] min-w-0 -translate-y-1/2 pe-2',
+                  'motion-safe:transition-[opacity,visibility] motion-safe:duration-200 motion-safe:ease-enter',
+                  expanded ? 'visible opacity-100' : 'invisible opacity-0',
+                )
+              : cx(
+                  'grid min-w-0 motion-safe:transition-[grid-template-rows,visibility] motion-safe:duration-300 motion-safe:ease-enter',
+                  expanded ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]',
+                )
+          }
         >
-          <div className="min-h-0 overflow-hidden">
-            <div
-              data-scroll-area
-              className="max-h-[min(70dvh,36rem)] overflow-y-auto overscroll-contain px-4 pt-4 pb-1 sm:px-5"
-            >
-              {more}
+          {edge ? (
+            <div className="flex max-h-[calc(100dvh-2*var(--header-shown)-1rem)] flex-col overflow-hidden rounded-sheet border border-rule bg-paper-raised shadow-float">
+              {/* What plays, at the top of its controls (the rail's button names it already). */}
+              <div className="flex shrink-0 items-center gap-2 border-b border-rule ps-5 pe-3 py-2.5">
+                <div aria-hidden="true" className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{title}</p>
+                  <p className="truncate text-sm text-ink-muted">{subtitle}</p>
+                </div>
+                {volume && <div className="flex shrink-0">{volume}</div>}
+              </div>
+              <div
+                data-scroll-area
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-1 sm:px-5"
+              >
+                {more}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="min-h-0 overflow-hidden">
+              <div
+                data-scroll-area
+                className="max-h-[min(70dvh,36rem)] overflow-y-auto overscroll-contain px-4 pt-4 pb-1 sm:px-5"
+              >
+                {more}
+              </div>
+            </div>
+          )}
         </fieldset>
       )}
     </section>

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownToLine, Languages, Settings2 } from 'lucide-react';
+import { ArrowDownToLine, Languages, ScanText, Settings2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -49,7 +49,7 @@ import { surahs } from '@/lib/surah-list';
 import { useLibrary } from '@/stores/library';
 import { currentItem, loadEngine, playerStore, usePlayer, withEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
-import { chooseRecitation, setPlace, useWorkspace } from '@/stores/workspace';
+import { chooseRecitation, EDGE_QUERY, setPlace, useWorkspace } from '@/stores/workspace';
 import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
 import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
 import { SurahTitle } from './surah-banner';
@@ -156,17 +156,27 @@ const nameOf = (surah: number, locale: Locale) => {
 };
 
 /**
+ * The reading area's lower edge: the top of the floating player where it docks at the bottom (its
+ * own row: expanded for a moment, it floats over the text and changes nothing here), else the
+ * window's. From 900px the player floats along the end edge (the owner's thirteenth pass), and the
+ * area reaches the bottom.
+ */
+function readingBottom() {
+  if (window.matchMedia(EDGE_QUERY).matches) return window.innerHeight;
+  const player =
+    document.querySelector('[data-player-docked] [data-player-main]') ??
+    document.querySelector('[data-player-docked]');
+  return player ? player.getBoundingClientRect().top : window.innerHeight;
+}
+
+/**
  * How far to scroll to bring an element to the middle of the reading area: below `top` (the
  * toolbar's bottom edge) and above the floating player. One taller than most of the area goes to
  * its beginning instead. `settled`: it is already within the dead zone around the middle (12%
  * of the area, at least 48px) and wholly on screen, so following leaves it be.
  */
 function toCenter(element: HTMLElement, top: number) {
-  // The bar's own row: expanded for a moment, it floats over the text and changes nothing here.
-  const player =
-    document.querySelector('[data-player-docked] [data-player-main]') ??
-    document.querySelector('[data-player-docked]');
-  const bottom = player ? player.getBoundingClientRect().top : window.innerHeight;
+  const bottom = readingBottom();
   const area = Math.max(1, bottom - top);
   const box = element.getBoundingClientRect();
   const target = box.height > area * 0.8 ? top + 16 : top + (area - box.height) / 2;
@@ -199,12 +209,13 @@ export function MushafReader({
   const id = useId();
   const routeSurah = 'surah' in start ? start.surah : null;
 
-  const { hydrated, mode, saved, showTranslation, update } = usePreferences(
+  const { hydrated, mode, saved, showTranslation, focusBlur, update } = usePreferences(
     useShallow((s) => ({
       hydrated: s.hydrated,
       mode: s.ayahDisplay,
       saved: s.translation,
       showTranslation: s.showTranslation,
+      focusBlur: s.focusBlur,
       update: s.update,
     })),
   );
@@ -261,6 +272,8 @@ export function MushafReader({
   );
   const toolbarRef = useRef<HTMLElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
+  /** The notes between the toolbar and the text. */
+  const aboveRef = useRef<HTMLDivElement>(null);
   const below = useCallback(() => toolbarRef.current?.getBoundingClientRect().bottom ?? 0, []);
   // An element to bring into view once the saved mode is on screen.
   const [jump, setJump] = useState<{
@@ -323,6 +336,9 @@ export function MushafReader({
       keepPlace();
     });
     if (view) observer.observe(view);
+    // A note appearing or going above the text (a recording that can't be followed, the guide
+    // dismissed) moves nothing either.
+    if (aboveRef.current) observer.observe(aboveRef.current);
     let frame = 0;
     const onScroll = () => {
       frame ||= requestAnimationFrame(() => {
@@ -412,25 +428,45 @@ export function MushafReader({
     };
   }, []);
 
-  // One Ayah fills the space below the toolbar: opened in that mode, its view moves there.
+  // One Ayah's view reaches from where it begins on the page (under the header, the toolbar and
+  // any note above it) down to the window's bottom (--focus-top, its place on the page; the owner's
+  // thirteenth pass): with the page at its top, as this mode keeps it, the view fills the window
+  // exactly. A note appearing above it, or the reading settings opening, makes it shorter, and its
+  // buttons stay where they are.
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (mode !== 'focus' || !view) return;
+    const html = document.documentElement;
+    const measure = () =>
+      html.style.setProperty(
+        '--focus-top',
+        `${Math.round(view.getBoundingClientRect().top + window.scrollY)}px`,
+      );
+    const observer = new ResizeObserver(measure);
+    if (toolbarRef.current) observer.observe(toolbarRef.current);
+    if (aboveRef.current) observer.observe(aboveRef.current);
+    measure();
+    return () => {
+      observer.disconnect();
+      html.style.removeProperty('--focus-top');
+    };
+  }, [mode]);
+
+  // Opened in One Ayah, the page goes to its top, where the view fills the window.
   const placedFocus = useRef(false);
   useEffect(() => {
     if (!hydrated || mode !== 'focus' || placedFocus.current) return;
     placedFocus.current = true;
-    if (!jump) {
-      document
-        .querySelector('[data-focus-view]')
-        ?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
+    if (!jump) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [hydrated, mode, jump]);
 
   useEffect(() => {
     if (!hydrated || !jump) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const bring = (smooth: boolean) => {
-      const target =
-        (mode === 'focus' && document.querySelector('[data-focus-view]')) ||
-        document.getElementById(jump.id);
+      // One Ayah shows the target in its view, with the page at its top (above).
+      if (mode === 'focus') return window.scrollTo({ top: 0, behavior: 'instant' });
+      const target = document.getElementById(jump.id);
       if (!target) return;
       // The header as it will be after the jump, so the jump measures from where the toolbar lands.
       if (jump.block === 'start') headerForJump(target);
@@ -664,6 +700,62 @@ export function MushafReader({
     observer.observe(element);
     return () => observer.disconnect();
   }, [currentId, mode, hydrated, range]);
+  // Ayah per line's focus (the owner's thirteenth pass): one Ayah is active, the rest are softly
+  // blurred (globals.css). The one recited while the page follows it; otherwise (nothing playing,
+  // or the reader scrolled away from it) the Ayah at the middle of the reading area, kept as the
+  // reader scrolls. Marked on the elements directly, so scrolling re-renders nothing.
+  const blurring = hydrated && mode === 'lines' && focusBlur;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new window of pages is looked at again.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!blurring || !view) return;
+    let active: Element | null = null;
+    const mark = (element: Element | null) => {
+      if (!element || element === active) return;
+      active?.removeAttribute('data-active');
+      element.setAttribute('data-active', '');
+      active = element;
+      view.dataset.focusBlur = '';
+    };
+    const recited = currentId && following && reciting ? document.getElementById(currentId) : null;
+    let frame = 0;
+    const atMiddle = () => {
+      frame = 0;
+      const top = below();
+      const bottom = readingBottom();
+      const middle = (top + bottom) / 2;
+      const items = view.querySelectorAll('li[id^="ayah-"], [id^="bismillah-"]');
+      let nearest: Element | null = null;
+      let distance = Number.POSITIVE_INFINITY;
+      for (const item of items) {
+        const box = item.getBoundingClientRect();
+        if (box.bottom < top || box.top > bottom) continue;
+        const away =
+          box.top > middle ? box.top - middle : box.bottom < middle ? middle - box.bottom : 0;
+        if (away < distance) {
+          distance = away;
+          nearest = item;
+        }
+        if (away === 0) break;
+      }
+      mark(nearest);
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(atMiddle);
+    };
+    if (recited) mark(recited);
+    else {
+      atMiddle();
+      window.addEventListener('scroll', onScroll, { passive: true });
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      active?.removeAttribute('data-active');
+      delete view.dataset.focusBlur;
+    };
+  }, [blurring, currentId, following, reciting, below, range, pagesVersion]);
+
   // One Ayah shows the Ayah being recited, playing or paused, unless the reader stepped away from a
   // recitation that can't go where they stepped (step, below); another item, playing again or
   // another mode shows the recitation again.
@@ -951,14 +1043,17 @@ export function MushafReader({
         aria-label={t('toolbar')}
         className="follows-header sticky top-(--header-shown) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-1.5 sm:-mx-6 sm:px-6"
       >
-        {/* Three zones: Surahs at the start, the reading controls centred, an empty end. Nothing
+        {/* Three zones: Surahs at the start (below 900px), the reading controls centred, the focus
+            switch at the end (Ayah per line). Nothing
             changes size with the mode (the translation switch keeps its place, hidden where no
             translation shows), so the bar never shifts. The row is the container the display
             switch measures to show its labels. */}
         <div className="@container">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
             <div className="flex justify-start">
-              <PanelToggle panel="surahs" />
+              {/* From 900px the Surahs float along the window's start edge instead (the owner's
+                  thirteenth pass: QuranWorkspace's SurahsDock). */}
+              <PanelToggle panel="surahs" className="md:hidden" />
             </div>
             <div className="flex items-center gap-1">
               <AyahDisplaySwitch value={mode} onChange={changeMode} />
@@ -987,9 +1082,25 @@ export function MushafReader({
                 icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
               />
             </div>
-            {/* The end zone balances the Surahs button, so the controls stay centred. Playback is
-                the floating bar's alone (the owner's eleventh pass). */}
-            <div aria-hidden="true" />
+            {/* The end zone balances the start, so the controls stay centred whatever shows here.
+                Playback is the floating bar's alone (the owner's eleventh pass). In Ayah per line,
+                the focus switch (the owner's thirteenth pass), at the start of the zone, beside the
+                other view controls; in the other modes it keeps its place, hidden (as the
+                translation switch), so nothing moves. */}
+            <div className="flex justify-start">
+              <IconButton
+                size="sm"
+                label={t('focusBlur')}
+                aria-pressed={hydrated && focusBlur}
+                onClick={() => update({ focusBlur: !focusBlur })}
+                className={cx(
+                  'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                  NARROWEST,
+                  mode !== 'lines' && 'invisible',
+                )}
+                icon={<ScanText aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+              />
+            </div>
           </div>
         </div>
         <div id={`${id}-settings`} hidden={!settingsOpen} className="max-h-[60vh] overflow-y-auto">
@@ -1007,43 +1118,45 @@ export function MushafReader({
         </div>
       </section>
 
-      {playing && rangeError && (
-        <div className="mt-4">
-          <Notice kind="info" action={switchButton}>
-            {tPlayer('errorRange')}
-          </Notice>
-        </div>
-      )}
-      {playing && player.sync === 'none' && !rangeError && (
-        <div className="mt-4">
-          <Notice kind="info" action={switchButton}>
-            {tPlayer('syncUnavailable')}
-          </Notice>
-        </div>
-      )}
-      {playing && player.sync === 'lost' && (
-        <div className="mt-4">
-          <Notice
-            kind="info"
-            action={
-              <Button size="sm" onClick={() => withEngine((engine) => engine.playFromStart())}>
-                {tPlayer('playFromStart')}
-              </Button>
-            }
-          >
-            {tPlayer(
-              (playing.from ?? 1) > 1 ||
-                (playing.to ?? ayahCountOf(playing.surah)) < ayahCountOf(playing.surah)
-                ? 'syncLostRange'
-                : 'syncLost',
-            )}
-          </Notice>
-        </div>
-      )}
+      <div ref={aboveRef}>
+        {playing && rangeError && (
+          <div className="mt-4">
+            <Notice kind="info" action={switchButton}>
+              {tPlayer('errorRange')}
+            </Notice>
+          </div>
+        )}
+        {playing && player.sync === 'none' && !rangeError && (
+          <div className="mt-4">
+            <Notice kind="info" action={switchButton}>
+              {tPlayer('syncUnavailable')}
+            </Notice>
+          </div>
+        )}
+        {playing && player.sync === 'lost' && (
+          <div className="mt-4">
+            <Notice
+              kind="info"
+              action={
+                <Button size="sm" onClick={() => withEngine((engine) => engine.playFromStart())}>
+                  {tPlayer('playFromStart')}
+                </Button>
+              }
+            >
+              {tPlayer(
+                (playing.from ?? 1) > 1 ||
+                  (playing.to ?? ayahCountOf(playing.surah)) < ayahCountOf(playing.surah)
+                  ? 'syncLostRange'
+                  : 'syncLost',
+              )}
+            </Notice>
+          </div>
+        )}
 
-      <Hint id="mushaf" className="mt-4">
-        {tHints('mushaf')}
-      </Hint>
+        <Hint id="mushaf" className="mt-4">
+          {tHints('mushaf')}
+        </Hint>
+      </div>
 
       {translating && shownSurahs.length > 0 && saved !== null && (
         <TranslationSource saved={saved} surahs={shownSurahs} onChange={setReport} />

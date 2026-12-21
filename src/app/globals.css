@@ -123,6 +123,44 @@
 }
 
 /*
+ * Ayah per line (the owner's thirteenth pass): a short hairline between one Ayah and the next, at
+ * the Arabic text's start (its right edge, in every language: Quran text is always right to left),
+ * far lighter than the page's divider, which spans the column with the page's number in it.
+ */
+.ayah-list > li + li::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  right: 1rem;
+  width: 2.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+/*
+ * Ayah per line's focus (the owner's thirteenth pass; a switch in the toolbar, saved): the Ayahs
+ * around the active one (the one recited while the page follows it, else the one at the middle of
+ * the reading area, marked data-active by the reader) are softly blurred and dimmed, so the eye
+ * stays on one. The reader marks the view only once an Ayah is active, so nothing is blurred before
+ * that. A pointer resting on an Ayah, or focus inside it, brings it back into focus. Visual only:
+ * every Ayah stays in the page, selectable and read by screen readers as before.
+ */
+[data-reader-view='lines'] :is(li[id^='ayah-'], [id^='bismillah-']) {
+  transition-property: color, background-color, border-color, filter, opacity;
+  transition-duration: 300ms;
+  transition-timing-function: var(--ease-enter);
+}
+[data-focus-blur] :is(li[id^='ayah-'], [id^='bismillah-']):not([data-active], :focus-within) {
+  filter: blur(1px);
+  opacity: 0.55;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-focus-blur] :is(li[id^='ayah-'], [id^='bismillah-']):hover {
+    filter: none;
+    opacity: 1;
+  }
+}
+
+/*
  * Mushaf flow's lines (components/quran/mushaf-view.tsx, lib/mushaf-lines.ts; the owner's eleventh
  * pass): set from the right edge, never justified by the browser (which only opens the gaps
  * between words). Each line is then filled toward the left as a printed Mushaf's are, with the
@@ -286,14 +324,10 @@ html[data-quran-font='amiri'] {
   --quran-word-spacing: normal;
 }
 /*
- * The Quran workspace (components/workspace): the Surahs column stays as the reader left it from
- * the first paint, since the head script marks <html> before anything is drawn: shown unless marked
- * closed. On narrow screens its drawer slides in from the start edge (the right one in Arabic),
- * unless the reader prefers reduced motion.
+ * The Quran workspace (components/workspace). Below 900px the Surahs drawer slides in from the
+ * start edge (the right one in Arabic), unless the reader prefers reduced motion. The dock from
+ * 900px is further down (after .follows-header, whose transition it extends).
  */
-html[data-surahs-panel='closed'] .workspace-column[data-panel='surahs'] {
-  display: none;
-}
 @media (prefers-reduced-motion: no-preference) {
   .workspace-drawer[open] {
     transition: translate 200ms var(--ease-enter, cubic-bezier(0.2, 0, 0, 1));
@@ -613,9 +647,25 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
     --player-gap: 0.75rem;
   }
 
-  /* While the player bar is docked, the end of the page can still scroll clear of it. */
+  /*
+   * The room the docked player takes at the bottom of the window (components/player): its row's
+   * height and gap (--player-row, measured) below 900px, where it floats along the bottom; none from
+   * 900px, where it floats along the end edge (the owner's thirteenth pass). The page's end can
+   * still scroll clear of it.
+   */
+  :root:has([data-player-docked]) {
+    --player-height: var(--player-row, 4.5rem);
+  }
   body:has([data-player-docked]) {
     padding-bottom: 5rem;
+  }
+  @media (width >= 56.25rem) {
+    :root:has([data-player-docked]) {
+      --player-height: 0px;
+    }
+    body:has([data-player-docked]) {
+      padding-bottom: 0;
+    }
   }
 
   :focus-visible {
@@ -672,6 +722,48 @@ html:has(dialog[open]:modal) {
 @media (prefers-reduced-motion: reduce) {
   .site-header,
   .follows-header {
+    transition: none;
+  }
+}
+
+/*
+ * The Surahs along the window's start edge from 900px (components/workspace/quran-workspace.tsx,
+ * SurahsDock; the owner's thirteenth pass): folded, the panel waits out of the window behind its
+ * handle and is hidden once it has slid away; open, it slides in. From 1440px, kept open in its
+ * column, it is there from the first paint, as the head script left <html> (unmarked unless the
+ * reader folded it), so it never slides in on a page load. With reduced motion nothing slides.
+ */
+.workspace-dock {
+  --dock-out: -100%;
+  transition:
+    top 200ms var(--ease-enter),
+    height 200ms var(--ease-enter),
+    translate 250ms var(--ease-enter);
+}
+[dir='rtl'] .workspace-dock {
+  --dock-out: 100%;
+}
+.workspace-dock:not([data-open]) {
+  translate: var(--dock-out) 0;
+}
+.workspace-dock > [data-panel] {
+  transition: visibility 0s;
+}
+.workspace-dock:not([data-open]) > [data-panel] {
+  visibility: hidden;
+  transition: visibility 0s 250ms;
+}
+@media (width >= 90rem) {
+  html:not([data-surahs-panel='closed']) .workspace-dock {
+    translate: none;
+  }
+  html:not([data-surahs-panel='closed']) .workspace-dock > [data-panel] {
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-dock,
+  .workspace-dock > [data-panel] {
     transition: none;
   }
 }

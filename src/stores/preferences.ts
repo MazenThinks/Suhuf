@@ -28,6 +28,7 @@ function pick(state: Preferences): Preferences {
     recitation,
     surahsPanel,
     showTranslation,
+    focusBlur,
     hints,
   } = state;
   return {
@@ -40,6 +41,7 @@ function pick(state: Preferences): Preferences {
     recitation,
     surahsPanel,
     showTranslation,
+    focusBlur,
     hints,
   };
 }

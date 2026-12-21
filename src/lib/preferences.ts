@@ -42,6 +42,11 @@ export type Preferences = {
   surahsPanel: boolean;
   /** The translation under the Ayahs (per line, one Ayah); hidden keeps the chosen one. */
   showTranslation: boolean;
+  /**
+   * Ayah per line: the Ayahs around the one being recited (or, with nothing playing, the one at
+   * the middle of the screen) are softly blurred (the owner's thirteenth pass).
+   */
+  focusBlur: boolean;
   /** Guides the reader has dismissed. */
   hints: HintId[];
 };
@@ -59,6 +64,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   recitation: null,
   surahsPanel: true,
   showTranslation: true,
+  focusBlur: false,
   hints: [],
 };
 
@@ -115,6 +121,7 @@ export function sanitizePreferences(stored: unknown): Preferences {
       typeof s.recitation === 'string' && RECITATION_CODE.test(s.recitation) ? s.recitation : null,
     surahsPanel: typeof s.surahsPanel === 'boolean' ? s.surahsPanel : d.surahsPanel,
     showTranslation: typeof s.showTranslation === 'boolean' ? s.showTranslation : d.showTranslation,
+    focusBlur: typeof s.focusBlur === 'boolean' ? s.focusBlur : d.focusBlur,
     hints: Array.isArray(s.hints)
       ? HINTS.filter((hint) => (s.hints as unknown[]).includes(hint))
       : [],

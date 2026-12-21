@@ -58,6 +58,7 @@
       "position": "Ayah {number} of {total}",
       "previous": "Previous Ayah",
       "next": "Next Ayah",
+      "textRegion": "The Ayah",
       "idle": "Nothing is playing. Use the buttons or the arrow keys to move between Ayahs; when a recitation plays, this view follows it."
     },
     "page": {
@@ -263,6 +264,7 @@
     "followNone": "Not followed verse by verse in this Surah: it plays without highlighting.",
     "stepPaused": "The recitation is paused: this recording can’t go straight to this Ayah. Play in the player resumes where it stopped.",
     "showTranslation": "Show the translation",
+    "focusBlur": "Focus on the current Ayah",
     "pagesError": "These pages couldn't be loaded. Check the connection and try again."
   },
   "Tafsir": {

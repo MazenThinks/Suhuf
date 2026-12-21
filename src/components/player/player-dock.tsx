@@ -199,8 +199,10 @@ export default function PlayerDock() {
   // Nothing played yet, on a reading page: the bar waits there, idle, with the range.
   const idle = !item && plan.here !== null;
 
-  // Keep page content clear of the docked bar: its row's height, for the spacer and fixed elements.
-  // Not its expanded height: expanded, it floats over the page for a moment, and nothing moves.
+  // Keep page content clear of the docked bar: its row's height (--player-row), for the spacer and
+  // fixed elements, which read --player-height (globals.css: the row's height where the bar docks
+  // at the bottom, none where it floats along the end edge). Not its expanded height: expanded, it
+  // floats over the page for a moment, and nothing moves.
   const shown = Boolean(item) || idle;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the bar exists only while an item does.
   useLayoutEffect(() => {
@@ -210,12 +212,12 @@ export default function PlayerDock() {
     if (!row) return;
     // The pill floats a gap above the bottom: the room kept below the page includes it.
     const observer = new ResizeObserver(() =>
-      html.style.setProperty('--player-height', `calc(${row.offsetHeight}px + var(--player-gap))`),
+      html.style.setProperty('--player-row', `calc(${row.offsetHeight}px + var(--player-gap))`),
     );
     observer.observe(row);
     return () => {
       observer.disconnect();
-      html.style.removeProperty('--player-height');
+      html.style.removeProperty('--player-row');
     };
   }, [shown]);
 

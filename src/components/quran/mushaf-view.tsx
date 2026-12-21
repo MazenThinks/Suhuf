@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Fragment, type ReactNode, useRef } from 'react';
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { AyahText } from '@/components/quran/ayah-text';
 import { useMushafLines } from '@/components/quran/use-mushaf-lines';
 import { Button } from '@/components/ui/button';
@@ -126,7 +126,8 @@ export function MushafPageView({
             <Fragment key={segment.surah}>
               {head(segment)}
               {handlers.segmentNote?.(segment.surah, page?.page)}
-              <ol start={segment.from}>
+              {/* ayah-list: a short hairline between Ayahs (globals.css). */}
+              <ol start={segment.from} className="ayah-list">
                 {numbers(segment.from, segment.to).map((number) => (
                   <AyahBlock
                     key={number}
@@ -289,6 +290,12 @@ function FlowText({
  * the player) with nothing around it: no band, since it is the only Ayah on screen. Its place
  * above, its translation under it, its actions and the buttons to step through the Mushaf below.
  * While a recitation plays it shows the Ayah being recited; when nothing plays, the reader's place.
+ *
+ * Locked to the reading area's height (the owner's thirteenth pass): the view reaches from where it
+ * begins (under the reader's toolbar) to the window's bottom (above the player or the phone's
+ * section bar where they dock there), whatever the Ayah. Its place, its actions, the step buttons
+ * and the note under them keep their places; only the Ayah between them changes, centred in its
+ * area, and an Ayah too long for it scrolls there, from its beginning, each time.
  */
 export function AyahFocus({
   surah,
@@ -338,13 +345,38 @@ export function AyahFocus({
   const t = useTranslations('Quran');
   const tStates = useTranslations('States');
   const locale = useLocale();
+  // An Ayah taller than its area scrolls there: the area (a group named for the Ayah) then takes
+  // focus from the keyboard, so the up and down arrows and the Page keys scroll it.
+  const area = useRef<HTMLDivElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new Ayah (its area is new) is measured again.
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const measure = () => setOverflowing(element.scrollHeight > element.clientHeight + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    measure();
+    return () => observer.disconnect();
+  }, [surah, ayah]);
   return (
     <div
       data-focus-view
-      className="flex min-h-[calc(100dvh-var(--header-height)-var(--player-height,0px)-var(--tabbar-height,0px)-4.25rem)] scroll-mt-16 flex-col px-4 py-4 text-center"
+      className={cx(
+        'flex flex-col px-4 pt-3 pb-3 text-center',
+        // From where it begins on the page (--focus-top, measured by the reader) to the window's
+        // bottom, above the player or the phone's section bar where they dock there; at least
+        // enough for the Ayah's place, a line or two of it and the buttons on a short window.
+        'h-[max(22rem,calc(100dvh-var(--focus-top,8.5rem)-var(--player-height,0px)-var(--tabbar-height,0px)))]',
+      )}
     >
-      {/* Announced when stepping by hand; silent while a recitation plays, so it never talks over it. */}
-      <p aria-live={reciting ? 'off' : 'polite'} className="text-sm text-ink-muted">
+      {/* Announced when stepping by hand; silent while a recitation plays, so it never talks over it.
+          One line always: on a narrow screen its end is cut short rather than wrapped. */}
+      <p
+        aria-live={reciting ? 'off' : 'polite'}
+        className="shrink-0 truncate text-sm text-ink-muted"
+      >
         {surahName && `${surahName} · `}
         {t('focus.position', {
           number: formatNumber(ayah, locale),
@@ -352,57 +384,64 @@ export function AyahFocus({
         })}
         {page !== null && ` · ${t('page.title', { number: formatNumber(page, locale) })}`}
       </p>
+      {/* biome-ignore lint/a11y/useSemanticElements: the Ayah's text, not form fields; a fieldset would need a legend and form styling */}
       <div
         key={`${surah}:${ayah}`}
-        className="flex flex-1 animate-ayah-in flex-col justify-center py-6"
+        ref={area}
+        role="group"
+        aria-label={t('focus.textRegion')}
+        tabIndex={overflowing ? 0 : undefined}
+        className="mt-2 min-h-0 flex-1 animate-ayah-in overflow-y-auto overscroll-contain rounded-control"
       >
-        {ayah === 1 && bismillah && (
-          <BismillahHeading
-            id={bismillahId(surah)}
-            text={bismillah}
-            current={current === 'bismillah'}
-            band={false}
-          />
-        )}
-        <div
-          id={ayahId(surah, ayah)}
-          aria-current={current === 'ayah' ? 'true' : undefined}
-          className="px-2 py-2"
-        >
-          {text === null ? (
-            <p className="text-ink-muted">{tStates('loading')}</p>
-          ) : (
-            <p
-              lang="ar"
-              dir="rtl"
-              className="quran-text [--quran-size:calc(var(--quran-user-size,1.6rem)*1.25)] md:[--quran-size:calc(var(--quran-user-size,2rem)*1.25)]"
-            >
-              <AyahText text={text} />
-              {' '}
-              <span aria-hidden="true" className="ayah-end whitespace-nowrap">
-                {ayahEnd(ayah)}
-              </span>
-            </p>
+        {/* Centred while it fits; from its beginning, scrolling, once it doesn't. */}
+        <div className="flex min-h-full flex-col justify-center py-4">
+          {ayah === 1 && bismillah && (
+            <BismillahHeading
+              id={bismillahId(surah)}
+              text={bismillah}
+              current={current === 'bismillah'}
+              band={false}
+            />
           )}
-          {translation ? (
-            <p
-              lang={translation.lang}
-              dir={translation.dir}
-              className="mx-auto mt-4 max-w-prose text-translation text-ink-muted"
-            >
-              {translation.text}
-            </p>
-          ) : (
-            translationNote && <div className="mx-auto mt-4 max-w-prose">{translationNote}</div>
-          )}
+          <div
+            id={ayahId(surah, ayah)}
+            aria-current={current === 'ayah' ? 'true' : undefined}
+            className="px-2 py-2"
+          >
+            {text === null ? (
+              <p className="text-ink-muted">{tStates('loading')}</p>
+            ) : (
+              <p
+                lang="ar"
+                dir="rtl"
+                className="quran-text [--quran-size:calc(var(--quran-user-size,1.6rem)*1.25)] md:[--quran-size:calc(var(--quran-user-size,2rem)*1.25)]"
+              >
+                <AyahText text={text} />{' '}
+                <span aria-hidden="true" className="ayah-end whitespace-nowrap">
+                  {ayahEnd(ayah)}
+                </span>
+              </p>
+            )}
+            {translation ? (
+              <p
+                lang={translation.lang}
+                dir={translation.dir}
+                className="mx-auto mt-4 max-w-prose text-translation text-ink-muted"
+              >
+                {translation.text}
+              </p>
+            ) : (
+              translationNote && <div className="mx-auto mt-4 max-w-prose">{translationNote}</div>
+            )}
+          </div>
         </div>
       </div>
       {actions && (
-        <div className="flex justify-center gap-1">
+        <div className="mt-2 flex shrink-0 justify-center gap-1">
           <AyahActions actions={actions} onAction={onAction} bookmarked={bookmarked} />
         </div>
       )}
-      <div className="mt-4 flex w-full items-center justify-between gap-3">
+      <div className="mt-3 flex w-full shrink-0 items-center justify-between gap-3">
         {/* The arrow keys do the same (MushafReader), each pointing the way its button does. */}
         <Button
           onClick={() => onStep(-1)}
@@ -421,9 +460,16 @@ export function AyahFocus({
           <ChevronRight aria-hidden="true" strokeWidth={1.5} className="size-5 rtl:rotate-180" />
         </Button>
       </div>
-      {!reciting && (
-        <p className="mx-auto mt-3 max-w-md text-sm text-ink-muted">{t('focus.idle')}</p>
-      )}
+      {/* Its room is kept while a recitation plays (and the note is hidden), so the buttons above
+          stay where they are when playing starts or stops. */}
+      <p
+        className={cx(
+          'mx-auto mt-3 max-w-md shrink-0 text-sm text-ink-muted',
+          reciting && 'invisible',
+        )}
+      >
+        {t('focus.idle')}
+      </p>
     </div>
   );
 }

@@ -63,6 +63,7 @@ describe('sanitizePreferences', () => {
       recitation: 'mahmoud-husary/r1',
       surahsPanel: false,
       showTranslation: false,
+      focusBlur: true,
       hints: ['mushaf'],
     };
     expect(sanitizePreferences(valid)).toEqual(valid);
@@ -78,6 +79,7 @@ describe('sanitizePreferences', () => {
     ]);
     expect(sanitizePreferences({ hints: 'mushaf' }).hints).toEqual([]);
     expect(sanitizePreferences({ showTranslation: 'no' }).showTranslation).toBe(true);
+    expect(sanitizePreferences({ focusBlur: 'yes' }).focusBlur).toBe(false);
     expect(DEFAULT_PREFERENCES.ayahDisplay).toBe('flow');
   });
 

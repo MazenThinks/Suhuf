@@ -456,7 +456,8 @@ for (const display of ['lines', 'flow'] as const) {
       .poll(async () => (await highlights(page)).includes('ayah-2-8'), { timeout: 15_000 })
       .toBe(true);
     // How far the recited Ayah's middle is from the middle of the reading area (between the
-    // toolbar and the floating player), and the calm zone around it where nothing moves.
+    // toolbar and the floating player; from 900px the player is a rail along the end edge, and the
+    // area reaches the window's bottom), and the calm zone around it where nothing moves.
     const reading = () =>
       page.evaluate(() => {
         const toolbar = document.querySelector(
@@ -464,7 +465,9 @@ for (const display of ['lines', 'flow'] as const) {
         ) as HTMLElement;
         const top = toolbar.getBoundingClientRect().bottom;
         const player = document.querySelector('[data-player-docked]') as HTMLElement;
-        const bottom = player.getBoundingClientRect().top;
+        const bottom = player.hasAttribute('data-player-edge')
+          ? window.innerHeight
+          : player.getBoundingClientRect().top;
         const ayah = document.querySelector('main [aria-current="true"]') as HTMLElement;
         const box = ayah.getBoundingClientRect();
         return {
