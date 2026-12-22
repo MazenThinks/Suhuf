@@ -378,13 +378,21 @@ test.describe('One Ayah', () => {
       await page.evaluate(() => {
         const shifts: string[] = [];
         (window as unknown as { __shifts: string[] }).__shifts = shifts;
-        type Shift = PerformanceEntry & { sources: { node: Node | null }[] };
+        type Source = { node: Node | null; currentRect: DOMRectReadOnly };
+        type Shift = PerformanceEntry & { sources: Source[] };
+        // The player's loading spinner may be gone by now: a removed element is known by its place.
+        const inPlayer = (at: DOMRectReadOnly) => {
+          const box = document.querySelector('[data-player-docked]')?.getBoundingClientRect();
+          return box !== undefined && at.top >= box.top && at.bottom <= box.bottom;
+        };
         new PerformanceObserver((list) => {
           for (const { sources } of list.getEntries() as Shift[])
-            for (const { node } of sources) {
+            for (const { node, currentRect } of sources) {
               const element = node instanceof Element ? node : node?.parentElement;
-              if (element?.closest('[data-player-docked]')) continue;
-              shifts.push(element?.outerHTML.slice(0, 120) ?? 'a removed element');
+              if (element ? element.closest('[data-player-docked]') : inPlayer(currentRect))
+                continue;
+              const at = JSON.stringify(currentRect);
+              shifts.push(`${element?.outerHTML.slice(0, 120) ?? 'a removed element'} at ${at}`);
             }
         }).observe({ type: 'layout-shift' });
         const seen = new Set<string>();
@@ -957,8 +965,13 @@ test.describe('tablets and phones', () => {
     // The smallest phones too.
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(surahsButton).toBeVisible();
-    // Stuck near the top once the text scrolls down and the header steps aside.
-    await page.evaluate(() => window.scrollBy(0, 1200));
+    // Stuck near the top once the text scrolls down and the header steps aside. (By the wheel, as a
+    // reader does: a script's scroll would not stop the page following the recitation. The player
+    // folds first: open, it covers most of so small a screen and takes the wheel.)
+    await page.mouse.move(160, 20);
+    await expect(bar(page)).not.toHaveAttribute('data-player-expanded');
+    await page.mouse.move(160, 240);
+    await page.mouse.wheel(0, 1200);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
     await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(8);

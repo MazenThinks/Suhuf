@@ -383,17 +383,21 @@ test('the player survives a language switch and comes back paused after a reload
   await expect(page.locator('main [aria-current="true"]')).toHaveCount(1);
 
   await bar(page)
-    .getByRole('button', { name: message('ar', 'Player.pause') })
+    .getByRole('button', { name: message('ar', 'Player.pause'), exact: true })
     .click();
-  await expect(bar(page).getByRole('button', { name: message('ar', 'Player.play') })).toBeVisible();
+  await expect(
+    bar(page).getByRole('button', { name: message('ar', 'Player.play'), exact: true }),
+  ).toBeVisible();
   await page.reload();
   // Saved on this device: shown paused, nothing plays by itself.
   await expect(bar(page)).toContainText(surahTitle('ar', 112));
-  await expect(bar(page).getByRole('button', { name: message('ar', 'Player.play') })).toBeVisible();
+  await expect(
+    bar(page).getByRole('button', { name: message('ar', 'Player.play'), exact: true }),
+  ).toBeVisible();
   await page.waitForTimeout(1000);
   expect((await mediaState(page)).state).not.toBe('playing');
   await bar(page)
-    .getByRole('button', { name: message('ar', 'Player.play') })
+    .getByRole('button', { name: message('ar', 'Player.play'), exact: true })
     .click();
   await expect(page.locator('main [aria-current="true"]')).toHaveCount(1);
   expect((await mediaState(page)).state).toBe('playing');

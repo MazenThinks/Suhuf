@@ -419,8 +419,8 @@ export function PlayerBar({
 }
 
 /**
- * The reciter's photo behind the bar (the owner's seventeenth pass): a faint, cinematic picture in
- * its lower end corner, fading up and toward the start into the bar's own surface (globals.css,
+ * The reciter's photo behind the bar (the owner's seventeenth pass; most of the bar's width and
+ * stronger since the twentieth): a faint, cinematic picture in its lower end corner, fading up and toward the start into the bar's own surface (globals.css,
  * `.player-photo`), under every control and word, so they keep their contrast. Gone while the bar
  * is quiet, and where the reciter has no photo.
  */

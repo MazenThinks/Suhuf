@@ -1177,43 +1177,61 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
 
 /*
  * The reciter's photo behind the player (components/player/player-bar.tsx, PlayerPhoto; the
- * owner's seventeenth pass): in the bar's lower end corner (in the rail's card, the card's), the
- * photo's whole square at 10.5rem, so the face shows below the fields; faint (15% in light, 18%
- * in dark, a little desaturated), fading up and toward the start into the bar's surface, so it
- * reads as a calm presence. The strengths are set so that every word over it keeps 4.5:1 whatever
- * the photo, a white or a black one too (e2e/reciters.spec.ts measures the pixels). Under the
- * bar's content (the bar isolates its own stacking), clipped to its rounded corners. Gone while
- * the bar is quiet.
+ * owner's seventeenth pass, larger and stronger since the twentieth): in the bar's lower end
+ * corner (in the rail's card, the card's), the photo's whole square at 19rem, most of the card, so
+ * the face shows behind the range's fields. At 28%, a little desaturated, it fades up and toward
+ * the start into the bar's surface: the labels at the start sit where it is nearly gone. Under the
+ * bar's content (the bar isolates its own stacking), clipped to its rounded corners. Folded, a
+ * phone's pill shows a strip of it at the same scale, so nothing jumps as it opens. Gone while the
+ * bar is quiet.
+ *
+ * What lies over it is a step stronger, so that every word and icon keeps 4.5:1 and every switch
+ * 3:1 whatever the photo, a white or a black one too (e2e/reciters.spec.ts measures the pixels):
+ * change the strength and these colours together.
  */
 .player-photo {
   position: absolute;
   z-index: -1;
   inset-block-end: 0;
   inset-inline-end: 0;
-  width: min(100%, 10.5rem);
-  height: min(100%, 10.5rem);
+  width: min(100%, 19rem);
+  height: min(100%, 19rem);
   border-radius: inherit;
   background-image: var(--photo);
   background-position: var(--photo-focus, 50% 30%);
   background-size: cover;
-  opacity: 0.15;
-  filter: saturate(0.75);
+  opacity: 0.28;
+  filter: saturate(0.85);
   pointer-events: none;
   mask-image:
-    linear-gradient(to top, #000 55%, transparent), linear-gradient(to left, #000 45%, transparent);
+    linear-gradient(to top, #000 60%, transparent), linear-gradient(to left, #000 60%, transparent);
   mask-composite: intersect;
   transition: opacity 300ms var(--ease-enter);
 }
 [dir='rtl'] .player-photo {
   mask-image:
-    linear-gradient(to top, #000 55%, transparent), linear-gradient(to right, #000 45%, transparent);
+    linear-gradient(to top, #000 60%, transparent), linear-gradient(to right, #000 60%, transparent);
 }
-/* On dark, a white robe behind muted text would take it under 4.5:1: the text a little lighter. */
-[data-theme='dark'] .player-photo {
-  opacity: 0.18;
+:has(> .player-photo):not([data-player-quiet]) {
+  --ink-muted: #403d37;
+  --danger: #7a2116;
 }
-[data-theme='dark'] :has(> .player-photo) {
-  --ink-muted: #b9b4a9;
+[data-theme='dark'] :has(> .player-photo):not([data-player-quiet]) {
+  --ink-muted: #dad5ca;
+  --danger: #f6c9c1;
+}
+.player-photo ~ * [role='switch'] {
+  --ink-faint: #5f5b52;
+}
+[data-theme='dark'] .player-photo ~ * [role='switch'] {
+  --ink-faint: #b5b0a5;
+}
+/* The fields let the face through; a list that opens from one does not. */
+.player-photo ~ * :is(select, input[inputmode='numeric']) {
+  background-color: color-mix(in srgb, var(--paper) 55%, transparent);
+}
+.player-photo ~ * option {
+  background-color: var(--paper);
 }
 [data-player-quiet]:not(:hover, :focus-within) .player-photo {
   opacity: 0;

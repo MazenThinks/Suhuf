@@ -50,6 +50,12 @@ describe("the reciters' photos", () => {
     expect(readFileSync(`${folder}/README.md`, 'utf8')).toContain(`The ${names.size} file names`);
   });
 
+  it('never shows one picture for two reciters', () => {
+    // The same file twice; the same photo cropped or retouched differently needs an eye.
+    const versions = Object.values(entries).map(({ v }) => v);
+    expect(new Set(versions).size).toBe(versions.length);
+  });
+
   it("serves a photo for every file in the folder, each named by a reciter's code or English name", () => {
     const byName = new Map([...names.values()].map(({ code, en }) => [en.toLowerCase(), code]));
     const codes = readdirSync(folder)

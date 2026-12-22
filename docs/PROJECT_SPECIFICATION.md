@@ -106,7 +106,7 @@ Everyone is welcome — Muslims deepening their practice and non-Muslims explori
 
 - Browse all reciters from `mp3quran.net` and `EveryAyah`, de-duplicated and normalized.
 - Reciter card: name (Arabic + transliteration), riwayah (e.g. Hafs an Asim), short bio (optional, owner-written), avatar (optional).
-- *Photos (owner, 2026-12-22, seventeenth to nineteenth passes):* the owner's own photos, one for each reciter they choose, put by hand in a folder of the project under the reciter's code or English name; no photo is fetched from the web. Every readable one is used, low-resolution ones too (170 of 220 reciters). A reciter without one keeps the monogram, never a placeholder picture. What the owner should settle before launch is in the architecture doc (§3). Shown wherever the reciter is listed or chosen, and, faintly, behind the floating player while their recording plays.
+- *Photos (owner, 2026-12-22, seventeenth to twentieth passes):* the owner's own photos, one for each reciter they choose, put by hand in a folder of the project under the reciter's code or English name; no photo is fetched from the web. Every readable one is used, low-resolution ones too (163 of 220 reciters), and no two reciters share a picture. A reciter without one keeps the monogram, never a placeholder picture. What the owner should settle before launch is in the architecture doc (§3). Shown wherever the reciter is listed or chosen, and behind the floating player, large but faint, fading into it, with every word over it still easy to read.
 - Reciter page: available Surahs list, play/queue actions, favorite button.
 - Alphabetical browse + search.
 - "Featured reciters" row on the homepage — manually ordered in content JSON.

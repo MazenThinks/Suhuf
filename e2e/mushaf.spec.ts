@@ -451,8 +451,25 @@ test.describe('two facing pages', () => {
       return rect;
     };
     // One page at a time: each under the one before, in the middle of the window.
-    expect((await box(6)).y).toBeGreaterThanOrEqual((await box(5)).y + (await box(5)).height - 1);
-    expect(Math.round((await box(6)).x + (await box(6)).width / 2)).toBe(720);
+    // (Once the page has settled on the link's place: still for half a second.)
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      const place = () => document.querySelector('[data-page="6"]')?.getBoundingClientRect().y;
+      let last = place();
+      let since = performance.now();
+      while (performance.now() - since < 500) {
+        await new Promise(requestAnimationFrame);
+        if (place() === last) continue;
+        last = place();
+        since = performance.now();
+      }
+    });
+    const [above, below] = await page.evaluate(() =>
+      [5, 6].map((n) => document.querySelector(`[data-page="${n}"]`)?.getBoundingClientRect()),
+    );
+    if (!above || !below) throw new Error('pages 5 and 6 are not shown');
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
+    expect(Math.round(below.x + below.width / 2)).toBe(720);
 
     // The reader's place: the first Ayah under the toolbar stays where it is. (Once the link's page
     // is no longer held in place: until the reader's first key or press, it is.)

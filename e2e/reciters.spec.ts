@@ -297,7 +297,13 @@ test.describe('accessibility', () => {
   }
 });
 
-/** Each line of text in the open player bar and its worst contrast over a photo of one `color`. */
+type Box = [number, number, number, number];
+
+/**
+ * What the player bar shows over a photo of one `color`, each with its worst contrast against the
+ * pixels behind it and the least it needs: every line of text and every icon 4.5:1, every switch
+ * and filled button 3:1 against what is around it (WCAG 2.2, 1.4.11).
+ */
 async function contrastOverPhoto(page: Page, color: string) {
   // Unfolded and at rest: what it measures must be where the screenshot finds it.
   await page.locator('[data-player-docked]').evaluate((bar) =>
@@ -309,11 +315,41 @@ async function contrastOverPhoto(page: Page, color: string) {
     ),
   );
   const lines = await page.evaluate((fill) => {
-    const bar = document.querySelector('[data-player-docked]');
-    const layer = bar?.querySelector<HTMLElement>('[data-player-photo]');
+    const layer = document.querySelector<HTMLElement>('[data-player-docked] [data-player-photo]');
+    // What the photo lies behind: the pill, or the rail's card (not the rail beside it).
+    const bar = layer?.parentElement;
     if (!bar || !layer) throw new Error('no photo in the bar');
     layer.style.setProperty('--photo', `linear-gradient(${fill}, ${fill})`);
-    const found: { text: string; color: string; box: [number, number, number, number] }[] = [];
+    const found: { text: string; color: string; box: Box; least: number }[] = [];
+    // Only what shows: not text for screen readers, nor what is scrolled out or covered.
+    const shows = ({ x, y, width, height }: DOMRect) => {
+      const at = document.elementFromPoint(x + width / 2, y + height / 2);
+      return width >= 3 && height >= 3 && at !== null && bar.contains(at);
+    };
+    const boxOf = ({ x, y, width, height }: DOMRect): Box => [
+      Math.floor(x),
+      Math.floor(y),
+      Math.ceil(width),
+      Math.ceil(height),
+    ];
+    const visible = (el: Element) =>
+      el.checkVisibility({ visibilityProperty: true }) && !el.closest(':disabled');
+    const nameOf = (el: Element) => {
+      const control = el.closest('button, a, label');
+      return control?.getAttribute('aria-label') ?? control?.textContent?.trim() ?? '';
+    };
+    for (const icon of bar.querySelectorAll('svg')) {
+      const rect = icon.getBoundingClientRect();
+      if (!visible(icon) || !shows(rect)) continue;
+      const text = `icon: ${nameOf(icon)}`;
+      found.push({ text, color: getComputedStyle(icon).color, box: boxOf(rect), least: 4.5 });
+    }
+    for (const shape of bar.querySelectorAll('[role="switch"] > span, [data-player-main] button')) {
+      const rect = shape.getBoundingClientRect();
+      const color = getComputedStyle(shape).backgroundColor;
+      if (!visible(shape) || !shows(rect) || !color.startsWith('rgb(')) continue;
+      found.push({ text: `shape: ${nameOf(shape)}`, color, box: boxOf(rect), least: 3 });
+    }
     const texts = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
       const text = texts.currentNode as Text;
@@ -322,15 +358,10 @@ async function contrastOverPhoto(page: Page, color: string) {
         continue;
       const range = document.createRange();
       range.selectNodeContents(text);
-      for (const { x, y, width, height } of range.getClientRects()) {
-        // Only what shows: not text for screen readers, nor what is scrolled out or covered.
-        const at = document.elementFromPoint(x + width / 2, y + height / 2);
-        if (width < 3 || height < 3 || !at || !bar.contains(at)) continue;
-        found.push({
-          text: text.data.trim(),
-          color: getComputedStyle(parent).color,
-          box: [Math.floor(x), Math.floor(y), Math.ceil(width), Math.ceil(height)],
-        });
+      for (const rect of range.getClientRects()) {
+        if (!shows(rect)) continue;
+        const { color } = getComputedStyle(parent);
+        found.push({ text: text.data.trim(), color, box: boxOf(rect), least: 4.5 });
       }
     }
     return found;
@@ -355,16 +386,26 @@ async function contrastOverPhoto(page: Page, color: string) {
           const v = (rgb[i] ?? 0) / 255;
           return sum + weight * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         }, 0);
-      return lines.map(({ text, color, box }) => {
+      return lines.map(({ text, color, box: [x, y, width, height], least }) => {
         const ink = luminance((color.match(/[\d.]+/g) ?? []).map(Number));
-        const { data } = canvas.getImageData(...box);
+        // A filled shape is read against what lies just above and below it.
+        const areas: Box[] =
+          least === 3
+            ? [
+                [x, y - 3, width, 1],
+                [x, y + height + 2, width, 1],
+              ]
+            : [[x, y, width, height]];
         let contrast = 21;
-        for (let i = 0; i < data.length; i += 4) {
-          const paper = luminance(data.subarray(i, i + 3));
-          const ratio = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
-          contrast = Math.min(contrast, ratio);
+        for (const area of areas) {
+          const { data } = canvas.getImageData(...area);
+          for (let i = 0; i < data.length; i += 4) {
+            const paper = luminance(data.subarray(i, i + 3));
+            const ratio = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+            contrast = Math.min(contrast, ratio);
+          }
         }
-        return { text, contrast: Math.round(contrast * 100) / 100 };
+        return { text, least, contrast: Math.round(contrast * 100) / 100 };
       });
     },
     { shot, lines },
@@ -436,10 +477,7 @@ test.describe('photos', () => {
     expect(problems).toEqual([]);
   });
 
-  for (const [colorScheme, opacity] of [
-    ['light', '0.15'],
-    ['dark', '0.18'],
-  ] as const) {
+  for (const colorScheme of ['light', 'dark'] as const) {
     test(`the chosen reciter's photo fades into the player bar, under its controls (${colorScheme})`, async ({
       page,
       context,
@@ -464,7 +502,9 @@ test.describe('photos', () => {
       });
       expect(style.image).toContain(PHOTO);
       expect(style).toMatchObject({ z: '-1', events: 'none' });
-      await expect(layer).toHaveCSS('opacity', opacity);
+      await expect(layer).toHaveCSS('opacity', '0.28');
+      // Most of the card's width (the owner's twentieth pass).
+      expect((await layer.boundingBox())?.width).toBe(304);
       // Every control over it is still what a press reaches.
       for (const control of await moreControls(page).getByRole('button').all()) {
         if (!(await control.isVisible())) continue;
@@ -495,7 +535,7 @@ test.describe('photos', () => {
     ['dark', 'en'],
     ['dark', 'ar'],
   ] as const) {
-    test(`every word over the photo keeps 4.5:1, whatever the photo (${locale}, ${colorScheme})`, async ({
+    test(`every word and icon over the photo keeps 4.5:1, every switch 3:1, whatever the photo (${locale}, ${colorScheme})`, async ({
       page,
       context,
     }) => {
@@ -512,23 +552,40 @@ test.describe('photos', () => {
       await picker.getByRole('option', { name: new RegExp(name) }).click();
       await playSurah(page, 112, locale);
       const more = await openPlayer(page, locale);
-      for (const toggle of await more.getByRole('switch').all()) await toggle.click();
-      // The rail's card, then the phone's pill.
+      // Paused, so that nothing moves between reading where each thing is and the picture of it.
+      const bar = page.locator('[data-player-docked]');
+      await bar.getByRole('button', { name: message(locale, 'Player.pause'), exact: true }).click();
+      // One switch on (with its count), the other off.
+      await more.getByRole('switch').first().click();
+      const measure = async (where: string, least: number) => {
+        for (const color of ['white', 'black']) {
+          const found = await contrastOverPhoto(page, color);
+          expect(found.length, where).toBeGreaterThanOrEqual(least);
+          expect(
+            found.filter((one) => one.contrast < one.least),
+            `${where}, a ${color} photo`,
+          ).toEqual([]);
+        }
+      };
+      // The rail's card, then the phone's pill: as they open, and with a number that can't be.
       for (const [width, height] of [
         [1440, 900],
         [390, 844],
       ] as const) {
         await page.setViewportSize({ width, height });
         await openPlayer(page, locale);
-        for (const color of ['white', 'black']) {
-          const lines = await contrastOverPhoto(page, color);
-          expect(lines.length).toBeGreaterThan(10);
-          expect(
-            lines.filter((line) => line.contrast < 4.5),
-            `${width}px, a ${color} photo`,
-          ).toEqual([]);
-        }
+        await measure(`${width}px`, 20);
+        const from = more.locator('input[inputmode="numeric"]').first();
+        await from.fill('99');
+        await expect(more.locator('.text-danger')).toBeVisible();
+        await measure(`${width}px, an error`, 20);
+        await from.fill('1');
       }
+      // The pill folded (playing, it would go quiet and the photo with it).
+      await page.locator('body').click({ position: { x: 5, y: 90 } });
+      await expect(bar).not.toHaveAttribute('data-player-expanded');
+      await expect(bar.locator('[data-player-photo]')).toHaveCSS('opacity', '0.28');
+      await measure('390px, folded', 4);
     });
   }
 
@@ -544,7 +601,7 @@ test.describe('photos', () => {
     await picker.getByRole('option', { name: new RegExp(reciter(withPhoto).en) }).click();
     const layer = page.locator('[data-player-docked] > [data-player-photo]');
     await expect(layer).toHaveCount(1);
-    await expect(layer).toHaveCSS('opacity', '0.15');
+    await expect(layer).toHaveCSS('opacity', '0.28');
     const [pill, photo] = await Promise.all([
       page.locator('[data-player-docked]').boundingBox(),
       layer.boundingBox(),
