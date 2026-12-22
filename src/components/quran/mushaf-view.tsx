@@ -107,6 +107,7 @@ export function MushafPageView({
         id={bismillahId(segment.surah)}
         text={segment.bismillah}
         current={isCurrent(segment.surah, 0)}
+        band={mode === 'flow' ? 'inline' : 'block'}
       />
     );
   const head = (segment: MushafSegment) => (
@@ -303,14 +304,10 @@ function FlowText({
               <span
                 id={ayahId(segment.surah, number)}
                 aria-current={isCurrent ? 'true' : undefined}
-                className={cx(
-                  'scroll-mt-40 scroll-mb-24 rounded-control box-decoration-clone',
-                  'transition-[background-color,box-shadow] duration-200 ease-enter',
-                  isCurrent &&
-                    'relative -z-1 bg-accent-soft shadow-[0_0_0_0.12em_var(--accent-soft)]',
-                )}
+                data-band="inline"
+                className="scroll-mt-40 scroll-mb-24"
               >
-                <span className={isCurrent ? 'relative' : undefined}>
+                <span>
                   <span lang={locale} className="sr-only">
                     {t('ayahNumber', { number })}{' '}
                   </span>
@@ -341,6 +338,20 @@ function FlowText({
       </p>
     </div>
   );
+}
+
+/** The smallest `--focus-fit` tried: below it the sizes' floors (20px, 14px) hold anyway. */
+const FIT_FLOOR = 0.4;
+
+/**
+ * Marks which ends of One Ayah's area have more text beyond them (`data-more-above`,
+ * `data-more-below`), where the area fades out instead of showing a scrollbar (globals.css).
+ */
+function edges(area: HTMLElement) {
+  const above = area.scrollTop > 1;
+  const below = area.scrollTop + area.clientHeight < area.scrollHeight - 1;
+  area.toggleAttribute('data-more-above', above);
+  area.toggleAttribute('data-more-below', below);
 }
 
 /**
@@ -403,21 +414,51 @@ export function AyahFocus({
   const t = useTranslations('Quran');
   const tStates = useTranslations('States');
   const locale = useLocale();
-  // An Ayah taller than its area scrolls there: the area (a group named for the Ayah) then takes
-  // focus from the keyboard, so the up and down arrows and the Page keys scroll it.
+  // The Ayah fits its area whole (the owner's sixteenth pass): it has the wider room of
+  // `.focus-area` (globals.css), and an Ayah still too long for it is set smaller, just enough
+  // (`--focus-fit`, the largest scale at which it fits, found by halving; the Quran text no
+  // smaller than 20px, the translation than 14px). Only one that doesn't fit even then (the
+  // longest Ayahs on a phone) scrolls in its area, which then takes focus from the keyboard, so
+  // the up and down arrows and the Page keys scroll it. Fitted again when the area or the Ayah
+  // changes size (the window, a note above or below it) and when a font arrives.
   const area = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new Ayah (its area is new) is measured again.
+  const translated = translation?.text;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new Ayah or its translation (its area is new) is fitted again.
   useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
-    const measure = () => setOverflowing(element.scrollHeight > element.clientHeight + 1);
-    const observer = new ResizeObserver(measure);
+    const fits = () => element.scrollHeight <= element.clientHeight + 1;
+    const scale = (value: number) => element.style.setProperty('--focus-fit', String(value));
+    const settle = () => {
+      scale(1);
+      if (!fits()) {
+        let low = FIT_FLOOR;
+        let high = 1;
+        for (let step = 0; step < 7; step++) {
+          const middle = (low + high) / 2;
+          scale(middle);
+          if (fits()) low = middle;
+          else high = middle;
+        }
+        scale(low);
+      }
+      setOverflowing(!fits());
+      edges(element);
+    };
+    // The area's size, and the Ayah's own (a note under it, a translation arriving); a change the
+    // fitting itself makes is reported once more, and fitting again gives the same size.
+    const observer = new ResizeObserver(settle);
     observer.observe(element);
-    if (element.firstElementChild) observer.observe(element.firstElementChild);
-    measure();
-    return () => observer.disconnect();
-  }, [surah, ayah]);
+    const block = element.querySelector(`#${ayahId(surah, ayah)}`);
+    if (block) observer.observe(block);
+    settle();
+    document.fonts?.addEventListener('loadingdone', settle);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', settle);
+    };
+  }, [surah, ayah, text, translated]);
   return (
     <div
       data-focus-view
@@ -449,7 +490,9 @@ export function AyahFocus({
         role="group"
         aria-label={t('focus.textRegion')}
         tabIndex={overflowing ? 0 : undefined}
-        className="mt-2 min-h-0 flex-1 animate-ayah-in overflow-y-auto overscroll-contain rounded-control"
+        data-overflowing={overflowing ? '' : undefined}
+        onScroll={(event) => edges(event.currentTarget)}
+        className="focus-area mt-2 min-h-0 flex-1 animate-ayah-in overflow-y-auto overscroll-contain rounded-control"
       >
         {/* Centred while it fits; from its beginning, scrolling, once it doesn't. */}
         <div className="flex min-h-full flex-col justify-center py-4">
@@ -472,7 +515,7 @@ export function AyahFocus({
               <p
                 lang="ar"
                 dir="rtl"
-                className="quran-text [--quran-size:calc(var(--quran-user-size,1.6rem)*1.25)] md:[--quran-size:calc(var(--quran-user-size,2rem)*1.25)]"
+                className="quran-text [--quran-size:max(1.25rem,var(--quran-user-size,1.6rem)*1.25*var(--focus-fit,1))] md:[--quran-size:max(1.25rem,var(--quran-user-size,2rem)*1.25*var(--focus-fit,1))]"
               >
                 <AyahText text={text} />{' '}
                 <span aria-hidden="true" className="ayah-end whitespace-nowrap">
@@ -484,7 +527,7 @@ export function AyahFocus({
               <p
                 lang={translation.lang}
                 dir={translation.dir}
-                className="mx-auto mt-4 max-w-prose text-translation text-ink-muted"
+                className="focus-translation mx-auto mt-4 max-w-[40rem] text-translation text-ink-muted"
               >
                 {translation.text}
               </p>

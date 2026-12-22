@@ -31,6 +31,38 @@ export async function savePreferences(context: BrowserContext, state: Record<str
 export const toolbar = (page: Page, locale: 'en' | 'ar' = 'en') =>
   page.getByRole('region', { name: message(locale, 'Reader.toolbar') });
 
+export type DisplayMode = 'lines' | 'flow' | 'focus';
+
+/** The toolbar's "Reading settings" button. */
+export const settingsButton = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  toolbar(page, locale).getByRole('button', { name: message(locale, 'Reader.settings') });
+
+/**
+ * Opens the reading settings (they hold the display mode since the owner's sixteenth pass) and
+ * returns the panel, once its contents (loaded on demand) are there.
+ */
+export async function openSettings(page: Page, locale: 'en' | 'ar' = 'en') {
+  const button = settingsButton(page, locale);
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  const panel = page.locator(`#${await button.getAttribute('aria-controls')}`);
+  await expect(panel.getByRole('radio').first()).toBeVisible();
+  return panel;
+}
+
+/** A display mode's radio in the reading settings (open them first). */
+export const modeRadio = (page: Page, mode: DisplayMode, locale: 'en' | 'ar' = 'en') =>
+  page.getByRole('radio', { name: message(locale, `Quran.display.${mode}`), exact: true });
+
+/** Chooses a display mode as a reader does: in the reading settings, with a click (which closes them). */
+export async function chooseMode(page: Page, mode: DisplayMode, locale: 'en' | 'ar' = 'en') {
+  const panel = await openSettings(page, locale);
+  await panel
+    .locator('label')
+    .filter({ has: modeRadio(page, mode, locale) })
+    .click();
+  await expect(settingsButton(page, locale)).toHaveAttribute('aria-expanded', 'false');
+}
+
 /** A number as the site writes it: Eastern Arabic digits in Arabic. */
 export const digits = (n: number, locale: 'en' | 'ar' = 'en') =>
   new Intl.NumberFormat(locale === 'ar' ? 'ar-u-nu-arab' : 'en-u-nu-latn').format(n);

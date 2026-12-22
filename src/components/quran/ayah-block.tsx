@@ -8,13 +8,13 @@ import { mushafNumber } from '@/lib/format';
 
 export type AyahTranslation = { text: string; lang: string; dir: 'ltr' | 'rtl' };
 
-/** The current Ayah: a soft band and a gilt line on the inline-start edge. Nothing moves or resizes. */
-export function bandClasses(current: boolean) {
-  return cx(
-    'border-s-2 transition-colors duration-200 ease-enter',
-    current ? 'border-gilt bg-accent-soft' : 'border-transparent',
-  );
-}
+/**
+ * How the Ayah being recited is marked (globals.css, "The Ayah being recited"; the owner's
+ * sixteenth pass): `block`, Ayah per line's soft card with a gilt line where the Arabic begins;
+ * `inline`, Mushaf flow's stroke behind each line of the words; false, nothing (One Ayah, where
+ * the Ayah is alone on screen). Nothing moves or resizes when it changes.
+ */
+export type Band = 'block' | 'inline' | false;
 
 /**
  * One Ayah in the reader (design system §5). `text` is rendered exactly as given:
@@ -41,7 +41,8 @@ export function AyahBlock({
     <li
       id={id}
       aria-current={current ? 'true' : undefined}
-      className={cx('group relative scroll-mt-40 scroll-mb-24 px-4 py-4', bandClasses(current))}
+      data-band="block"
+      className="group relative scroll-mt-40 scroll-mb-24 px-4 py-4"
     >
       <span className="sr-only">{t('ayahNumber', { number })}</span>
       <p lang="ar" dir="rtl" className="quran-text">
@@ -90,23 +91,31 @@ export function AyahBlock({
 export function BismillahHeading({
   text,
   current = false,
-  band = true,
+  band = 'block',
   id,
 }: {
   text: string;
   current?: boolean;
-  /** The band marks it while recited; One Ayah has none (it is alone on screen). */
-  band?: boolean;
+  /** How it is marked while recited: as the Ayahs around it are (Band). */
+  band?: Band;
   id?: string;
 }) {
   return (
     <div
       id={id}
       aria-current={current ? 'true' : undefined}
-      className={cx('scroll-mt-40 scroll-mb-24 px-4 py-2', bandClasses(current && band))}
+      data-band={band === 'block' ? 'block' : undefined}
+      className="relative scroll-mt-40 scroll-mb-24 px-4 py-2"
     >
-      <p lang="ar" dir="rtl" className="quran-text text-center">
-        {text}
+      <p lang="ar" dir="rtl" className="quran-text isolate text-center">
+        {band === 'inline' ? (
+          // The stroke behind its words, as Mushaf flow marks an Ayah's.
+          <span data-band="inline">
+            <span>{text}</span>
+          </span>
+        ) : (
+          text
+        )}
       </p>
     </div>
   );

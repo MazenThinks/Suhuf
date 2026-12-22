@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
+import { chooseMode, modeRadio, openSettings, settingsButton } from './helpers';
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -122,7 +123,7 @@ test.describe('golden journey: open a Surah, switch translation, copy an Ayah', 
       await hydrated(page, READER_READY);
       // The Mushaf opens at the Surah's title; one Ayah per line brings the translation.
       await expect(page.locator('#surah-67')).toBeInViewport();
-      await option(page, message(locale, 'Quran.display.lines')).click();
+      await chooseMode(page, 'lines', locale);
       await expect(page.locator('#ayah-67-1')).toContainText('[test] en.sahih 67:1');
 
       const settings = page.getByRole('button', { name: message(locale, 'Reader.settings') });
@@ -171,8 +172,11 @@ test.describe('the Mushaf', () => {
     await nav.getByRole('link', { name: message('en', 'Header.quran') }).click();
     await expect(page).toHaveURL('/en/quran/');
     await hydrated(page, READER_READY);
-    await expect(page.getByRole('radio', { name: 'Mushaf flow' })).toBeChecked();
     await expect(page.locator('[data-reader-view="flow"]')).toBeVisible();
+    // The reading settings say so.
+    await openSettings(page);
+    await expect(modeRadio(page, 'flow')).toBeChecked();
+    await settingsButton(page).click();
     // Page 1 first: Al-Fatiha's title and its Ayahs.
     await expect(page.locator('[data-page]').first()).toHaveAttribute('id', 'page-1');
     await expect(page.locator('#surah-1')).toBeInViewport();
@@ -522,7 +526,8 @@ test.describe('reader', () => {
     expect(Math.abs(middle(box) - middle(view))).toBeLessThan(40);
     // The only Ayah on screen: no band behind it.
     await expect(ayah).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(ayah.locator('[class*="bg-accent-soft"]')).toHaveCount(0);
+    await expect(ayah.locator('[data-band]')).toHaveCount(0);
+    await expect(ayah).not.toHaveAttribute('data-band');
   });
 
   test('the translation switch, in Ayah per line and One Ayah, is remembered', async ({ page }) => {
@@ -533,7 +538,7 @@ test.describe('reader', () => {
     const toggle = page.getByRole('button', { name: 'Show the translation' });
     // Mushaf flow is the Arabic text alone: no switch.
     await expect(toggle).toHaveCount(0);
-    await option(page, 'Ayah per line').click();
+    await chooseMode(page, 'lines');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#ayah-67-1')).toContainText('[test] en.sahih 67:1');
     await toggle.click();
@@ -547,7 +552,7 @@ test.describe('reader', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#ayah-67-1')).toContainText(shown(67, 1));
     await expect(page.locator('#ayah-67-1')).not.toContainText('[test]');
-    await option(page, 'One Ayah').click();
+    await chooseMode(page, 'focus');
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await toggle.click();
     await expect(page.locator('main')).toContainText(/\[test\] en\.sahih 67:\d+/);
@@ -560,11 +565,13 @@ test.describe('reader', () => {
     await mockAlQuranCloud(page);
     await page.goto('/en/quran/67/');
     await hydrated(page, READER_READY);
-    await option(page, 'Ayah per line').click();
+    await chooseMode(page, 'lines');
     await expect(page.locator('[data-reader-view="lines"]')).toBeVisible();
     await page.reload();
     await expect(page.locator('[data-reader-view="lines"]')).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Ayah per line' })).toBeChecked();
+    await openSettings(page);
+    await expect(modeRadio(page, 'lines')).toBeChecked();
+    await settingsButton(page).click();
     await page.goto('/en/quran/68/');
     await expect(page.locator('[data-reader-view="lines"]')).toBeVisible();
 
@@ -896,9 +903,11 @@ test.describe('the tashkeel, as the browser draws it', () => {
               word.setAttribute('data-face-check', span.id.slice(5));
             }
           }
-          document
-            .getElementById(`bismillah-${surah}`)
-            ?.setAttribute('data-face-check', 'bismillah');
+          // The Bismillah heading's text, also within its band's spans in Mushaf flow.
+          const bismillah = document.getElementById(`bismillah-${surah}`);
+          for (const node of bismillah ? [bismillah, ...bismillah.querySelectorAll('*')] : []) {
+            node.setAttribute('data-face-check', 'bismillah');
+          }
           return spans.map((span) => {
             const p = span.closest('p') as Element;
             return [getComputedStyle(p).direction, getComputedStyle(p).unicodeBidi].join(' ');
@@ -958,7 +967,7 @@ test.describe('accessibility and console', () => {
 
         await page.goto(`/${locale}/quran/67/`);
         await hydrated(page, READER_READY);
-        await option(page, message(locale, 'Quran.display.lines')).click();
+        await chooseMode(page, 'lines', locale);
         await expect(page.locator('#ayah-67-1')).toContainText('[test] en.sahih 67:1');
         await expectNoAxeViolations(page);
         await page.getByRole('button', { name: message(locale, 'Reader.settings') }).click();

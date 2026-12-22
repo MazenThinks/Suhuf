@@ -17,7 +17,11 @@ import { useShallow } from 'zustand/react/shallow';
 import { headerForJump } from '@/components/header-on-scroll';
 import { useLibraryStatus, useToggleBookmark } from '@/components/library/use-library';
 import { type AyahAction, QuranCredits } from '@/components/quran/ayah-block';
-import { type AyahDisplayMode, AyahDisplaySwitch } from '@/components/quran/ayah-view';
+import {
+  type AyahDisplayMode,
+  AyahDisplaySwitch,
+  type ChosenBy,
+} from '@/components/quran/ayah-view';
 import { Button, IconButton } from '@/components/ui/button';
 import { Hint } from '@/components/ui/hint';
 import { Notice } from '@/components/ui/notice';
@@ -29,6 +33,7 @@ import { cx } from '@/lib/cx';
 import { ayahCountOf, type Place, unitBounds } from '@/lib/divisions';
 import { focusInPlace, ownsArrowKeys } from '@/lib/focus';
 import { formatNumber, surahName } from '@/lib/format';
+import { createGlide } from '@/lib/glide';
 import { bookmarkKey } from '@/lib/library/model';
 import {
   ayahId,
@@ -298,6 +303,9 @@ export function MushafReader({
   const anchor = useRef<{ id: string; top: number } | null>(null);
   // While a jump holds its target in place (below), the target wins.
   const holding = useRef(false);
+  // The page's own slide to the Ayah being recited (lib/glide; the owner's sixteenth pass).
+  const [glide] = useState(createGlide);
+  useEffect(() => glide.stop, [glide]);
   /** The scroll position last seen, to tell the reader going up from the reader's own moves. */
   const lastY = useRef(0);
   const keepPlace = useCallback(() => {
@@ -325,9 +333,10 @@ export function MushafReader({
     const delta = element.getBoundingClientRect().top - kept.top;
     if (Math.abs(delta) < 1) return;
     window.scrollBy({ top: delta, behavior: 'instant' });
-    // Our own correction, not the reader going up.
+    // Our own correction, not the reader going up, and a slide under way carries on from here.
     lastY.current = window.scrollY;
-  }, []);
+    glide.rebase();
+  }, [glide]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs after each change of the window.
   useLayoutEffect(() => {
     putBack();
@@ -479,6 +488,8 @@ export function MushafReader({
   useEffect(() => {
     if (!hydrated || !jump) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // A jump is the reader's own move: a slide toward the recited Ayah gives way.
+    glide.stop();
     const bring = (smooth: boolean) => {
       // One Ayah shows the target in its view, with the page at its top (above).
       if (mode === 'focus') return window.scrollTo({ top: 0, behavior: 'instant' });
@@ -520,7 +531,7 @@ export function MushafReader({
     const timer = window.setTimeout(done, 10_000);
     for (const type of interactions) window.addEventListener(type, done, { passive: true });
     return stop;
-  }, [hydrated, jump, mode, keepPlace]);
+  }, [hydrated, jump, mode, keepPlace, glide]);
 
   // Pages above the first one are added only once the reader goes up (scrolls up, or tries to):
   // added at once, they would scroll the site's header away, move the toolbar under a first click
@@ -618,8 +629,17 @@ export function MushafReader({
     return () => observer.disconnect();
   }, [hydrated, mode, range, pagesVersion, edgeError, upward]);
 
+  // The reader's place as the reading settings opened (they hold the display mode since the
+  // owner's sixteenth pass). The panel is part of the sticky toolbar: open, it covers the text the
+  // reader was at, and what is under it can change (a page joining above as the page settles), so a
+  // mode picked there goes to the place the reader left, unless they scroll the text meanwhile.
+  const settingsPlace = useRef<Place | null>(null);
   const changeMode = (next: AyahDisplayMode) => {
-    const place = mode === 'focus' ? focusPlace : readingPlace(viewRef.current, below());
+    const place =
+      mode === 'focus'
+        ? focusPlace
+        : (settingsPlace.current ?? readingPlace(viewRef.current, below()));
+    if (settingsPlace.current) settingsPlace.current = place;
     if (place) {
       setPosition(place);
       update({ ayahDisplay: next });
@@ -686,15 +706,23 @@ export function MushafReader({
   // around the middle keeps Mushaf flow calm: Ayahs that begin on the same line or the next one
   // move nothing, and the page slides once the recitation has gone further. An Ayah taller than
   // most of the area shows from its beginning instead. An Ayah beyond the window brings its page.
+  // Since the owner's sixteenth pass the page glides there (lib/glide: setting off and arriving
+  // gently, in about a second), measuring the Ayah again every frame, so text that moves on the
+  // way is followed; a new Ayah mid-way turns the slide without a jolt.
+  const slideTo = useCallback(
+    (element: HTMLElement) =>
+      glide.to(() => (element.isConnected ? toCenter(element, below()).delta : null)),
+    [glide, below],
+  );
   const centerOn = useCallback(
-    (element: HTMLElement, behavior: ScrollBehavior) => {
-      const { delta, settled } = toCenter(element, below());
-      if (!settled) window.scrollBy({ top: delta, behavior });
+    (element: HTMLElement) => {
+      if (!toCenter(element, below()).settled) slideTo(element);
     },
-    [below],
+    [below, slideTo],
   );
   const followed = useRef<string | null>(null);
   useEffect(() => {
+    if (mode === 'focus') glide.stop();
     if (!hydrated || mode === 'focus' || !current || !currentId) return;
     if (followed.current === currentId) return;
     followed.current = currentId;
@@ -704,13 +732,13 @@ export function MushafReader({
     }
     if (!following || reduceMotion) return;
     const element = document.getElementById(currentId);
-    if (element) centerOn(element, 'smooth');
+    if (element) centerOn(element);
     else
       goTo(
         { kind: 'ayah', surah: current.surah, ayah: Math.max(1, current.ayah) },
         { smooth: true, block: 'center' },
       );
-  }, [hydrated, mode, current, currentId, following, reduceMotion, goTo, centerOn]);
+  }, [hydrated, mode, current, currentId, following, reduceMotion, goTo, centerOn, glide]);
 
   const [currentInView, setCurrentInView] = useState(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new mode or window renders new elements.
@@ -805,8 +833,9 @@ export function MushafReader({
     const element = currentId ? document.getElementById(currentId) : null;
     if (element) {
       // Centered exactly (no dead zone): the reader asked for it.
-      const { delta } = toCenter(element, below());
-      window.scrollBy({ top: delta, behavior: reduceMotion ? 'instant' : 'smooth' });
+      if (reduceMotion)
+        window.scrollBy({ top: toCenter(element, below()).delta, behavior: 'instant' });
+      else slideTo(element);
     } else if (current) {
       goTo(
         { kind: 'ayah', surah: current.surah, ayah: Math.max(1, current.ayah) },
@@ -1020,6 +1049,38 @@ export function MushafReader({
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsButtonId = `${id}-settings-button`;
+  // The display mode, from the reading settings (the owner's sixteenth pass). Clicked, the settings
+  // close in the same change, so the new mode opens at the reader's place under the toolbar, not
+  // under the open panel; chosen with the arrow keys, which move from mode to mode, they stay open.
+  // The mode already shown, clicked, only closes them.
+  const pickMode = (next: AyahDisplayMode, by: ChosenBy) => {
+    if (by === 'pointer') setSettingsOpen(false);
+    if (next !== mode) changeMode(next);
+  };
+  const toggleSettings = () => {
+    if (!settingsOpen && mode !== 'focus') {
+      settingsPlace.current = readingPlace(viewRef.current, below());
+    }
+    setSettingsOpen((open) => !open);
+  };
+  useEffect(() => {
+    if (!settingsOpen) {
+      settingsPlace.current = null;
+      return;
+    }
+    // The reader scrolling the text with the settings open (not the panel itself): their place is
+    // wherever they stop.
+    const forget = (event: Event) => {
+      if (event.target instanceof Node && toolbarRef.current?.contains(event.target)) return;
+      settingsPlace.current = null;
+    };
+    window.addEventListener('wheel', forget, { passive: true });
+    window.addEventListener('touchmove', forget, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', forget);
+      window.removeEventListener('touchmove', forget);
+    };
+  }, [settingsOpen]);
   useEffect(() => {
     if (!settingsOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -1069,86 +1130,74 @@ export function MushafReader({
         aria-label={t('toolbar')}
         className="follows-header sticky top-(--header-shown) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-1.5 sm:-mx-6 sm:px-6"
       >
-        {/* Three zones: Surahs at the start (below 900px), the reading controls centred, the focus
-            switch at the end (Ayah per line). Nothing
-            changes size with the mode (the translation switch keeps its place, hidden where no
-            translation shows), so the bar never shifts. The row is the container the display
-            switch measures to show its labels. */}
-        <div className="@container">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-            <div className="flex justify-start">
-              {/* From 900px the Surahs float along the window's start edge instead (the owner's
-                  thirteenth pass: QuranWorkspace's SurahsDock). */}
-              <PanelToggle panel="surahs" className="md:hidden" />
-            </div>
-            <div className="flex items-center gap-1">
-              <AyahDisplaySwitch value={mode} onChange={changeMode} />
+        {/* Settings first (the owner's sixteenth pass): at rest the bar holds only the reading
+            settings, centred, and after them the switches that belong to the mode shown; the
+            display mode and everything else are in the settings. Three zones: the Surahs at the
+            start (below 900px), the settings in the middle, the mode's switches at the end. The
+            settings button never moves: a mode's switches appear or go after it. */}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+          <div className="flex justify-start">
+            {/* From 900px the Surahs float along the window's start edge instead (the owner's
+                thirteenth pass: QuranWorkspace's SurahsDock). */}
+            <PanelToggle panel="surahs" className="md:hidden" />
+          </div>
+          <IconButton
+            size="sm"
+            id={settingsButtonId}
+            label={t('settings')}
+            aria-expanded={settingsOpen}
+            aria-controls={`${id}-settings`}
+            onClick={toggleSettings}
+            onPointerEnter={() => void loadSettings()}
+            onFocus={() => void loadSettings()}
+            className={cx('aria-expanded:bg-paper-sunken aria-expanded:text-accent', NARROWEST)}
+            icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+          />
+          {/* Mushaf flow: two facing pages, from 1280px (narrower, there is no room for them, so
+              no switch; the owner's fifteenth pass). Ayah per line: the translation and the focus
+              on the current Ayah (the thirteenth pass). One Ayah: the translation. Before the
+              saved mode is known the page shows Mushaf flow's, unless the first paint already
+              marked another mode. */}
+          <div className="flex justify-start gap-1">
+            {mode === 'flow' ? (
+              <IconButton
+                size="sm"
+                label={t('spread')}
+                aria-pressed={hydrated && spreadChosen}
+                onClick={() => update({ mushafSpread: !spreadChosen })}
+                className={cx(
+                  'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                  NARROWEST,
+                  'max-[80rem]:hidden [html[data-ayah-display]_&]:hidden',
+                )}
+                icon={<BookOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+              />
+            ) : (
               <IconButton
                 size="sm"
                 label={t('showTranslation')}
                 aria-pressed={translating}
                 onClick={toggleTranslation}
-                className={cx(
-                  'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
-                  NARROWEST,
-                  mode === 'flow' && 'invisible',
-                )}
+                className={cx('aria-pressed:bg-paper-sunken aria-pressed:text-accent', NARROWEST)}
                 icon={<Languages aria-hidden="true" strokeWidth={1.5} className="size-5" />}
               />
+            )}
+            {mode === 'lines' && (
               <IconButton
                 size="sm"
-                id={settingsButtonId}
-                label={t('settings')}
-                aria-expanded={settingsOpen}
-                aria-controls={`${id}-settings`}
-                onClick={() => setSettingsOpen((open) => !open)}
-                onPointerEnter={() => void loadSettings()}
-                onFocus={() => void loadSettings()}
-                className={cx('aria-expanded:bg-paper-sunken aria-expanded:text-accent', NARROWEST)}
-                icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+                label={t('focusBlur')}
+                aria-pressed={hydrated && focusBlur}
+                onClick={() => update({ focusBlur: !focusBlur })}
+                className={cx('aria-pressed:bg-paper-sunken aria-pressed:text-accent', NARROWEST)}
+                icon={<ScanText aria-hidden="true" strokeWidth={1.5} className="size-5" />}
               />
-            </div>
-            {/* The end zone balances the start, so the controls stay centred whatever shows here.
-                Playback is the floating bar's alone (the owner's eleventh pass). At the start of the
-                zone, beside the other view controls, one switch for the mode shown: in Ayah per
-                line, the focus switch (the owner's thirteenth pass); in Mushaf flow, from 1280px,
-                the two-page spread (the owner's fifteenth pass; narrower, there is no room for it,
-                so no switch). Elsewhere the place stays, hidden (as the translation switch), so
-                nothing moves. */}
-            <div className="flex justify-start">
-              {mode === 'flow' ? (
-                <IconButton
-                  size="sm"
-                  label={t('spread')}
-                  aria-pressed={hydrated && spreadChosen}
-                  onClick={() => update({ mushafSpread: !spreadChosen })}
-                  className={cx(
-                    'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
-                    NARROWEST,
-                    'max-[80rem]:invisible',
-                  )}
-                  icon={<BookOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-                />
-              ) : (
-                <IconButton
-                  size="sm"
-                  label={t('focusBlur')}
-                  aria-pressed={hydrated && focusBlur}
-                  onClick={() => update({ focusBlur: !focusBlur })}
-                  className={cx(
-                    'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
-                    NARROWEST,
-                    mode !== 'lines' && 'invisible',
-                  )}
-                  icon={<ScanText aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-                />
-              )}
-            </div>
+            )}
           </div>
         </div>
         <div id={`${id}-settings`} hidden={!settingsOpen} className="max-h-[60vh] overflow-y-auto">
           {settingsOpen && (
             <ReaderSettings
+              display={<AyahDisplaySwitch value={mode} onChange={pickMode} showLegend />}
               surahName={nameOf(placeSurah, locale)}
               ayahCount={ayahCountOf(placeSurah)}
               onGoTo={(ayah) => {

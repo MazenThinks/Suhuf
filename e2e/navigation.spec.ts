@@ -3,12 +3,17 @@ import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
   bar,
+  chooseMode,
+  type DisplayMode,
   hydrated,
   mediaState,
   message,
+  modeRadio,
+  openSettings,
   playerTitle,
   playSurah,
   savePreferences,
+  settingsButton,
   toolbar,
 } from './helpers';
 import { mockSources } from './mock-sources';
@@ -17,8 +22,8 @@ import { mockSources } from './mock-sources';
  * Getting around while reading (design system §4, Navigation; §5, Quran workspace and player bar):
  * the header is pinned to the top of the window and steps aside while the reader scrolls down
  * (eleventh pass); the reader's toolbar and the Surahs column stick below it; the column sits against the window's edge; its button says what it opens (the reciter
- * is chosen in the player bar, ninth pass); the toolbar never shifts between
- * display modes; the volume is in the player bar, which recedes into a quiet strip while a
+ * is chosen in the player bar, ninth pass); at rest the toolbar holds only the
+ * reading settings and the mode's own switches (sixteenth pass), the settings never moving; the volume is in the player bar, which recedes into a quiet strip while a
  * recitation plays; in One Ayah the arrow keys step; a Surah's heading is quiet (no Listen strip).
  */
 
@@ -219,26 +224,51 @@ test.describe('wide screens', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the toolbar keeps its size and place in every display mode', async ({ page, context }) => {
+  test("at rest the toolbar holds the reading settings and the mode's own switches; the settings never move", async ({
+    page,
+    context,
+  }) => {
     await savePreferences(context, { translation: null });
-    for (const width of [1920, 1440, 1280, 768, 390]) {
+    const own: Record<DisplayMode, string[]> = {
+      flow: ['Two facing pages'],
+      lines: ['Show the translation', 'Focus on the current Ayah'],
+      focus: ['Show the translation'],
+    };
+    for (const width of [1920, 1440, 1280, 1200, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/en/quran/67/');
       await hydrated(page);
-      const places: string[] = [];
-      for (const mode of ['Ayah per line', 'One Ayah', 'Mushaf flow']) {
-        await toolbar(page).getByRole('radio', { name: mode }).check({ force: true });
-        await expect(toolbar(page).getByRole('radio', { name: mode })).toBeChecked();
-        const parts = toolbar(page).locator('fieldset, button');
-        const boxes = await parts.evaluateAll((elements) =>
-          elements.map((e) => {
-            const b = e.getBoundingClientRect();
-            return `${Math.round(b.x)}:${Math.round(b.width)}x${Math.round(b.height)}`;
-          }),
-        );
-        places.push(boxes.join(' '));
+      const places = new Set<string>();
+      const heights = new Set<number>();
+      for (const mode of ['lines', 'focus', 'flow'] as const) {
+        await chooseMode(page, mode);
+        // The display switch is in the settings, closed again by the click: none on the bar.
+        await expect(toolbar(page).getByRole('radio')).toHaveCount(0);
+        const names = await toolbar(page)
+          .getByRole('button')
+          .evaluateAll((buttons) =>
+            buttons
+              .filter((b) => b.checkVisibility())
+              .map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim()),
+          );
+        const switches = mode === 'flow' && width < 1280 ? [] : own[mode];
+        expect(names, `${mode} at ${width}px`).toEqual([
+          ...(width < 900 ? ['Surahs'] : []),
+          'Reading settings',
+          ...switches,
+        ]);
+        // Where the settings button is in the bar (the bar itself rises as the header steps
+        // aside, as the page scrolls: both measured in one frame).
+        const { x, y, height } = await settingsButton(page).evaluate((button) => {
+          const own = button.getBoundingClientRect();
+          const bar = (button.closest('section') as HTMLElement).getBoundingClientRect();
+          return { x: own.x, y: own.y - bar.y, height: bar.height };
+        });
+        places.add(`${Math.round(x)},${Math.round(y)}`);
+        heights.add(Math.round(height));
       }
-      expect(new Set(places).size, `at ${width}px`).toBe(1);
+      expect([...places], `at ${width}px`).toHaveLength(1);
+      expect([...heights], `at ${width}px`).toHaveLength(1);
     }
   });
 });
@@ -285,30 +315,25 @@ test.describe('One Ayah', () => {
       await page.keyboard.press(forward);
       await expect(page.locator('main').getByText(position(3))).toBeVisible();
 
-      // A mode clicked with the mouse lets go of its radio: the next arrow steps, the mode stays.
-      type Mode = 'lines' | 'flow' | 'focus';
-      const label = (mode: Mode) =>
-        toolbar(page, locale)
-          .locator('label')
-          .filter({ hasText: new RegExp(`^${message(locale, `Quran.display.${mode}`)}$`) });
-      const radio = (mode: Mode) =>
-        toolbar(page, locale).getByRole('radio', {
-          name: message(locale, `Quran.display.${mode}`),
-        });
-      await label('lines').click();
-      await expect(radio('lines')).toBeChecked();
-      await label('focus').click();
-      await expect(radio('focus')).toBeChecked();
-      await expect(radio('focus')).not.toBeFocused();
+      // A mode clicked in the reading settings closes them: the next arrow steps, the mode stays.
+      await chooseMode(page, 'lines', locale);
+      await expect(page.locator('[data-reader-view="lines"]')).toHaveCount(1);
+      await chooseMode(page, 'focus', locale);
+      await expect(page.locator('[data-reader-view="focus"]')).toHaveCount(1);
       const before = page.url();
       await page.keyboard.press(forward);
       await expect(page).not.toHaveURL(before);
-      await expect(radio('focus')).toBeChecked();
-      // Chosen from the keyboard, focus stays on the switch, and its arrows are its own.
-      await radio('focus').focus();
+      await expect(page.locator('[data-reader-view="focus"]')).toHaveCount(1);
+      // Chosen from the keyboard, the settings stay open, focus stays on the switch, and its
+      // arrows are its own.
+      await openSettings(page, locale);
+      await expect(modeRadio(page, 'focus', locale)).toBeChecked();
+      await modeRadio(page, 'focus', locale).focus();
       await page.keyboard.press('ArrowUp');
-      await expect(radio('flow')).toBeChecked();
-      await expect(radio('flow')).toBeFocused();
+      await expect(modeRadio(page, 'flow', locale)).toBeChecked();
+      await expect(modeRadio(page, 'flow', locale)).toBeFocused();
+      await expect(settingsButton(page, locale)).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('[data-reader-view="flow"]')).toHaveCount(1);
     });
   }
 
@@ -393,7 +418,7 @@ test.describe('One Ayah', () => {
 test.describe("reading focus (the owner's thirteenth pass)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('One Ayah fills the window: a long Ayah scrolls inside its area, nothing around it moves', async ({
+  test('One Ayah fills the window: a long Ayah fits whole, set a little smaller, nothing around it moves', async ({
     page,
     context,
   }) => {
@@ -409,6 +434,11 @@ test.describe("reading focus (the owner's thirteenth pass)", () => {
     const next = page.getByRole('button', { name: message('en', 'Quran.focus.next') });
     const previous = page.getByRole('button', { name: message('en', 'Quran.focus.previous') });
     const region = page.getByRole('group', { name: message('en', 'Quran.focus.textRegion') });
+    const size = () =>
+      region
+        .locator('[id^="ayah-"] p.quran-text')
+        .evaluate((p) => Number.parseFloat(getComputedStyle(p).fontSize));
+    const whole = () => region.evaluate((e) => e.scrollHeight <= e.clientHeight + 1);
     // Down to the window's bottom: from 900px no bar below it (the player is a rail at the edge).
     const frame = await box(view);
     expect(Math.round(frame.y + frame.height)).toBe(900);
@@ -417,19 +447,141 @@ test.describe("reading focus (the owner's thirteenth pass)", () => {
         .map((b) => `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.height)}`)
         .join(' ');
     const before = await places();
-    // A short Ayah fits: its area is no scroll stop.
+    // A short Ayah fits at One Ayah's size: its area is no scroll stop.
     await expect(region).not.toHaveAttribute('tabindex');
+    expect(await size()).toBe(40);
+    // The Ayah has more room than the column around it (the sixteenth pass).
+    expect((await box(region)).width).toBeGreaterThan(frame.width);
     await next.click();
     await expect(position(282)).toBeVisible();
     expect(await places()).toBe(before);
     expect(await box(view)).toEqual(frame);
-    // The longest scrolls inside its area, which the keyboard reaches.
-    await expect(region).toHaveAttribute('tabindex', '0');
-    expect(await region.evaluate((e) => e.scrollHeight > e.clientHeight + 1)).toBe(true);
+    // The longest is whole on screen, set smaller just enough (never under 20px): no scrollbar,
+    // no scroll stop, nothing faded.
+    await expect.poll(whole).toBe(true);
+    await expect(region).not.toHaveAttribute('tabindex');
+    const fitted = await size();
+    expect(fitted).toBeLessThan(40);
+    expect(fitted).toBeGreaterThanOrEqual(20);
+    await expect(region).not.toHaveAttribute('data-more-below');
     expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0);
     await next.click();
     await expect(position(283)).toBeVisible();
     expect(await places()).toBe(before);
+    await previous.click();
+    await expect(position(282)).toBeVisible();
+
+    // Where even 20px can't hold it (a short window), it scrolls in its area with no scrollbar
+    // drawn: the keyboard reaches it, and it fades out at the end with more beyond.
+    await page.setViewportSize({ width: 1440, height: 640 });
+    await expect.poll(whole).toBe(false);
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await expect(region).toHaveAttribute('data-more-below', '');
+    await expect(region).not.toHaveAttribute('data-more-above');
+    expect(await region.evaluate((e) => getComputedStyle(e).scrollbarWidth)).toBe('none');
+    expect(await region.evaluate((e) => (e as HTMLElement).offsetWidth - e.clientWidth)).toBe(0);
+    await expect
+      .poll(() => region.evaluate((e) => getComputedStyle(e, '::after').opacity))
+      .toBe('1');
+    await region.evaluate((e) => e.scrollTo({ top: e.scrollHeight, behavior: 'instant' }));
+    await expect(region).not.toHaveAttribute('data-more-below');
+    await expect(region).toHaveAttribute('data-more-above', '');
+  });
+
+  for (const [locale, colorScheme] of [
+    ['en', 'light'],
+    ['ar', 'dark'],
+  ] as const) {
+    test(`(${locale}, ${colorScheme}) Ayah per line marks the recited Ayah with a soft card and a gilt line at its right`, async ({
+      page,
+      context,
+    }) => {
+      const problems = watchConsole(page);
+      await mockSources(context);
+      await page.emulateMedia({ colorScheme });
+      await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+      await page.goto(`/${locale}/quran/112/`);
+      await hydrated(page);
+      await playSurah(page, 112, locale);
+      const recited = page.locator('main li[aria-current="true"]');
+      await expect(recited).toHaveCount(1, { timeout: 10_000 });
+      const look = () =>
+        recited.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const line = getComputedStyle(element, '::after');
+          const root = getComputedStyle(document.documentElement);
+          const box = element.getBoundingClientRect();
+          const probe = document.createElement('i');
+          document.body.append(probe);
+          const rgb = (color: string) => {
+            probe.style.color = color;
+            return getComputedStyle(probe).color;
+          };
+          const [soft, gilt] = [
+            rgb(root.getPropertyValue('--accent-soft')),
+            rgb(root.getPropertyValue('--gilt')),
+          ];
+          probe.remove();
+          return {
+            card: style.backgroundColor === soft,
+            rounded: Number.parseFloat(style.borderTopLeftRadius) >= 8,
+            // No line along the interface's start side any more.
+            edge: style.borderInlineStartWidth,
+            line: line.backgroundColor === gilt && line.opacity === '1',
+            // Inside the card's right edge, where the Arabic begins, in both languages.
+            right: Math.round(Number.parseFloat(line.right)),
+            inset: Number.parseFloat(line.top) > 8 && Number.parseFloat(line.bottom) > 8,
+            width: Math.round(box.width),
+          };
+        });
+      // (Polled: the card fades in.)
+      await expect
+        .poll(async () => {
+          const { card, line } = await look();
+          return card && line;
+        })
+        .toBe(true);
+      const drawn = await look();
+      expect(drawn).toMatchObject({
+        card: true,
+        rounded: true,
+        edge: '0px',
+        right: 5,
+        inset: true,
+      });
+      // An Ayah not recited: no card, no line.
+      const other = page.locator('main li[id^="ayah-"]:not([aria-current])').first();
+      await expect(other).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      expect(await other.evaluate((e) => getComputedStyle(e, '::after').opacity)).toBe('0');
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test("scrollbars, site-wide: thin, in the theme's faint ink on a clear track", async ({
+    page,
+  }) => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/en/reciters/');
+      const bars = await page.evaluate(() => {
+        const root = getComputedStyle(document.documentElement);
+        const probe = document.createElement('i');
+        document.body.append(probe);
+        probe.style.color = root.getPropertyValue('--ink-faint');
+        const faint = getComputedStyle(probe).color;
+        probe.remove();
+        const list = document.querySelector('main') ?? document.body;
+        return {
+          color: root.scrollbarColor,
+          faint,
+          width: [document.documentElement, document.body, list].map(
+            (e) => getComputedStyle(e).scrollbarWidth,
+          ),
+        };
+      });
+      expect(bars.color, colorScheme).toBe(`${bars.faint} rgba(0, 0, 0, 0)`);
+      expect(bars.width).toEqual(['thin', 'thin', 'thin']);
+    }
   });
 
   test('Ayah per line: quiet rules between the Ayahs; the focus switch blurs the Ayahs around the one recited', async ({

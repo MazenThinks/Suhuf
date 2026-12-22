@@ -75,10 +75,8 @@ export function AyahDisplayPreview({ surahs }: { surahs: PreviewSurah[] }) {
 
       <div className="sticky top-0 z-20 -mx-4 mt-4 border-b border-rule bg-paper px-4 py-2 sm:-mx-6 sm:px-6">
         <div className="flex max-w-reading flex-col gap-2">
-          {/* The switch shows its labels by the width of its container, as in the toolbar. */}
-          <div className="@container">
-            <AyahDisplaySwitch value={mode} onChange={setMode} />
-          </div>
+          {/* The switch as the reading settings show it (the owner's sixteenth pass). */}
+          <AyahDisplaySwitch value={mode} onChange={(next) => setMode(next)} />
           <fieldset className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <legend className="sr-only">{t('simulator')}</legend>
             <label className="inline-flex items-center gap-2 text-sm">

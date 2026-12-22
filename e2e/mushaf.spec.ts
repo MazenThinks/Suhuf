@@ -3,6 +3,7 @@ import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
   bar,
+  chooseMode,
   hydrated,
   mediaState,
   message,
@@ -61,7 +62,7 @@ test.describe('Mushaf pages', () => {
 
     // Mushaf flow: no box (2026-12-18): a quiet line over each page, its number and its divisions,
     // and the page's text in a frame of hairlines (the owner's fifteenth pass), with nothing behind.
-    await page.getByRole('radio', { name: 'Mushaf flow' }).check({ force: true });
+    await chooseMode(page, 'flow');
     await expect(page.locator('[data-reader-view="flow"]')).toBeVisible();
     await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Page 42');
     await expect(sheet).toContainText("Juz' 3 · Hizb 5");
@@ -95,7 +96,7 @@ test.describe('Mushaf pages', () => {
     // The jump set the header as it lands (gone, on the way down), so the Ayah stops where it
     // always did below the toolbar: 2:254, which begins above it, isn't taken for the place.
     await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
-    await page.getByRole('radio', { name: 'One Ayah' }).check({ force: true });
+    await chooseMode(page, 'focus');
     await expect(page.locator('main')).toContainText('Ayah 255 of 286 · Page 42');
     expect(problems).toEqual([]);
   });
@@ -282,16 +283,19 @@ test.describe('Mushaf pages', () => {
     await page.goto('/en/quran/2/');
     await hydrated(page);
     await playSurah(page, 2);
-    // The band: each line of the Ayah's box and its 0.12em shadow, all inside the inner ring.
+    // The band: a stroke behind each line of the words (the sixteenth pass), its 0.2em shadow
+    // included, all inside the inner ring.
     const room = (id: string) =>
       page.evaluate((id) => {
         const disc = document.querySelector('[data-page="2"] .opening-medallion-disc');
-        const element = document.getElementById(id);
+        const element = document.querySelector(
+          `#${id}[data-band="inline"], #${id} [data-band="inline"]`,
+        );
         if (!disc || !element) return -1;
         const box = disc.getBoundingClientRect();
         const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
         const radius = parseFloat(getComputedStyle(disc, '::before').width) / 2 - 5;
-        const shadow = parseFloat(getComputedStyle(element).fontSize) * 0.12;
+        const shadow = parseFloat(getComputedStyle(element).fontSize) * 0.2;
         let reach = 0;
         for (const r of element.getClientRects()) {
           for (const [a, b] of [
@@ -305,14 +309,43 @@ test.describe('Mushaf pages', () => {
         }
         return radius - reach;
       }, id);
+    const stroke = (id: string) =>
+      page.evaluate((id) => {
+        const element = document.querySelector<HTMLElement>(
+          `#${id}[data-band="inline"], #${id} [data-band="inline"]`,
+        );
+        const text = element?.closest('p');
+        if (!element || !text) return null;
+        const style = getComputedStyle(element);
+        const size = parseFloat(getComputedStyle(text).fontSize);
+        const lines = [...element.getClientRects()].map((r) => r.height);
+        return {
+          background: style.backgroundColor,
+          radius: parseFloat(style.borderTopLeftRadius),
+          // The tallest line's stroke, its shadow included, for the text's 2.2em line.
+          height: (Math.max(...lines) + 2 * 0.2 * parseFloat(style.fontSize)) / size,
+          lines: lines.length,
+        };
+      }, id);
+    const soft = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--accent-soft').trim(),
+    );
+    expect(soft).toBe('#e3eeec');
     for (const id of ['bismillah-2', 'ayah-2-2', 'ayah-2-4']) {
       const recited = page.locator(`#${id}[aria-current="true"]`);
       await expect(recited).toHaveCount(1, { timeout: 10_000 });
       expect(await room(id)).toBeGreaterThan(0);
+      // Rounded strokes that stand apart, line by line, never one block across the lines.
+      await expect.poll(async () => (await stroke(id))?.background).toBe('rgb(227, 238, 236)');
+      const drawn = await stroke(id);
+      expect(drawn?.radius ?? 0).toBeGreaterThan(8);
+      expect(drawn?.height ?? 9).toBeLessThan(2.2);
     }
-    // The Bismillah's band is as wide as its words, not the page's.
+    // Ayah 4 runs over two lines: two strokes.
+    expect((await stroke('ayah-2-4'))?.lines).toBe(2);
+    // The Bismillah's is as wide as its words, not the page's.
     const [band, disc] = await Promise.all([
-      page.locator('#bismillah-2').boundingBox(),
+      page.locator('#bismillah-2 [data-band="inline"]').boundingBox(),
       page.locator('[data-page="2"] .opening-medallion-disc').boundingBox(),
     ]);
     expect(band?.width ?? 0).toBeLessThan((disc?.width ?? 0) * 0.6);
@@ -547,7 +580,7 @@ test.describe('two facing pages', () => {
     expect(right.y).toBe(left.y);
     expect(right.x).toBeGreaterThan(left.x);
     // Ayah per line has one column, whatever was chosen for the flow.
-    await toolbar(page).getByRole('radio', { name: 'Ayah per line' }).check({ force: true });
+    await chooseMode(page, 'lines');
     await expect(page.locator('html')).toHaveAttribute('data-ayah-display', 'lines');
     await expect(toolbar(page).getByRole('button', { name: 'Two facing pages' })).toHaveCount(0);
     expect(problems).toEqual([]);

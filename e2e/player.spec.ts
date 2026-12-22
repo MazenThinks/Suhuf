@@ -443,7 +443,7 @@ test('the page follows the recitation until the reader scrolls away, then offers
 });
 
 for (const display of ['lines', 'flow'] as const) {
-  test(`(${display}) the Ayah being recited slides to the middle; a scroll by hand stops it at once`, async ({
+  test(`(${display}) the Ayah being recited glides to the middle; a scroll by hand stops it at once`, async ({
     page,
     context,
   }) => {
@@ -451,10 +451,57 @@ for (const display of ['lines', 'flow'] as const) {
     await savePreferences(context, { translation: null, ayahDisplay: display });
     await page.goto('/en/quran/2/');
     await hydrated(page);
+    // The scroll offset at every frame, to see how the page moves.
+    await page.evaluate(() => {
+      const trace: [number, number][] = [];
+      (window as unknown as { scrollTrace: typeof trace }).scrollTrace = trace;
+      const tick = (time: number) => {
+        trace.push([time, window.scrollY]);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
     await playSurah(page, 2);
     await expect
       .poll(async () => (await highlights(page)).includes('ayah-2-8'), { timeout: 15_000 })
       .toBe(true);
+    // Each move is a calm glide (lib/glide; the owner's sixteenth pass): it eases in and out over
+    // about a second, never a jump or a quick swipe. (A move: frames that scroll, with pauses of
+    // at most 100ms.)
+    const moves = await page.evaluate(() => {
+      const trace = (window as unknown as { scrollTrace: [number, number][] }).scrollTrace;
+      const found: { ms: number; distance: number; largest: number }[] = [];
+      let move: { start: number; end: number; from: number; to: number; largest: number } | null =
+        null;
+      const close = () => {
+        if (move)
+          found.push({
+            ms: move.end - move.start,
+            distance: Math.abs(move.to - move.from),
+            largest: move.largest,
+          });
+      };
+      for (let i = 1; i < trace.length; i++) {
+        const [time, y] = trace[i] as [number, number];
+        const step = y - (trace[i - 1] as [number, number])[1];
+        if (step !== 0) {
+          if (!move) move = { start: time, end: time, from: y - step, to: y, largest: 0 };
+          move.end = time;
+          move.to = y;
+          move.largest = Math.max(move.largest, Math.abs(step));
+        } else if (move && time - move.end > 100) {
+          close();
+          move = null;
+        }
+      }
+      close();
+      return found.filter((m) => m.distance > 120);
+    });
+    expect(moves.length).toBeGreaterThan(0);
+    for (const move of moves) {
+      expect(move.ms, JSON.stringify(move)).toBeGreaterThan(500);
+      expect(move.largest, JSON.stringify(move)).toBeLessThan(move.distance / 4);
+    }
     // How far the recited Ayah's middle is from the middle of the reading area (between the
     // toolbar and the floating player; from 900px the player is a rail along the end edge, and the
     // area reaches the window's bottom), and the calm zone around it where nothing moves.
@@ -475,11 +522,16 @@ for (const display of ['lines', 'flow'] as const) {
           calm: Math.max(48, (bottom - top) * 0.12),
         };
       });
+    // (Sampled often: the test's Ayahs last a second each, as long as a glide, and samples a
+    // second apart could each land just as the next Ayah sets off.)
     await expect
-      .poll(async () => {
-        const { offset, calm } = await reading();
-        return offset <= calm + 4;
-      })
+      .poll(
+        async () => {
+          const { offset, calm } = await reading();
+          return offset <= calm + 4;
+        },
+        { intervals: [50], timeout: 10_000 },
+      )
       .toBe(true);
 
     // A turn of the wheel: the page stops sliding at once, and offers the way back.
@@ -509,11 +561,16 @@ for (const display of ['lines', 'flow'] as const) {
     // Back: the Ayah at the middle again, and the page follows once more.
     await back.click();
     await expect(back).toBeHidden();
+    // (Sampled often: the test's Ayahs last a second each, as long as a glide, and samples a
+    // second apart could each land just as the next Ayah sets off.)
     await expect
-      .poll(async () => {
-        const { offset, calm } = await reading();
-        return offset <= calm + 4;
-      })
+      .poll(
+        async () => {
+          const { offset, calm } = await reading();
+          return offset <= calm + 4;
+        },
+        { intervals: [50], timeout: 10_000 },
+      )
       .toBe(true);
   });
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented';
@@ -20,15 +20,18 @@ function defaultQuranSize(): number {
 const fieldClasses = 'h-10 rounded-control border border-rule bg-paper-raised px-3 text-ink';
 
 /**
- * The reader's settings panel: translation, Quran typeface and size (saved on this device), and a
- * jump to an Ayah. The reciter is chosen in the workspace's Reciters panel. Rendered only while
- * open, in the browser.
+ * The reader's settings panel: the display mode (since the owner's sixteenth pass, when it left the
+ * toolbar), translation, Quran typeface and size (saved on this device), and a jump to an Ayah. The
+ * reciter is chosen in the player. Rendered only while open, in the browser.
  */
 export function ReaderSettings({
+  display,
   surahName,
   ayahCount,
   onGoTo,
 }: {
+  /** The display switch, given by the reader, which changes the mode (and keeps the place). */
+  display: ReactNode;
   /** The Surah the reader is in ("Go to Ayah" moves within it), in the interface language. */
   surahName: string;
   ayahCount: number;
@@ -63,6 +66,8 @@ export function ReaderSettings({
 
   return (
     <div className="grid gap-x-6 gap-y-5 py-4 sm:grid-cols-2">
+      <div className="sm:col-span-2">{display}</div>
+
       <div className="sm:col-span-2">
         <label htmlFor={`${id}-translation`} className="block text-sm font-semibold">
           {t('translationLabel')}

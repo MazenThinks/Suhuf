@@ -161,6 +161,76 @@
 }
 
 /*
+ * The Ayah being recited (design system §5; refined in the owner's sixteenth pass), in the reader's
+ * accent at its softest (--accent-soft), fading in and out over 200ms. Nothing moves or resizes.
+ *
+ * Ayah per line (`data-band="block"`, also the Bismillah heading): a soft card, its corners
+ * rounded, with a short gilt line inside its right edge, where the Arabic begins, in both
+ * languages (as the rule between Ayahs is), in place of the edge-to-edge band with its line on
+ * the interface's start side.
+ *
+ * Mushaf flow (`data-band="inline"`, also the Bismillah heading there and inside the opening
+ * medallion): a stroke behind each line of the Ayah's words, rounded at its ends, in place of the
+ * box whose lines ran together into one block. The stroke is the Ayah's own inline box, made
+ * shorter than the face's tall glyph box: the outer element is set at --stroke of the text's size
+ * (an inline box's background covers its own font's height, whatever its content's), and its one
+ * child sets the words back at their size, so nothing in the text changes. The lines' strokes
+ * stand apart, each shorter than the text's 2.2em line, so the band never reaches the medallion's
+ * ring, and in none of the three faces does it reach the marks of the lines around it (measured;
+ * the full glyph box did, in Amiri Quran and Scheherazade New). It is also drawn beneath all the
+ * paragraph's text (z-index -1 in the isolated paragraph; the other Ayahs, positioned, paint above
+ * it too), so a tall mark never disappears under it. It stays beneath until it has faded out (the
+ * z-index changes at the end of the fade). The end-of-Ayah sign takes the accent.
+ */
+[data-band] {
+  transition:
+    background-color 200ms var(--ease-enter),
+    box-shadow 200ms var(--ease-enter);
+}
+[data-band][aria-current='true'] {
+  background-color: var(--accent-soft);
+}
+[data-band='block'] {
+  border-radius: var(--radius-sheet);
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0.875rem;
+    right: 0.3125rem;
+    width: 2px;
+    border-radius: 1px;
+    background-color: var(--gilt);
+    opacity: 0;
+    transition: opacity 200ms var(--ease-enter);
+  }
+  &[aria-current='true']::after {
+    opacity: 1;
+  }
+}
+[data-band='inline'] {
+  --stroke: 0.66;
+  position: relative;
+  font-size: calc(var(--stroke) * 1em);
+  border-radius: 0.6em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    background-color 200ms var(--ease-enter),
+    box-shadow 200ms var(--ease-enter),
+    z-index 200ms step-end;
+  transition-behavior: allow-discrete;
+  & > * {
+    font-size: calc(100% / var(--stroke));
+  }
+}
+:is([data-band='inline'][aria-current='true'], [aria-current='true'] > p > [data-band='inline']) {
+  z-index: -1;
+  background-color: var(--accent-soft);
+  box-shadow: 0 0 0 0.2em var(--accent-soft);
+  transition-duration: 200ms, 200ms, 0s;
+}
+
+/*
  * Ayah per line's focus (the owner's thirteenth pass; a switch in the toolbar, saved): the Ayahs
  * around the active one (the one recited while the page follows it, else the one at the middle of
  * the reading area, marked data-active by the reader) are softly blurred and dimmed, so the eye
@@ -169,7 +239,7 @@
  * every Ayah stays in the page, selectable and read by screen readers as before.
  */
 [data-reader-view='lines'] :is(li[id^='ayah-'], [id^='bismillah-']) {
-  transition-property: color, background-color, border-color, filter, opacity;
+  transition-property: color, background-color, filter, opacity;
   transition-duration: 300ms;
   transition-timing-function: var(--ease-enter);
 }
@@ -655,7 +725,8 @@ html[data-quran-font='amiri'] {
  * which the circle's diameter (--medallion-d) clears with room to spare on both pages, measured
  * word by word (e2e/mushaf.spec.ts). Where the text reflows, there is no circle. The area is at
  * least the circle's height, the text centred in it, so the circle meets neither the title above
- * nor the flourish below. The Bismillah's band, while it is recited, is as wide as its words.
+ * nor the flourish below. The Bismillah, while it is recited, is marked as the Ayahs are: a stroke
+ * behind its words ("The Ayah being recited").
  */
 .opening-medallion {
   container: opening-medallion / inline-size;
@@ -689,12 +760,6 @@ html[data-quran-font='amiri'] {
         inset 0 0 0 5px color-mix(in oklab, var(--gilt) 60%, transparent);
       outline: 1.5px dotted color-mix(in oklab, var(--gilt) 75%, transparent);
       outline-offset: 4px;
-    }
-    & [id^='bismillah-'] {
-      width: fit-content;
-      margin-inline: auto;
-      padding: 0 0.75rem;
-      border-radius: var(--radius-control);
     }
   }
 }
@@ -751,6 +816,68 @@ html[data-quran-font='amiri'] {
   }
   html[dir='ltr'][data-mushaf-spread]:not([data-ayah-display]) .mushaf-pages > * {
     direction: ltr;
+  }
+}
+
+/*
+ * One Ayah's text area (components/quran/mushaf-view.tsx's AyahFocus; the owner's sixteenth pass:
+ * long Ayahs whole, without a scrollbar). From 900px it reaches beyond the reading column, centred
+ * with it in the window, up to 56rem and clear of what floats at the window's edges (the Surahs'
+ * handle, the player's rail); with the Surahs docked as a column (from 1440px) it stays within the
+ * column's track between them. The Ayah's place, its actions and the step buttons keep the
+ * column's width, so nothing around the Ayah moves. The text is set smaller only for an Ayah that
+ * still doesn't fit (`--focus-fit`, found by the view): the Quran text in its size (mushaf-view),
+ * the translation here, at its line height, on a measure of its own.
+ */
+@media (width >= 56.25rem) {
+  .focus-area {
+    --focus-room: min(56rem, 100vw - 11rem);
+    margin-inline: min(0px, (100% - var(--focus-room)) / 2);
+  }
+}
+@media (width >= 90rem) {
+  html:not([data-surahs-panel='closed']) .focus-area {
+    --focus-room: min(56rem, 100vw - 49rem);
+  }
+}
+.focus-area .focus-translation {
+  font-size: max(0.875rem, var(--text-translation) * var(--focus-fit, 1));
+}
+/*
+ * An Ayah that doesn't fit even at the smallest sizes (the longest, with a long translation, or on
+ * a phone) scrolls in its area with no scrollbar drawn: the area fades into the paper at an end
+ * with more beyond it, over 2.5rem (two sticky veils, which take no room and leave the area's
+ * focus ring whole), and takes focus from the keyboard (mushaf-view.tsx).
+ */
+.focus-area {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  &::before,
+  &::after {
+    content: '';
+    position: sticky;
+    z-index: 1;
+    display: block;
+    height: 2.5rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms var(--ease-enter);
+  }
+  &::before {
+    top: 0;
+    margin-bottom: -2.5rem;
+    background: linear-gradient(var(--paper), transparent);
+  }
+  &::after {
+    bottom: 0;
+    margin-top: -2.5rem;
+    background: linear-gradient(transparent, var(--paper));
+  }
+  &[data-more-above]::before,
+  &[data-more-below]::after {
+    opacity: 1;
   }
 }
 
@@ -825,6 +952,10 @@ html[data-quran-font='amiri'] {
   }
   .opening-frame::before {
     box-shadow: none;
+  }
+  /* The Ayah being recited, whose band the page's colour would erase: outlined in Highlight. */
+  :is([data-band][aria-current='true'], [aria-current='true'] > p > [data-band='inline']) {
+    outline: 2px solid Highlight;
   }
 }
 
@@ -951,6 +1082,43 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   ::selection {
     background-color: var(--accent-soft);
     color: var(--ink);
+  }
+
+  /*
+   * Scrollbars (design system §4; the owner's sixteenth pass): thin, on no track of their own, the
+   * thumb in the theme's faint ink (about 3:1 against the paper), so they read as part of the page
+   * in light and dark. The standard properties (Chrome, Edge, Firefox) set the colour on the page,
+   * which every scrolling element inherits. Safari draws its own from the -webkit- rules below
+   * (the thumb in the muted ink under the pointer), which the others ignore once the standard ones
+   * are set. Forced colours keep the system's.
+   */
+  :root {
+    scrollbar-color: var(--ink-faint) transparent;
+  }
+  * {
+    scrollbar-width: thin;
+  }
+  ::-webkit-scrollbar {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+    background-color: var(--ink-faint);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ink-muted);
+  }
+  @media (forced-colors: active) {
+    :root {
+      scrollbar-color: auto;
+    }
   }
 }
 

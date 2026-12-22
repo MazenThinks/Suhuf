@@ -3,6 +3,7 @@ import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
   bar,
+  chooseMode,
   hydrated,
   message,
   reciterDropdown,
@@ -141,10 +142,10 @@ test.describe('wide screens', () => {
     // The Mushaf page, then the Ayahs one per line: at the window's middle with the Surahs column
     // and without it.
     for (const [mode, selector] of [
-      ['Mushaf flow', '[data-page]'],
-      ['Ayah per line', '#ayah-67-1'],
+      ['flow', '[data-page]'],
+      ['lines', '#ayah-67-1'],
     ] as const) {
-      await page.getByRole('radio', { name: mode }).check({ force: true });
+      await chooseMode(page, mode);
       await expect(surahs(page)).toBeVisible();
       expect(await middle(selector), `${mode}, the Surahs`).toBe(720);
       await surahsToggle.click();
@@ -507,7 +508,7 @@ test.describe('phones and tablets', () => {
   });
 
   for (const mode of ['flow', 'lines'] as const) {
-    test(`the toolbar keeps one row on a 320px phone (${mode}, with the translation switch in lines)`, async ({
+    test(`the toolbar keeps one row on a 320px phone (${mode}, with its own switches)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 320, height: 700 });
@@ -517,6 +518,9 @@ test.describe('phones and tablets', () => {
       const toolbar = page.getByRole('region', { name: message('ar', 'Reader.toolbar') });
       await expect(
         toolbar.getByRole('button', { name: message('ar', 'Reader.showTranslation') }),
+      ).toHaveCount(mode === 'lines' ? 1 : 0);
+      await expect(
+        toolbar.getByRole('button', { name: message('ar', 'Reader.focusBlur') }),
       ).toHaveCount(mode === 'lines' ? 1 : 0);
       const box = await toolbar.boundingBox();
       expect(box?.height ?? 0).toBeLessThan(70);

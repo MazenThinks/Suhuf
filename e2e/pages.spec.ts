@@ -12,13 +12,15 @@ const SIGN_TOKEN = /^[ۖ-ۜ۞۩]+$/;
 /**
  * The three Quran faces: Scheherazade New is the default, DigitalKhatt New Madina and Amiri Quran
  * the alternatives.
- * `bandAyah`: an Al-Mulk Ayah whose Mushaf-flow band, without the layering, would cover ink at
- * phone width. Amiri's glyph box (2.45em) is taller than the 2.2 line height, so every Ayah would;
+ * `bandAyah`: an Al-Mulk Ayah whose Mushaf-flow band, drawn as it was before the sixteenth pass
+ * (the face's whole glyph box, painted in the normal order), would cover ink at phone width.
+ * Amiri's glyph box (2.45em) is taller than the 2.2 line height, so every Ayah would;
  * Scheherazade's (2.04em) is not, so only its rare deep tails and tall stacks reach the band's
- * 0.12em shadow (Ayahs 23 and 29). Madina's band covers no ink in any Ayah even without the
- * layering (measured): with the browser's 0.1em space its shadow reached across into the next
- * word, but the face's extra word spacing (globals.css) leaves room. Its test checks the band as
- * built only (`layeringShows: false`); the other two show that the check can see the defect.
+ * shadow (Ayahs 23 and 29). Madina's covers no ink in any Ayah (measured): with the browser's 0.1em
+ * space its shadow reached across into the next word, but the face's extra word spacing
+ * (globals.css) leaves room. Its test checks the band as built only (`layeringShows: false`); the
+ * other two show that the check can see the defect. The band as built, a stroke shorter than the
+ * line (the sixteenth pass) and painted beneath the text, covers no ink in any of the three.
  */
 const QURAN_FACES = [
   { name: 'Scheherazade New', quranFont: 'scheherazade', bandAyah: 23, layeringShows: true },
@@ -361,9 +363,10 @@ test.describe('/design review page', () => {
         test(`${face.name}, Mushaf flow in ${colorScheme}: the highlight covers no mark on the lines around it`, async ({
           browser,
         }) => {
-          // Each line of the band (content box plus a 0.12em shadow) reaches into the lines around
-          // it, so painted in the normal order it would cover kasras, tails and tall marks there.
-          // Compare the flow with the highlight against the same flow with it made transparent.
+          // A band as tall as the face's glyph box (and its shadow) reaches into the lines around
+          // it, so painted in the normal order it would cover kasras, tails and tall marks there;
+          // the stroke is shorter and painted beneath the text. Compare the flow with the
+          // highlight against the same flow with it made transparent.
           const n = face.bandAyah;
           const context = await browser.newContext({
             viewport: { width: 390, height: 844 },
@@ -401,10 +404,12 @@ test.describe('/design review page', () => {
           const asBuilt = await hiddenInk();
           expect(asBuilt.ink).toBeGreaterThan(5000);
           expect(asBuilt.hidden).toBe(0);
-          // The check can see the defect: with the layering undone, it finds covered ink.
+          // The check can see the defect: with the band as tall as the glyph box and the layering
+          // undone (every Ayah's, since a positioned neighbour paints over the band too), it finds
+          // covered ink. (The stroke alone, layering undone, covers none: measured.)
           if (face.layeringShows) {
             await page.addStyleTag({
-              content: `#ayah-67-${n},#ayah-67-${n}>span{position:static!important;z-index:auto!important}`,
+              content: `[data-band]{position:static!important;z-index:auto!important}#ayah-67-${n}{--stroke:1!important}`,
             });
             expect((await hiddenInk()).hidden).toBeGreaterThan(0);
           }

@@ -106,48 +106,60 @@ export function AyahView({
 const modeIcons = { lines: Rows3, flow: TextAlignJustify, focus: Focus };
 
 /**
- * Chooses the display mode: a group of three radio buttons (arrow keys move between them),
- * each with an icon and a visible label.
+ * How a display mode was chosen: with a pointer (a click or a tap on its label), or from the
+ * keyboard (the arrow keys, Space) or assistive technology, through the radios.
+ */
+export type ChosenBy = 'pointer' | 'keyboard';
+
+/**
+ * Chooses the display mode: a group of three radio buttons (arrow keys move between them), each
+ * with an icon and a visible label. Since the owner's sixteenth pass it lives in the reading
+ * settings, not on the toolbar: there it fills the panel's width, its legend shown. `onChange`
+ * says how the mode was chosen, so a click can close the settings while the arrow keys, moving
+ * from mode to mode, leave them open.
  */
 export function AyahDisplaySwitch({
   value,
   onChange,
   name = 'ayah-display',
+  showLegend = false,
 }: {
   value: AyahDisplayMode;
-  onChange: (mode: AyahDisplayMode) => void;
+  onChange: (mode: AyahDisplayMode, by: ChosenBy) => void;
   name?: string;
+  /** The legend as a small label above the switch, as the settings' other controls have. */
+  showLegend?: boolean;
 }) {
   const t = useTranslations('Quran.display');
   return (
     <fieldset className="min-w-0">
-      <legend className="sr-only">{t('legend')}</legend>
-      {/* The switch keeps its own width in every mode, so nothing beside it moves when the mode
-          changes, and a label never wraps. In a narrow toolbar the modes are icons only (labels
-          kept for screen readers and as tooltips), 36px each, 32px in a toolbar under 19.5rem;
-          in a toolbar 39rem wide or more (the nearest @container) each label sits under its
-          icon. */}
-      <div className="flex gap-0.5 rounded-sheet border border-rule bg-paper-sunken p-0.5">
+      <legend className={showLegend ? 'mb-1 text-sm font-semibold' : 'sr-only'}>
+        {t('legend')}
+      </legend>
+      {/* Three equal parts across the panel: the icon over its label on phones, beside it from
+          640px. A label may wrap rather than be cut. */}
+      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-sheet border border-rule bg-paper-sunken p-1">
         {AYAH_DISPLAY_MODES.map((mode) => {
           const Icon = modeIcons[mode];
           return (
-            // A mode picked with a pointer lets go of its radio once the label has focused it: the
-            // radios own the arrow keys, and a reader who clicked "One Ayah" expects the arrows
-            // to step Ayahs (in the other modes, to scroll). Chosen from the keyboard (a click
-            // without a pointer, detail 0), focus stays where the reader put it.
-            // biome-ignore lint/a11y/useKeyWithClickEvents: the radio inside answers the keyboard; this only undoes a pointer's focus.
+            // A mode picked with a pointer is chosen by its label, without the radio: a radio
+            // focused inside the sticky toolbar would scroll the page to the toolbar's unstuck place
+            // (Chrome), losing the reader's place just as the new mode looks for it; and the arrow
+            // keys then belong to the page (One Ayah's stepping, else scrolling), not the radios.
+            // The mode already shown is picked again too, so the settings close as for another.
+            // From the keyboard or assistive technology (a click with no pointer, detail 0), the
+            // radio answers as usual, and focus stays where the reader put it.
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the radio inside answers the keyboard; this handles a pointer only.
             <label
               key={mode}
-              title={t(mode)}
               onClick={(event) => {
-                if (event.detail === 0) return;
-                const input = event.currentTarget.querySelector('input');
-                window.setTimeout(() => {
-                  if (input && document.activeElement === input) input.blur();
-                });
+                // The radio itself (hidden, reached only by a script) answers by its change.
+                if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
+                event.preventDefault();
+                onChange(mode, 'pointer');
               }}
               className={cx(
-                'flex min-h-9 min-w-9 cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-control px-1.5 py-1 text-center text-xs text-ink-muted @max-[19.5rem]:min-w-8 @min-[39rem]:min-w-19 @min-[39rem]:px-2',
+                'relative flex min-h-10 cursor-pointer flex-col items-center justify-center gap-1 rounded-control px-1.5 py-1.5 text-center text-xs text-ink-muted sm:flex-row sm:gap-2 sm:text-sm',
                 'transition-colors duration-150 hover:text-ink',
                 'has-checked:bg-paper-raised has-checked:text-accent',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
@@ -158,15 +170,11 @@ export function AyahDisplaySwitch({
                 name={name}
                 value={mode}
                 checked={value === mode}
-                onChange={() => onChange(mode)}
+                onChange={() => onChange(mode, 'keyboard')}
                 className="sr-only"
               />
-              <Icon
-                aria-hidden="true"
-                strokeWidth={1.5}
-                className="size-5 shrink-0 @min-[39rem]:size-4"
-              />
-              <span className="sr-only @min-[39rem]:not-sr-only">{t(mode)}</span>
+              <Icon aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 sm:size-4" />
+              <span>{t(mode)}</span>
             </label>
           );
         })}
