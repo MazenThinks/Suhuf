@@ -156,8 +156,14 @@ function PlaylistCard({
   return (
     <li className="rounded-sheet border border-rule bg-paper-raised p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold">{playlist.name}</h3>
+        {/* On a phone the name has its own row, whole, and the buttons go under it. Its own
+            direction: an English name in Arabic is read, and cut, from its beginning. */}
+        <div className="min-w-0 flex-1 basis-48">
+          <h3 className="flex font-semibold">
+            <span dir="auto" className="min-w-0 wrap-anywhere sm:truncate">
+              {playlist.name}
+            </span>
+          </h3>
           <p className="text-sm text-ink-muted">
             {t('itemCount', { count, formatted: formatNumber(count, locale) })}
           </p>

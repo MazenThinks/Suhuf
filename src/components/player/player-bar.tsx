@@ -316,7 +316,7 @@ export function PlayerBar({
               ? 'flex-col gap-2'
               : 'flex-col gap-1.5'
             : mini
-              ? 'h-15 gap-2 px-3'
+              ? 'h-15 gap-2 px-3 max-[22rem]:gap-1.5 max-[22rem]:px-2'
               : 'h-15 gap-2 ps-5 pe-2',
         )}
       >

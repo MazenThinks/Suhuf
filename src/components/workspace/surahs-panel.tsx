@@ -103,7 +103,7 @@ function divisionHash(division: Division): string {
  * on color alone.
  */
 const surahRowClasses =
-  'flex min-h-10 items-center gap-3 rounded-control px-3 py-1.5 transition-colors duration-150 hover:bg-paper-sunken focus-visible:-outline-offset-2 aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
+  'flex min-h-10 items-center gap-3 rounded-control px-3 py-1.5 max-[22rem]:gap-2 max-[22rem]:px-2 max-[22rem]:text-sm transition-colors duration-150 hover:bg-paper-sunken focus-visible:-outline-offset-2 aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
 
 /**
  * A Surah's title in a row, as its header draws it, compact (the owner's tenth and eleventh
@@ -274,6 +274,15 @@ export default function SurahsPanel({
             }
           >
             {label}
+            {/* In the drawer its page goes under it: the Surah's name needs the row's width. */}
+            {u !== 'page' && (
+              <span
+                aria-hidden="true"
+                className="block text-xs font-normal text-ink-muted tabular-nums md:hidden"
+              >
+                {tw('pageShort', { number: number(d.page) })}
+              </span>
+            )}
           </span>
           {/* Where it begins: the Surah's title as the Surah rows draw it, then its Ayah. */}
           <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
@@ -282,7 +291,10 @@ export default function SurahsPanel({
             <span className="shrink-0 text-sm text-ink-muted">{number(ayah)}</span>
           </span>
           {u !== 'page' && (
-            <span aria-hidden="true" className="shrink-0 text-sm text-ink-muted tabular-nums">
+            <span
+              aria-hidden="true"
+              className="shrink-0 text-sm text-ink-muted tabular-nums max-md:hidden"
+            >
               {tw('pageShort', { number: number(d.page) })}
             </span>
           )}
@@ -413,7 +425,7 @@ export default function SurahsPanel({
           <Link
             href={`/quran/${reference.surah}/#ayah-${reference.ayah}`}
             onClick={(event) => jump(event, `ayah-${reference.surah}-${reference.ayah}`)}
-            className="block text-sm font-semibold text-accent underline underline-offset-4"
+            className="touch-area block text-sm font-semibold text-accent underline underline-offset-4"
           >
             {t('goToAyah', {
               ayah: number(reference.ayah ?? 1),
@@ -431,7 +443,7 @@ export default function SurahsPanel({
           <Link
             href="/quran/surahs"
             onClick={onNavigate}
-            className="text-accent underline underline-offset-4"
+            className="touch-area inline-block text-accent underline underline-offset-4"
           >
             {tw('surahIndex')}
           </Link>

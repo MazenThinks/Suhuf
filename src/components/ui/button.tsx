@@ -25,7 +25,7 @@ export function Button({
     <button
       type={type}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors duration-150',
+        'touch-area inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors duration-150',
         'disabled:pointer-events-none disabled:border-transparent disabled:text-ink-faint',
         size === 'md' ? 'h-10 px-4 text-sm' : 'h-8 px-3 text-sm',
         variants[variant],
@@ -67,7 +67,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+        'touch-area inline-flex shrink-0 items-center justify-center rounded-full transition-colors duration-150',
         'disabled:pointer-events-none disabled:text-ink-faint',
         iconSizes[size],
         iconVariants[variant],

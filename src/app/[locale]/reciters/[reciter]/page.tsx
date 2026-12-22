@@ -55,7 +55,7 @@ export default async function ReciterPage({ params }: { params: Params }) {
     <main id="main" className="mx-auto max-w-reading px-4 py-8 sm:px-6 md:py-10">
       <Link
         href="/reciters"
-        className="inline-flex items-center gap-2 text-sm text-accent underline underline-offset-4"
+        className="touch-area inline-flex items-center gap-2 text-sm text-accent underline underline-offset-4"
       >
         <ArrowLeft aria-hidden="true" strokeWidth={1.5} className="size-4 rtl:rotate-180" />
         {t('allReciters')}
@@ -63,7 +63,8 @@ export default async function ReciterPage({ params }: { params: Params }) {
 
       <header className="mt-6 flex flex-wrap items-center gap-4">
         <ReciterAvatar code={entry.code} name={locale === 'ar' ? entry.ar : entry.en} size="xl" />
-        <div className="min-w-0 flex-1">
+        {/* Its own row's width first: on a phone the button goes under it, never into the name. */}
+        <div className="min-w-0 flex-1 basis-40">
           <h1 className="text-xl font-semibold md:text-2xl">
             {locale === 'ar' ? entry.ar : <bdi lang="en">{entry.en}</bdi>}
           </h1>

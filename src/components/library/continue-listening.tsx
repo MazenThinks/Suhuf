@@ -34,7 +34,10 @@ export function ContinueListening({ title, more }: { title: string; more: string
         <h2 id="continue-title" className="text-lg font-semibold">
           {title}
         </h2>
-        <Link href="/library" className="text-sm text-accent underline underline-offset-4">
+        <Link
+          href="/library"
+          className="touch-area text-sm text-accent underline underline-offset-4"
+        >
           {more}
         </Link>
       </div>

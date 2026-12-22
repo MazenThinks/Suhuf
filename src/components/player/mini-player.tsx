@@ -81,7 +81,11 @@ export function MiniPlayer({
         // A long name is cut before the range is.
         <span className="flex text-xs text-ink-muted">
           <span className="truncate">{reciter}</span>
-          <span className="shrink-0 whitespace-pre"> · {range}</span>
+          {/* Open on a small phone, next Surah takes its room: the range is in the controls above. */}
+          <span className={cx('shrink-0 whitespace-pre', open && 'max-[26rem]:sr-only')}>
+            {' '}
+            · {range}
+          </span>
         </span>
       ) : (
         <>
@@ -122,7 +126,7 @@ export function MiniPlayer({
           >
             {names}
           </button>
-          <div className="-mx-1.5 -my-0.5">{slider}</div>
+          <div className="-mx-1.5 -my-0.5 pointer-coarse:-my-1.5">{slider}</div>
         </div>
         <div dir="ltr" className="flex shrink-0 items-center gap-0.5">
           {volume}

@@ -54,7 +54,7 @@ export function VolumeControl({
         onChange={(event) => onVolume?.(Number(event.target.value) / 100)}
         aria-label={t('volume')}
         data-mini-slider
-        className={cx('accent-accent', sliderClassName)}
+        className={cx('accent-accent pointer-coarse:h-9', sliderClassName)}
       />
     </div>
   );

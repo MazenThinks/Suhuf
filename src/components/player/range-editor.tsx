@@ -28,7 +28,7 @@ import type { RangePlan } from './use-range-plan';
 type Side = 'start' | 'end';
 
 const fieldClasses =
-  'h-9 min-w-0 rounded-control border border-rule bg-paper px-2 text-sm text-ink aria-invalid:border-danger';
+  'h-9 min-w-0 pointer-coarse:h-11 rounded-control border border-rule bg-paper px-2 text-sm text-ink aria-invalid:border-danger';
 /** A label and its field: the labels share one column (a fieldset can't be a subgrid). */
 const rowClasses = 'grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3';
 

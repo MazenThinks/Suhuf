@@ -40,6 +40,8 @@ type Open = AyahSpan & {
 /** How long a selection rests (a phone's handles report every step) before the menu shows. */
 const SETTLE_MS = 220;
 const GAP = 10;
+/** Under a phone's selection: clear of the handle that hangs from its end. */
+const HANDLE_GAP = 30;
 const EDGE = 8;
 
 const icon = 'size-5';
@@ -55,6 +57,24 @@ function lines(open: Open): { first: DOMRect; last: DOMRect } | null {
   const first = shown[0];
   const last = shown.at(-1);
   return first && last ? { first, last } : null;
+}
+
+/**
+ * The highlighted Ayah at a point of the text. By its strokes' own places, each with its line's
+ * height: the words of the lines around (whose boxes are taller than a line) lie over the stroke,
+ * so what is pressed there is often a neighbour's word.
+ */
+function markAt(view: HTMLElement, x: number, y: number): HTMLElement | null {
+  for (const mark of view.querySelectorAll<HTMLElement>('[data-mark]')) {
+    // The words inside are set at the line's size, the stroke at a share of it.
+    const line = Number.parseFloat(getComputedStyle(mark.firstElementChild ?? mark).lineHeight);
+    for (const rect of mark.getClientRects()) {
+      const middle = (rect.top + rect.bottom) / 2;
+      const half = Math.max(rect.height, line) / 2;
+      if (x >= rect.left && x <= rect.right && Math.abs(y - middle) <= half) return mark;
+    }
+  }
+  return null;
 }
 
 /** The colour every one of these Ayahs has (undefined: none, or not the same), and whether any has one. */
@@ -75,10 +95,11 @@ function colorsOf(span: AyahSpan, highlights: Record<string, { color: HighlightC
  * pill floats by it: four highlight colours, "Remove the highlight", "Play this Ayah" with the
  * reciter chosen, and share. It is always of whole Ayahs, across Surahs too.
  *
- * It stands above what is picked (below it on a touch screen, whose own selection menu is above),
- * inside the reading area, and goes with it as the page scrolls. It never takes focus from a
- * selection; opened from a button it does, and Escape gives it back. Highlights are My Library's
- * (this device only): where the browser can't keep one, the colours are left out.
+ * It stands above what is picked, inside the reading area, and goes with it as the page scrolls. On
+ * a touch screen it stands below, clear of the handles: the system's own menu is above, and would
+ * cover it. It never takes focus from a selection; opened from a button it does, and Escape gives
+ * it back. Highlights are My Library's (this device only): where the browser can't keep one, the
+ * colours are left out.
  */
 export default function AyahMenu({
   view,
@@ -163,25 +184,30 @@ export default function AyahMenu({
       held = false;
     };
     // A highlighted Ayah pressed: its menu, to change or remove the colour.
+    const text = view.current;
     const onClick = (event: MouseEvent) => {
-      const mark = event.target instanceof Element ? event.target.closest('[data-mark]') : null;
-      const place = placeOfId(mark?.closest('[id^="ayah-"]')?.id ?? '');
-      if (!mark || !place || !view.current?.contains(mark)) return;
+      if (!text || !(event.target instanceof Element)) return;
+      if (event.target.closest('button, a, input, select, label')) return;
       if (document.getSelection()?.isCollapsed === false) return;
-      setOpen({ from: place, to: place, by: 'mark', anchor: mark as HTMLElement });
+      const mark = markAt(text, event.clientX, event.clientY);
+      const place = placeOfId(mark?.closest('[id^="ayah-"]')?.id ?? '');
+      if (mark && place) setOpen({ from: place, to: place, by: 'mark', anchor: mark });
     };
+    // Something selected before the menu had loaded.
+    soon(SETTLE_MS);
     document.addEventListener('selectionchange', onSelection);
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('pointerup', onUp, true);
     document.addEventListener('pointercancel', onUp, true);
-    document.addEventListener('click', onClick);
+    // On the text itself: iOS sends no click for plain text up to the document.
+    text?.addEventListener('click', onClick);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('selectionchange', onSelection);
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointerup', onUp, true);
       document.removeEventListener('pointercancel', onUp, true);
-      document.removeEventListener('click', onClick);
+      text?.removeEventListener('click', onClick);
     };
   }, [view, close]);
 
@@ -208,9 +234,12 @@ export default function AyahMenu({
     const { offsetWidth: width, offsetHeight: height } = menu;
     const from = top() + EDGE;
     const until = bottom() - height - EDGE;
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    // A phone's own selection has its menu above it and its handles below.
+    const native = touch && open.by === 'selection';
     const above = at.first.top - height - GAP;
-    const below = at.last.bottom + GAP;
-    const under = window.matchMedia('(pointer: coarse)').matches ? below <= until : above < from;
+    const below = at.last.bottom + (native ? HANDLE_GAP : GAP);
+    const under = native || (touch ? below <= until : above < from);
     const line = under ? at.last : at.first;
     const x = line.left + line.width / 2 - width / 2;
     menu.style.top = `${Math.max(from, Math.min(until, under ? below : above))}px`;
@@ -221,8 +250,9 @@ export default function AyahMenu({
     const start = Math.max(EDGE, roomy ? column.left : 0);
     const end = Math.min(windowWidth - EDGE, roomy ? column.right : windowWidth) - width;
     menu.style.left = `${Math.max(start, Math.min(end, x))}px`;
-    // What it is for is out of the reading area: so is the menu, until the reader scrolls back.
-    const away = at.last.bottom < top() || at.first.top > bottom();
+    // What it is for is off the screen: so is the menu, until the reader scrolls back. (Beside the
+    // player's bar, on a phone held sideways, an Ayah's buttons are still on it.)
+    const away = at.last.bottom < top() || at.first.top > window.innerHeight;
     menu.style.visibility = away ? 'hidden' : '';
   });
   useLayoutEffect(() => {
@@ -240,7 +270,11 @@ export default function AyahMenu({
     };
     window.addEventListener('scroll', move, { passive: true, capture: true });
     window.addEventListener('resize', move);
+    // The player's bar arriving (or changing) under it: its room is said on <html>.
+    const room = new MutationObserver(move);
+    room.observe(document.documentElement, { attributeFilter: ['style'] });
     return () => {
+      room.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', move, { capture: true });
       window.removeEventListener('resize', move);
@@ -289,7 +323,7 @@ export default function AyahMenu({
       aria-label={t('label', { subject })}
       // A press in the menu keeps the text selected.
       onPointerDown={(event) => event.preventDefault()}
-      className="fixed z-30 flex min-w-0 items-center gap-0.5 rounded-full border border-rule bg-paper-raised p-1 shadow-drop motion-safe:animate-menu-in"
+      className="fixed z-30 flex min-w-0 select-none items-center gap-0.5 rounded-full border border-rule bg-paper-raised p-1 shadow-drop motion-safe:animate-menu-in"
     >
       {canSave && (
         <>
@@ -333,7 +367,7 @@ export default function AyahMenu({
         disabled={!catalog}
         title={t(single ? 'play' : 'playRange')}
         className={cx(
-          'inline-flex h-9 items-center gap-1.5 rounded-full ps-2 pe-3 text-sm font-semibold text-accent',
+          'touch-area inline-flex h-9 items-center gap-1.5 rounded-full ps-2 pe-3 text-sm font-semibold text-accent',
           'transition-colors duration-150 hover:bg-paper-sunken disabled:text-ink-faint max-sm:pe-2',
         )}
       >

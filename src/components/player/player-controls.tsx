@@ -185,7 +185,7 @@ export function PlayerControls({
             <select
               value={String(speed)}
               onChange={(event) => onSpeed?.(Number(event.target.value))}
-              className="h-9 rounded-control border border-rule bg-paper px-2 text-ink"
+              className="h-9 rounded-control border border-rule bg-paper px-2 text-ink pointer-coarse:h-11"
             >
               {SPEEDS.map((value) => (
                 <option key={value} value={String(value)}>

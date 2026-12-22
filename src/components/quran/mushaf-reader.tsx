@@ -490,7 +490,10 @@ export function MushafReader({
       view.style.top = `${top}px`;
       html.style.setProperty('--focus-top', `${Math.round(top)}px`);
       // At its least height (mushaf-view.tsx) it may reach past the window's bottom.
-      const least = 22 * Number.parseFloat(getComputedStyle(html).fontSize);
+      const root = getComputedStyle(html);
+      const least =
+        Number.parseFloat(root.getPropertyValue('--focus-least')) *
+        Number.parseFloat(root.fontSize);
       if (view.offsetHeight > least) html.dataset.focusLocked = '';
     };
     // Something in the frame used while the credits cover part of it: the page goes back to its
@@ -1320,7 +1323,12 @@ export function MushafReader({
           </div>
         )}
 
-        <Hint id="mushaf" className="mt-4">
+        {/* One Ayah fills the window: in a short one (most phones) the guide would push the Ayah
+            under the player. It waits for the other modes. */}
+        <Hint
+          id="mushaf"
+          className={cx('mt-4', mode === 'focus' && '[@media(height<44rem)]:hidden')}
+        >
           {tHints('mushaf')}
         </Hint>
       </div>

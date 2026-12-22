@@ -185,7 +185,7 @@ export function ReciterRecordings({
                   href={`/quran/${surah.number}`}
                   onClick={chooseThisRecording}
                   aria-describedby="surahs-hint"
-                  className="min-w-0 flex-1 rounded-control py-1 hover:text-accent"
+                  className="touch-area min-w-0 flex-1 rounded-control py-1 hover:text-accent"
                 >
                   {locale === 'ar' ? (
                     <span className="font-surah text-xl leading-normal">{surah.name}</span>

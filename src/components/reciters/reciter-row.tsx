@@ -36,7 +36,7 @@ export function ReciterRow({ reciter }: { reciter: ReciterSummary }) {
         className="flex items-center gap-4 border-b border-rule px-2 py-3 transition-colors duration-150 hover:bg-paper-sunken"
       >
         <ReciterAvatar code={reciter.code} name={locale === 'ar' ? reciter.ar : reciter.en} />
-        <span className="min-w-0 flex-1 truncate font-semibold">
+        <span className="min-w-0 flex-1 font-semibold sm:truncate">
           {locale === 'ar' ? reciter.ar : <bdi lang="en">{reciter.en}</bdi>}
         </span>
         {facts.length > 0 && (

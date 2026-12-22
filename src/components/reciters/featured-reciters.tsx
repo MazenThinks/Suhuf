@@ -29,7 +29,10 @@ export function FeaturedReciters({
           {title}
         </h2>
         {more && (
-          <Link href={more.href} className="text-sm text-accent underline underline-offset-4">
+          <Link
+            href={more.href}
+            className="touch-area text-sm text-accent underline underline-offset-4"
+          >
             {more.label}
           </Link>
         )}

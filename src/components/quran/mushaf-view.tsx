@@ -484,8 +484,9 @@ export function AyahFocus({
         'flex flex-col px-4 pt-3 pb-3 text-center',
         // From where it begins on the page (--focus-top, measured by the reader) to the window's
         // bottom, above the player or the phone's section bar where they dock there; at least
-        // enough for the Ayah's place, a line or two of it and the buttons on a short window.
-        'h-[max(22rem,calc(100dvh-var(--focus-top,8.5rem)-var(--player-height,0px)-var(--tabbar-height,0px)))]',
+        // enough for the Ayah's place, a line or two of it and the buttons on a short window
+        // (--focus-least, globals.css).
+        'h-[max(var(--focus-least),calc(100dvh-var(--focus-top,8.5rem)-var(--player-height,0px)-var(--tabbar-height,0px)))]',
       )}
     >
       {/* Announced when stepping by hand; silent while a recitation plays, so it never talks over it.
@@ -591,10 +592,11 @@ export function AyahFocus({
         </Button>
       </div>
       {/* Its room is kept while a recitation plays (and the note is hidden), so the buttons above
-          stay where they are when playing starts or stops. */}
+          stay where they are when playing starts or stops. In a short window (most phones) the
+          Ayah has that room instead. */}
       <p
         className={cx(
-          'mx-auto mt-3 max-w-md shrink-0 text-sm text-ink-muted',
+          'mx-auto mt-3 max-w-md shrink-0 text-sm text-ink-muted [@media(height<44rem)]:hidden',
           reciting && 'invisible',
         )}
       >

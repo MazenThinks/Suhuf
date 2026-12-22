@@ -22,7 +22,7 @@ export function Switch({
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={cx(
-        'group inline-flex items-center gap-2 rounded-control text-sm text-ink-muted hover:text-ink aria-checked:text-ink',
+        'touch-area group inline-flex items-center gap-2 rounded-control text-sm text-ink-muted hover:text-ink aria-checked:text-ink',
         className,
       )}
     >

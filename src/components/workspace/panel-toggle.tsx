@@ -33,7 +33,7 @@ export function PanelToggle({
       onClick={() => togglePanel(panel)}
       title={compact ? t('surahsTitle') : undefined}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center text-ink-muted transition-colors duration-150',
+        'touch-area inline-flex shrink-0 items-center justify-center text-ink-muted transition-colors duration-150',
         'hover:bg-paper-sunken hover:text-ink aria-expanded:text-accent',
         compact
           ? 'size-9 rounded-full @max-[19.5rem]:size-8'

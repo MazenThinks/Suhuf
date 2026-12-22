@@ -32,7 +32,7 @@ type Kind = 'text' | 'photo' | 'video';
 
 const icon = 'size-5';
 const fieldClasses =
-  'h-9 min-w-16 rounded-control border border-rule bg-paper-raised px-2 text-sm text-ink';
+  'h-9 min-w-16 pointer-coarse:h-11 rounded-control border border-rule bg-paper-raised px-2 text-sm text-ink';
 
 /** A made picture or video, ready to save: its bytes and an address to show it from. */
 type Made = { blob: Blob; url: string };
@@ -188,6 +188,7 @@ export default function ShareDialog({ span, onClose }: { span: AyahSpan; onClose
           <SegmentedControl<Kind>
             legend={t('kind')}
             name={`${id}-kind`}
+            fill="phone"
             value={kind}
             onChange={(value) => {
               setKind(value);
@@ -294,7 +295,8 @@ function TextPanel({
         <span lang="ar" className="quran-text">
           {quote?.slice(0, at)}
         </span>
-        <span className="text-ink-muted">{quote?.slice(at)}</span>
+        {/* Kept whole: broken at the hyphen in "Al-Baqara", its brackets would part. */}
+        <span className="inline-block text-ink-muted">{quote?.slice(at)}</span>
       </p>
       <p className="mt-2 text-sm text-ink-muted">{t('textNote')}</p>
       <Actions>

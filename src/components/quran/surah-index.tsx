@@ -149,7 +149,7 @@ export function SurahIndex({
         <p className="mt-3">
           <Link
             href={`/quran/${reference.surah}/#ayah-${reference.ayah}`}
-            className="font-semibold text-accent underline underline-offset-4"
+            className="touch-area inline-block font-semibold text-accent underline underline-offset-4"
           >
             {t('goToAyah', {
               ayah: formatNumber(reference.ayah ?? 1, locale),
@@ -188,7 +188,7 @@ export function SurahIndex({
                     {first && (
                       <Link
                         href={`/quran/${start.surah}/#ayah-${start.ayah}`}
-                        className="text-sm text-accent underline underline-offset-4"
+                        className="touch-area text-sm text-accent underline underline-offset-4"
                       >
                         {t('juzStart', {
                           surah: surahName(first, locale),

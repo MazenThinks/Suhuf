@@ -36,7 +36,7 @@ export function IndexReciter() {
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((shown) => !shown)}
-        className="min-w-0 rounded-control text-start text-sm text-ink-muted hover:text-ink"
+        className="touch-area min-w-0 rounded-control text-start text-sm text-ink-muted hover:text-ink"
       >
         {t('recitedBy', { reciter: recitation.reciter[locale] })} <span aria-hidden="true">·</span>{' '}
         <span className="text-accent underline underline-offset-4">{tWorkspace('change')}</span>

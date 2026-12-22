@@ -17,7 +17,8 @@ function defaultQuranSize(): number {
   return window.matchMedia('(width >= 56.25rem)').matches ? 30 : 26;
 }
 
-const fieldClasses = 'h-10 rounded-control border border-rule bg-paper-raised px-3 text-ink';
+const fieldClasses =
+  'h-10 pointer-coarse:h-11 rounded-control border border-rule bg-paper-raised px-3 text-ink';
 
 /**
  * The reader's settings panel: the display mode (since the owner's sixteenth pass, when it left the
@@ -127,7 +128,7 @@ export function ReaderSettings({
           step={QURAN_SIZE.step}
           value={quranSize ?? defaultQuranSize()}
           onChange={(event) => update({ quranSize: Number(event.target.value) })}
-          className="mt-2 block w-full accent-accent"
+          className="mt-2 block w-full accent-accent pointer-coarse:mt-0 pointer-coarse:h-9"
         />
         <Button
           size="sm"

@@ -393,10 +393,18 @@
  */
 .seek-slider {
   --thumb: 0.875rem;
+  /* How tall it takes a press: more for a finger, less where it shares the mini-player's pill. */
+  --hit: 1.25rem;
+  @media (pointer: coarse) {
+    --hit: 2.25rem;
+    [data-mini-slider] & {
+      --hit: 1.75rem;
+    }
+  }
   appearance: none;
   -webkit-appearance: none;
   background: transparent;
-  height: 1.25rem;
+  height: var(--hit);
   margin: 0;
   cursor: pointer;
 }
@@ -404,11 +412,11 @@
   cursor: default;
 }
 .seek-slider::-webkit-slider-runnable-track {
-  height: 1.25rem;
+  height: var(--hit);
   background: transparent;
 }
 .seek-slider::-moz-range-track {
-  height: 1.25rem;
+  height: var(--hit);
   background: transparent;
 }
 .seek-slider::-webkit-slider-thumb {
@@ -416,7 +424,7 @@
   appearance: none;
   width: var(--thumb);
   height: var(--thumb);
-  margin-top: calc((1.25rem - var(--thumb)) / 2);
+  margin-top: calc((var(--hit) - var(--thumb)) / 2);
   border-radius: 9999px;
   border: 2px solid var(--paper-raised);
   background: var(--accent);
@@ -894,6 +902,14 @@ html[data-quran-font='amiri'] {
  * still doesn't fit (`--focus-fit`, found by the view): the Quran text in its size (mushaf-view),
  * the translation here, at its line height, on a measure of its own.
  */
+:root {
+  /* The least height of the whole view (its text area, the buttons and the note around it): less in
+     a short window, where the note gives its room to the Ayah. In rem: mushaf-reader.tsx reads it. */
+  --focus-least: 22rem;
+  @media (height < 44rem) {
+    --focus-least: 17rem;
+  }
+}
 @media (width >= 56.25rem) {
   .focus-area {
     --focus-room: min(56rem, 100vw - 11rem);
@@ -1008,6 +1024,10 @@ html[data-quran-font='amiri'] {
 
 .surah-row-title .surah-calligraphy {
   height: 2rem;
+  /* The narrowest phones: room for the English name beside it, whole. */
+  @media (width < 22rem) {
+    height: 1.5rem;
+  }
 }
 
 /*
@@ -1130,6 +1150,42 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   }
 }
 
+/*
+ * Touch screens (design system §4, Phones and touch; the owner's twenty-second pass).
+ *
+ * touch-area: a control drawn small keeps its size and takes a finger's press around it: 44px tall
+ * and at least 40px wide, so that neighbours 4px apart don't take each other's.
+ */
+@layer components {
+  @media (pointer: coarse) {
+    .touch-area {
+      position: relative;
+      &::after {
+        content: '';
+        position: absolute;
+        inset: min(0px, (100% - 2.75rem) / 2) min(0px, (100% - 2.5rem) / 2);
+      }
+    }
+  }
+}
+/* Outside the layers: over the sizes the utilities set. */
+@media (pointer: coarse) {
+  /* iOS zooms the page into a field whose text is smaller than this when it takes focus. */
+  input:not([type='range'], [type='radio'], [type='checkbox']),
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+  /* Quick presses (Next Ayah, Next Ayah) are presses, not a double tap to zoom; pinching works. */
+  a,
+  button,
+  label,
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+}
+
 @layer base {
   /* The UI face follows the language of each element: Plex Sans Arabic for Arabic, Plex Sans for Latin. */
   [lang|='ar'] {
@@ -1176,15 +1232,9 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   :root:has([data-player-docked], [data-focus-view]) {
     --player-height: var(--player-row, 4.5rem);
   }
-  body:has([data-player-docked]) {
-    padding-bottom: 5rem;
-  }
   @media (width >= 56.25rem) {
     :root:has([data-player-docked], [data-focus-view]) {
       --player-height: 0px;
-    }
-    body:has([data-player-docked]) {
-      padding-bottom: 0;
     }
   }
 
@@ -1343,9 +1393,14 @@ html:has(dialog[open]:modal) {
     top 200ms var(--ease-enter),
     height 200ms var(--ease-enter);
 }
+/* The settings hang from the toolbar and end above the player: as tall as fits, at the same pace. */
+.reader-settings-popup {
+  transition: max-height 200ms var(--ease-enter);
+}
 @media (prefers-reduced-motion: reduce) {
   .site-header,
-  .follows-header {
+  .follows-header,
+  .reader-settings-popup {
     transition: none;
   }
 }

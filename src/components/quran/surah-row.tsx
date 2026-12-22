@@ -64,7 +64,8 @@ export function SurahRow({
       ) : (
         <span className="min-w-0">
           <span className="block font-semibold">{surah.transliteration}</span>
-          <span className="block truncate text-sm text-ink-muted">{surah.meaning}</span>
+          {/* Whole on a phone, over two lines where it must be. */}
+          <span className="block text-sm text-ink-muted sm:truncate">{surah.meaning}</span>
         </span>
       )}
       <span className="text-end text-sm text-ink-muted">

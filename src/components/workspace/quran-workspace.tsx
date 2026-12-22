@@ -353,7 +353,7 @@ function Drawer({
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
       className={cx(
-        'workspace-drawer fixed inset-y-0 m-0 h-dvh max-h-dvh w-[min(23rem,calc(100vw-3rem))] max-w-none border-rule bg-paper p-0 text-ink shadow-float backdrop:bg-ink/25',
+        'workspace-drawer fixed inset-y-0 m-0 h-dvh max-h-dvh w-[min(23rem,calc(100vw-2rem))] max-w-none border-rule bg-paper p-0 text-ink shadow-float backdrop:bg-ink/25',
         'start-0 end-auto border-e',
       )}
     >

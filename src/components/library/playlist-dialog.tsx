@@ -130,7 +130,11 @@ export default function PlaylistDialog({
                           className="size-5 shrink-0 text-ink-muted"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">{playlist.name}</span>
+                          <span className="flex font-semibold">
+                            <span dir="auto" className="min-w-0 wrap-anywhere sm:truncate">
+                              {playlist.name}
+                            </span>
+                          </span>
                           <span className="block text-xs text-ink-muted">
                             {count(playlist.items.length)}
                           </span>

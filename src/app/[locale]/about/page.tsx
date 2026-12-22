@@ -21,7 +21,10 @@ async function CreditList({ items, locale }: { items: Credit[]; locale: Locale }
         <li key={credit.id} className="py-4">
           <p className="font-semibold">
             {credit.url ? (
-              <a href={credit.url} className="text-accent underline underline-offset-4">
+              <a
+                href={credit.url}
+                className="touch-area inline-block text-accent underline underline-offset-4"
+              >
                 {credit.name[locale]}
               </a>
             ) : (
@@ -35,7 +38,7 @@ async function CreditList({ items, locale }: { items: Credit[]; locale: Locale }
               <a
                 href={credit.license.url}
                 lang="en"
-                className="text-accent underline underline-offset-4"
+                className="touch-area inline-block text-accent underline underline-offset-4"
               >
                 {credit.license.name}
               </a>
