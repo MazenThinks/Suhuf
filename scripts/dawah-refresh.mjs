@@ -1,10 +1,9 @@
-// Reads the Dawah section's channels from YouTube into content/dawah/catalog/ (one file a source).
+// The way without an export (scripts/dawah-import.mjs is the usual one): reads the Dawah section's
+// channels from YouTube into content/dawah/catalog/, by hand only. Nothing runs it on a schedule.
 //
-//   pnpm content:dawah                      every channel and show in content/dawah/
-//   pnpm content:dawah --only UC…           one source
-//   pnpm content:dawah --summary FILE       also writes what changed, for the pull request
-//   pnpm content:dawah --proposed DIR       the catalogs of a refresh not merged yet (the workflow)
-//   pnpm content:dawah --accept-loss        write even if over half of a source's videos are gone
+//   pnpm content:dawah-feeds                      every channel and show in content/dawah/
+//   pnpm content:dawah-feeds --only UC…           one source
+//   pnpm content:dawah-feeds --accept-loss        write even if over half of a source's videos are gone
 //
 // With YOUTUBE_API_KEY (YouTube Data API v3, free: 10,000 units a day), everything: all videos,
 // their lengths, all playlists. Without it, YouTube's public feeds: the latest 15 videos of each
@@ -24,7 +23,6 @@ import {
   mergeCatalog,
   PLAYLIST_ID,
   parseFeed,
-  summarize,
   videoFromApi,
   worthWriting,
   writeCatalog,
@@ -33,8 +31,6 @@ import {
 const { values: options } = parseArgs({
   options: {
     only: { type: 'string' },
-    summary: { type: 'string' },
-    proposed: { type: 'string' },
     'accept-loss': { type: 'boolean', default: false },
   },
 });
@@ -42,9 +38,9 @@ const key = process.env.YOUTUBE_API_KEY?.trim();
 const folder = 'content/dawah';
 const read = (name) => JSON.parse(readFileSync(join(folder, name), 'utf8'));
 const catalogPath = (id) => join(folder, 'catalog', `${id}.json`);
-const readCatalog = (id, path = catalogPath(id)) => {
+const readCatalog = (id) => {
   try {
-    return JSON.parse(readFileSync(path, 'utf8'));
+    return JSON.parse(readFileSync(catalogPath(id), 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;
@@ -125,6 +121,7 @@ async function fromApi(source) {
     const { title } = items[0].snippet;
     const ids = [...new Set(await idsIn(source.id))];
     return {
+      via: 'api',
       complete: true,
       source: { ...source, title },
       videos: await videosById(ids),
@@ -143,6 +140,7 @@ async function fromApi(source) {
     });
   }
   return {
+    via: 'api',
     complete: true,
     source: { ...source, title: items[0].snippet.title },
     videos: await videosById([...new Set(uploads)]),
@@ -173,6 +171,7 @@ async function fromFeeds(source, previous) {
   const asList = (id, { title, videos }) => ({ id, title, videos: videos.map((v) => v.id) });
   if (source.type === 'playlist') {
     return {
+      via: 'feed',
       complete: false,
       source: { ...source, title: main.title },
       videos: main.videos,
@@ -190,6 +189,7 @@ async function fromFeeds(source, previous) {
     if (list?.channel === source.id) playlists.push(asList(id, list));
   }
   return {
+    via: 'feed',
     complete: false,
     source: { ...source, title: main.title },
     videos: main.videos,
@@ -207,7 +207,6 @@ for (const id of channels) {
   sources.set(id, { type: 'channel', id });
 }
 
-const changes = [];
 const failed = [];
 mkdirSync(join(folder, 'catalog'), { recursive: true });
 
@@ -215,22 +214,14 @@ async function refresh(source) {
   const previous = readCatalog(source.id);
   try {
     const fetched = key ? await fromApi(source) : await fromFeeds(source, previous);
-    const change = mergeCatalog(
-      previous,
-      fetched,
-      Date.now(),
-      options.proposed ? readCatalog(source.id, join(options.proposed, `${source.id}.json`)) : null,
-    );
+    const change = mergeCatalog(previous, fetched, Date.now());
     if (looksBroken(previous, change.catalog) && !options['accept-loss']) {
       throw new Error(
         `${change.catalog.videos.length} videos instead of ${previous.videos.length}; if that is right, run again with --accept-loss`,
       );
     }
     const write = worthWriting(previous, change.catalog);
-    if (write) {
-      writeFileSync(catalogPath(source.id), writeCatalog(change.catalog));
-      changes.push(change);
-    }
+    if (write) writeFileSync(catalogPath(source.id), writeCatalog(change.catalog));
     console.log(
       `${change.catalog.source.title || source.id}: ${change.catalog.videos.length} videos, ${change.catalog.playlists.length} playlists; ${change.added.length} new, ${change.older.length} older, ${change.removed.length} gone${write ? '' : ' (nothing to write)'}`,
     );
@@ -252,13 +243,6 @@ for (const id of new Set(shows.flatMap((show) => show.playlists))) {
   if (!inChannels.has(id) && wanted(id)) await refresh({ type: 'playlist', id });
 }
 
-if (options.summary) {
-  const problems =
-    failed.length > 0
-      ? ['### Not read this time', '', ...failed.map((f) => `- ${f.replace(/[`@<>]/g, ' ')}`), '']
-      : [];
-  writeFileSync(options.summary, [summarize(changes), ...problems].join('\n'));
-}
 console.log(
   `${key ? 'YouTube Data API' : 'YouTube feeds (no key: the latest 15 of each)'}: ${requests} requests`,
 );

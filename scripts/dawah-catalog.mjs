@@ -1,8 +1,8 @@
-// The Dawah catalogs' logic, without network or files (scripts/dawah-refresh.mjs has those;
-// tests/dawah.test.ts tests this). A catalog is what YouTube says about one source, a channel or a
-// playlist: its videos and its playlists, titles unchanged. What the owner says about them (what a
-// playlist is, what stays hidden, who takes part) is elsewhere, in content/dawah/*.json, and a
-// refresh never touches it.
+// The Dawah catalogs' logic, without network or files (scripts/dawah-import.mjs and
+// scripts/dawah-refresh.mjs have those; tests/dawah.test.ts tests this). A catalog is what YouTube
+// says about one source, a channel or a playlist: its videos and its playlists, titles unchanged.
+// What the owner says about them (what a playlist is, what stays hidden, who takes part) is
+// elsewhere, in content/dawah/*.json, and nothing here touches it.
 
 export const VIDEO_ID = /^[\w-]{11}$/;
 export const CHANNEL_ID = /^UC[\w-]{22}$/;
@@ -83,40 +83,64 @@ export function videoFromApi(item) {
   };
 }
 
-const newestFirst = (a, b) =>
-  a.published < b.published ? 1 : a.published > b.published ? -1 : a.id < b.id ? -1 : 1;
+/** Those without a date last; the same date leaves them in the order they came in. */
+const newestFirst = (a, b) => {
+  const [first, second] = [a.published ?? '', b.published ?? ''];
+  return first < second ? 1 : first > second ? -1 : 0;
+};
+
+/** A moment as the catalogs write it. */
+export const stampOf = (time) => new Date(time).toISOString().replace(/\.\d+Z$/, 'Z');
+
+/** The moment YouTube gave once stays: an export says the day alone, or nothing. */
+const publishedOf = (known, next) =>
+  known?.published?.includes('T') && !next.published?.includes('T')
+    ? known.published
+    : (next.published ?? known?.published ?? null);
 
 /**
- * What a source's catalog becomes. `fetched.complete`: the API gave all of it, so what is gone from
- * YouTube goes from here; otherwise (the feeds) what is known stays and the latest are added.
- * A new upload gets `added`, the moment it came, which is what "new" on the site is measured by. The
- * videos of a source read for the first time don't, nor do old ones found late (`older`: the API
- * gives them all, where the feeds gave the latest 15).
+ * What a source's catalog becomes. `fetched.via`: 'export' (a file from YouTubeChannelsJSONs/),
+ * 'api' or 'feed'. `fetched.complete`: it is all of the source, so what is gone from YouTube goes
+ * from here; otherwise (the feeds; an export that stopped halfway) what is known stays and the rest
+ * is added. A new upload gets `added`, the moment it came, which is what "new" on the site is
+ * measured by. The videos of a source read for the first time don't, nor do old ones found late
+ * (`older`: an export has them all, where the feeds gave the latest 15), nor those without a date.
  */
-export function mergeCatalog(previous, fetched, now, proposed = null) {
-  // Found by an earlier run and not merged yet: it keeps the moment it was first seen.
-  const seen = new Map((proposed?.videos ?? []).map((video) => [video.id, video.added]));
+export function mergeCatalog(previous, fetched, now) {
   const before = new Map((previous?.videos ?? []).map((video) => [video.id, video]));
-  const stamp = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+  const stamp = stampOf(now);
+  const day = stamp.slice(0, 10);
+  // An export made before the latest videos were last read: it adds what was missing, and what is
+  // known since stands.
+  const late = day < (previous?.checked ?? '');
   const videos = new Map();
-  if (!fetched.complete) for (const video of before.values()) videos.set(video.id, video);
+  for (const video of before.values())
+    if (!fetched.complete || late || (video.published ?? '') > stamp) videos.set(video.id, video);
   const added = [];
   const older = [];
   const retitled = [];
   const isUpload = ({ published }) =>
-    previous && Date.parse(published) > Date.parse(previous.checked) - LATE_DAYS * DAY;
+    previous &&
+    published &&
+    !late &&
+    Date.parse(published) > Date.parse(previous.checked) - LATE_DAYS * DAY;
   for (const video of fetched.videos) {
     const known = before.get(video.id);
-    // The feeds say less than the API did: keep what they leave out.
-    const next = { ...(!fetched.complete && known), ...video };
+    // Only the API says everything about a video: from the others, what they leave out is kept.
+    const next = {
+      ...(fetched.via !== 'api' && known),
+      ...video,
+      ...(late && known && { title: known.title }),
+      published: publishedOf(known, video),
+    };
     delete next.added;
     if (known?.added) next.added = known.added;
     if (!known && isUpload(video)) {
-      next.added = seen.get(video.id) ?? stamp;
+      next.added = stamp;
       added.push(next);
     } else if (!known) older.push(next);
-    else if (known.title !== video.title)
-      retitled.push({ from: known.title, to: video.title, id: video.id });
+    else if (known.title !== next.title)
+      retitled.push({ from: known.title, to: next.title, id: video.id });
     videos.set(video.id, next);
   }
   const removed = [...before.values()].filter((video) => !videos.has(video.id));
@@ -124,36 +148,50 @@ export function mergeCatalog(previous, fetched, now, proposed = null) {
   const listsBefore = new Map((previous?.playlists ?? []).map((list) => [list.id, list]));
   const lists = new Map(fetched.complete ? [] : listsBefore);
   for (const list of fetched.playlists) {
-    const known = fetched.complete ? [] : (listsBefore.get(list.id)?.videos ?? []);
-    lists.set(list.id, { ...list, videos: [...new Set([...known, ...list.videos])] });
+    // A feed has a playlist's latest 15; an export or the API, all of it, in its order.
+    const known = listsBefore.get(list.id)?.videos ?? [];
+    const all =
+      fetched.via === 'feed'
+        ? [...known, ...list.videos]
+        : [...list.videos, ...(late ? known : [])];
+    lists.set(list.id, { ...list, videos: [...new Set(all)] });
+  }
+  // Its name alone was read this time: its videos are those of the last time.
+  for (const id of fetched.unread ?? []) {
+    const list = listsBefore.get(id);
+    if (list && !lists.has(id)) lists.set(id, list);
   }
   const newLists = [...lists.values()].filter((list) => !listsBefore.has(list.id));
 
+  const complete = fetched.complete ? day : previous?.complete;
+  // The API's rule holds for as long as anything it gave is kept (MAX_AGE_DAYS).
+  const api = fetched.via === 'api' ? day : previous?.api;
+  const exported = fetched.via === 'export' ? stamp : previous?.exported;
   const catalog = {
     source: { ...fetched.source, title: fetched.source.title || previous?.source.title || '' },
-    // Once from the API, the 30-day rule holds for what is kept from it.
-    via: fetched.complete
-      ? 'api'
-      : previous?.via === 'api'
-        ? 'api and feed'
-        : (previous?.via ?? 'feed'),
-    checked: stamp.slice(0, 10),
-    // The last time all of it was read: a feed renews only its latest 15.
-    ...((fetched.complete || previous?.complete) && {
-      complete: fetched.complete ? stamp.slice(0, 10) : previous.complete,
-    }),
+    // How it was last read, and when.
+    via: fetched.via,
+    checked: late ? previous.checked : day,
+    // The last time all of it was read.
+    ...(complete && { complete }),
+    ...(api && { api }),
+    ...(exported && { exported }),
     videos: [...videos.values()].sort(newestFirst),
     playlists: [...lists.values()],
   };
   return { catalog, first: !previous, added, older, removed, retitled, newLists };
 }
 
-/** Whether a merged catalog says anything new, or is due to be written again for its date alone. */
+/**
+ * Whether a merged catalog says anything new. An export's date is news of its own (the site says
+ * when the channels were last read); another reading of the same is written only once it is a
+ * while old, so that the API's rule is kept without a change for every look.
+ */
 export function worthWriting(previous, next) {
   if (!previous) return true;
-  const content = ({ checked, complete, ...rest }) => JSON.stringify(rest);
+  const content = ({ $comment, via, checked, complete, api, ...rest }) => JSON.stringify(rest);
   if (content(previous) !== content(next)) return true;
-  return ageInDays(previous.complete ?? previous.checked, Date.parse(next.checked)) >= RECHECK_DAYS;
+  return ageInDays(previous.api ?? previous.checked, Date.parse(next.checked)) >= RECHECK_DAYS;
 }
 
 /** A sudden loss is more likely a fault on the way than a scholar emptying a channel. */
@@ -168,14 +206,11 @@ export function writeCatalog({ videos, playlists, ...head }) {
       : `[\n${items.map((i) => `    ${JSON.stringify(i)}`).join(',\n')}\n  ]`;
   const fields = Object.entries({
     $comment:
-      'Generated by scripts/dawah-refresh.mjs from YouTube. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.',
+      "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
     ...head,
   }).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
   return `{\n${[...fields, `  "videos": ${lines(videos)}`, `  "playlists": ${lines(playlists)}`].join(',\n')}\n}\n`;
 }
-
-/** A title from YouTube inside the pull request's text: as code, so nothing in it acts there. */
-const quoted = (text) => `\`${text.replace(/[`\r\n]+/g, ' ').trim() || ' '}\``;
 
 /** Words that usually name a book's explanation or a podcast: a hint for the owner, never a tag. */
 const HINTS = [
@@ -183,72 +218,3 @@ const HINTS = [
   ['podcast', /بودكاست|podcast/i],
 ];
 export const hintFor = (title) => HINTS.find(([, words]) => words.test(title))?.[0] ?? null;
-
-/** What a refresh found, for the owner to read before merging it. */
-export function summarize(changes) {
-  const count = (of) => changes.reduce((sum, change) => sum + change[of].length, 0);
-  const first = changes.filter((change) => change.first).length;
-  const headline =
-    count('added') > 0
-      ? `${count('added')} new ${count('added') === 1 ? 'video' : 'videos'}`
-      : first > 0
-        ? `${first} ${first === 1 ? 'source' : 'sources'} read for the first time`
-        : count('newLists') + count('removed') + count('retitled') > 0
-          ? 'changes on the channels'
-          : 'the channels read again';
-  const lines = [headline, ''];
-  const unchanged = [];
-  for (const { catalog, first, added, older, removed, retitled, newLists } of changes) {
-    if (!first && [added, older, removed, retitled, newLists].every((list) => list.length === 0)) {
-      unchanged.push(quoted(catalog.source.title || catalog.source.id));
-      continue;
-    }
-    lines.push(`### ${quoted(catalog.source.title || catalog.source.id)}`, '');
-    if (first)
-      lines.push(
-        `Read for the first time: ${older.length} videos, ${catalog.playlists.length} playlists.`,
-        '',
-      );
-    else {
-      const videoLine = (v) =>
-        `- [watch](https://www.youtube.com/watch?v=${v.id}) ${quoted(v.title)} (${v.published.slice(0, 10)})`;
-      if (added.length > 0)
-        lines.push(`**New videos: ${added.length}**`, '', ...added.map(videoLine), '');
-      if (older.length > 0)
-        lines.push(`Older videos found: ${older.length} (not shown as new).`, '');
-      if (removed.length > 0)
-        lines.push(
-          `**No longer on YouTube: ${removed.length}**`,
-          '',
-          ...removed.map((v) => `- ${quoted(v.title)}`),
-          '',
-        );
-      if (retitled.length > 0)
-        lines.push(
-          `**Renamed: ${retitled.length}**`,
-          '',
-          ...retitled.map((v) => `- ${quoted(v.from)} → ${quoted(v.to)}`),
-          '',
-        );
-    }
-    if (newLists.length > 0) {
-      lines.push(
-        `**New playlists: ${newLists.length}** (untagged until you say what they are in \`content/dawah/playlists.json\`)`,
-        '',
-      );
-      for (const list of newLists) {
-        const hint = hintFor(list.title);
-        lines.push(
-          `- ${quoted(list.title)}: ${list.videos.length} videos, \`${list.id}\`${hint ? `; its title suggests \`${hint}\`` : ''}`,
-        );
-      }
-      lines.push('');
-    }
-  }
-  if (unchanged.length > 0) lines.push(`Nothing new: ${unchanged.join(', ')}.`, '');
-  // GitHub takes 65,536 characters.
-  const text = lines.join('\n');
-  return text.length > 60_000
-    ? `${text.slice(0, text.lastIndexOf('\n', 60_000))}\n\n(and more)`
-    : text;
-}

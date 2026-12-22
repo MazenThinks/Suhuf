@@ -1,6 +1,6 @@
 // The Dawah catalog, put together at build time from content/dawah/: what the owner wrote (scholars,
 // shows, what a playlist is, what stays hidden) over what YouTube says (catalog/, written by
-// scripts/dawah-refresh.mjs). A mistake in the hand-written files fails the build, with its place.
+// scripts/dawah-import.mjs from the channels' exports). A mistake in the hand-written files fails the build, with its place.
 // Server only (node:fs).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -67,7 +67,8 @@ export type SourceCatalog = {
   videos: {
     id: string;
     title: string;
-    published: string;
+    /** A moment or a day; null where an export doesn't say yet. */
+    published: string | null;
     added?: string;
     seconds?: number;
     vertical?: boolean;
@@ -161,7 +162,10 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
   };
 
   const found = new Map<string, SourceCatalog['videos'][number]>();
-  const playlists = new Map<string, { title: string; videos: string[]; owners: string[] }>();
+  const playlists = new Map<
+    string,
+    { title: string; videos: string[]; owners: string[]; channel: string }
+  >();
   const uploads = new Map<string, string[]>();
   for (const { source, videos, playlists: lists } of content.catalogs) {
     const owners = [
@@ -183,26 +187,57 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
       found.set(video.id, { ...known, ...video, ...(known?.added && { added: known.added }) });
       credit(video.id, all);
     }
-    for (const list of lists) playlists.set(list.id, { ...list, owners: all });
+    for (const list of lists) playlists.set(list.id, { ...list, owners: all, channel: source.id });
   }
   for (const [id, entry] of Object.entries(content.videos))
     if (found.has(id)) credit(id, entry.scholars);
 
-  const order = [...found.values()].sort((a, b) =>
-    a.published < b.published ? 1 : a.published > b.published ? -1 : a.id < b.id ? -1 : 1,
-  );
+  // Newest first; those without a date last. On one day, as their channel has them.
+  const order = [...found.values()].sort((a, b) => {
+    const [first, second] = [a.published ?? '', b.published ?? ''];
+    return first < second ? 1 : first > second ? -1 : 0;
+  });
   const position = new Map(order.map((video, at) => [video.id, at]));
   const at = (ids: Iterable<string>) => [...new Set(ids)].flatMap((id) => position.get(id) ?? []);
 
-  // Named in the titles of its hosts' videos, whatever the spelling of the letters.
+  // Named in the titles of its hosts' videos and playlists, whatever the spelling of the letters.
   const folded = new Map(order.map((video) => [video.id, foldText(video.title)]));
+  /** Playlists a show gathered by its titles has whole: not shown a second time by themselves. */
+  const inShow = new Set<string>();
   const named = ({ hosts, titles = [] }: DawahContent['shows'][number]) => {
     const words = titles.map(foldText);
+    const has = (title = '') => words.some((each) => title.includes(each));
     const theirs = content.scholars.filter((s) => hosts.includes(s.id)).flatMap((s) => s.channels);
-    return theirs
-      .flatMap((channel) => uploads.get(channel.id) ?? [])
-      .filter((id) => words.some((each) => folded.get(id)?.includes(each)));
+    const lists = [...playlists].filter(
+      ([id, list]) =>
+        // One the owner says something about stands for itself.
+        !content.playlists[id] &&
+        theirs.some((channel) => channel.id === list.channel) &&
+        has(foldText(list.title)),
+    );
+    for (const [id] of lists) inShow.add(id);
+    return [
+      ...theirs
+        .flatMap((channel) => uploads.get(channel.id) ?? [])
+        .filter((id) => has(folded.get(id))),
+      ...lists.flatMap(([, list]) => list.videos),
+    ];
   };
+
+  // Read from the feeds, or from an export that stopped halfway: not all of it.
+  const partial = new Set(content.catalogs.flatMap((c) => (c.complete ? [] : [c.source.id])));
+  const titles = new Map(content.catalogs.map((c) => [c.source.id, c.source.title]));
+  const channel = ({ id, handle }: OwnedChannel): Channel => ({
+    id,
+    title: titles.get(id) || handle || id,
+  });
+  const isPartial = (channels: OwnedChannel[]) => channels.some((c) => partial.has(c.id));
+  const oldest = (channels: OwnedChannel[]) =>
+    content.catalogs
+      .filter((c) => channels.some(({ id }) => id === c.source.id))
+      .map((c) => c.checked)
+      .sort()
+      .at(0) ?? null;
 
   const lists: DawahList[] = [];
   for (const show of content.shows) {
@@ -220,6 +255,8 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
       title: { ar: show.title.ar, en: show.title.en },
       book: show.book ?? null,
       scholars: inOrder(show.hosts),
+      channels: show.channels.map(channel),
+      partial: isPartial(show.channels),
       // A book from its first lesson on; a podcast from its latest episode back.
       videos: at(episodes).sort((a, b) => (show.kind === 'book-explanation' ? b - a : a - b)),
     });
@@ -231,7 +268,8 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
     if (said.hidden || videos.length === 0) continue;
     for (const video of list.videos) if (found.has(video)) credit(video, said.scholars);
     // A show whose one playlist this is has it whole: once is enough.
-    if (show && show.playlists.length === 1 && show.channels.length === 0) continue;
+    if (inShow.has(id) || (show && show.playlists.length === 1 && show.channels.length === 0))
+      continue;
     lists.push({
       id,
       show: false,
@@ -239,6 +277,8 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
       title: { ar: list.title, en: said.title?.en ?? null },
       book: said.book ?? null,
       scholars: inOrder([...list.owners, ...(show?.hosts ?? []), ...(said.scholars ?? [])]),
+      channels: [],
+      partial: false,
       videos,
     });
   }
@@ -248,13 +288,13 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
 
   const videos = order.map((video): Video => {
     const said = content.videos[video.id];
-    const published = video.published.slice(0, 10);
+    const published = video.published?.slice(0, 10) ?? null;
     const title: Titled = { ar: video.title, en: said?.title?.en ?? null };
     return {
       id: video.id,
       title,
       published,
-      added: video.added ?? published,
+      added: video.added ?? published ?? '',
       seconds: video.seconds ?? null,
       vertical: video.vertical ?? false,
       embeds: video.embeds ?? true,
@@ -263,30 +303,20 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
     };
   });
 
-  // Read from the feeds only: the latest videos, not all.
-  const partial = new Set(content.catalogs.flatMap((c) => (c.complete ? [] : [c.source.id])));
-  const titles = new Map(content.catalogs.map((c) => [c.source.id, c.source.title]));
-  const channel = ({ id, handle }: OwnedChannel): Channel => ({
-    id,
-    title: titles.get(id) || handle || id,
-  });
   return {
     scholars: content.scholars.map((s) => ({
       id: s.id,
       name: s.name,
       bio: { ar: s.bio?.ar ?? null, en: s.bio?.en ?? null },
       channels: s.channels.map(channel),
-      partial: s.channels.some((c) => partial.has(c.id)),
+      partial: isPartial(s.channels),
+      checked: oldest(s.channels),
       videos: videos.filter((v) => v.scholars.includes(s.id)).length,
       lists: lists.filter((l) => l.scholars.includes(s.id)).length,
     })),
     lists,
     videos,
-    checked:
-      content.catalogs
-        .map((c) => c.checked)
-        .sort()
-        .at(0) ?? null,
+    checked: oldest([...content.scholars, ...content.shows].flatMap((owner) => owner.channels)),
   };
 }
 
@@ -319,6 +349,10 @@ export type DawahFront = {
   latest: string;
   arrivals: string[];
   scholars: Scholar[];
+  /** Everyone's and every show's. */
+  channels: Channel[];
+  /** Not all of the channels' videos are here. */
+  partial: boolean;
   recent: VideoEntry[];
   lists: { kind: ListKind; total: number; first: ListEntry[] }[];
   types: { value: VideoType; count: number }[];
@@ -337,6 +371,8 @@ export function frontOf(catalog: DawahCatalog): DawahFront {
     latest: updates.latest,
     arrivals: updates.videos.map((v) => v.added),
     scholars: catalog.scholars,
+    channels: [...catalog.scholars, ...catalog.lists].flatMap((owner) => owner.channels),
+    partial: [...catalog.scholars, ...catalog.lists].some((owner) => owner.partial),
     recent: catalog.videos.slice(0, RECENT_ROWS).flatMap((_, at) => videoEntry(catalog, lists, at)),
     lists: LIST_KINDS.map((kind) => {
       const all = catalog.lists.filter((list) => list.kind === kind);

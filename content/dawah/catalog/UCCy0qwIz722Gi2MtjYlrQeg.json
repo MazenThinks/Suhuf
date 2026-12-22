@@ -1,0 +1,24 @@
+{
+  "$comment": "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+  "source": {"type":"channel","id":"UCCy0qwIz722Gi2MtjYlrQeg","title":"إنه القرآن"},
+  "via": "feed",
+  "checked": "2026-12-22",
+  "videos": [
+    {"id":"XYDx1Uhy80w","title":"بصائر دعوية في 4 دقائق | د. أحمد عبد المنعم | ملخص أمسية تربوية 45","published":"2026-12-21T18:45:45Z"},
+    {"id":"iV4XfVdwAGs","title":"التناول القرآني للأحكام الشرعية (الطلاق نموذجاً) | د.أحمد عبد المنعم","published":"2026-12-21T16:42:47Z"},
+    {"id":"QbSE7aM2LpM","title":"الآن يا عمر | م. باسل مؤنس - رحمه الله","published":"2026-12-19T16:58:52Z"},
+    {"id":"zPUxTZuptsM","title":"أهمية التأني في إنكار المنكر | د. أحمد عبد المنعم","published":"2026-12-15T21:39:38Z","vertical":true},
+    {"id":"y3H9KiTJfCg","title":"صُدمت في داعية تحبه؟","published":"2026-12-14T17:51:56Z"},
+    {"id":"uBRQUBg7Ql4","title":"أمسية تربوية (45) | بصائر دعوية | د. أحمد عبد المنعم","published":"2026-12-13T16:00:38Z"},
+    {"id":"JDz9gteow5Y","title":"دينك متعلق بمين؟ | د. أحمد عبد المنعم | من أمسية تربوية 21","published":"2026-12-11T14:00:25Z"},
+    {"id":"ArRK8AyiIy0","title":"تعود الملل.","published":"2026-12-03T20:55:48Z","vertical":true},
+    {"id":"FccS_qqVmiE","title":"الإخلاص في زمن الاستعراض | خطبة جمعة | الشيخ عمرو الشرقاوي","published":"2026-12-03T14:16:16Z"},
+    {"id":"wtgIJtQoBKM","title":"زي ما أنت من خمس سنين؟ | د. أحمد عبد المنعم | من أمسية تربوية (38)","published":"2026-12-01T16:30:09Z"},
+    {"id":"Xr4vmp0of0g","title":"الحق، أم ما يطلبه المستمعون؟","published":"2026-11-29T19:11:30Z","vertical":true},
+    {"id":"-p0if7KRo8c","title":"ولله المثل الأعلى | خطبة جمعة | د. أحمد عبد المنعم","published":"2026-11-27T17:23:23Z"},
+    {"id":"GA-LZMNkYsU","title":"هذه غَدْرة فلان | خطبة جمعة | د.أحمد عبد المنعم","published":"2026-11-25T16:02:00Z"},
+    {"id":"7efOPs8tUZE","title":"قد تأتيك الفتنة على طبق من ذهب | د. أحمد عبد المنعم | من أمسية تربوية (44)","published":"2026-11-23T19:09:07Z"},
+    {"id":"akvu-rI_x_c","title":"منهجية القرآن في بناء الإرادة والاستجابة | خطبة جمعة | د.أحمد عبد المنعم","published":"2026-11-21T16:00:15Z"}
+  ],
+  "playlists": []
+}

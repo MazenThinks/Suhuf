@@ -45,11 +45,15 @@ export function Follow({
   feed,
   channels,
   checked,
+  each = false,
   partial = false,
 }: {
   feed: string;
   channels: readonly Channel[];
+  /** The day of the oldest reading. */
   checked: string | null;
+  /** Of everyone's channels, read on different days. */
+  each?: boolean;
   /** Not all of the channels' videos are here. */
   partial?: boolean;
 }) {
@@ -111,7 +115,7 @@ export function Follow({
       </ul>
       {checked && (
         <p className="mt-5 border-t border-rule pt-3 text-sm text-ink-muted">
-          {t.rich('checked', { date: () => <Day day={checked} /> })}
+          {t.rich(each ? 'checkedSince' : 'checked', { date: () => <Day day={checked} /> })}
           {partial && ` ${t('partial')}`}
         </p>
       )}

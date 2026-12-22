@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type DawahContent,
+  frontOf,
   getDawah,
   problemsIn,
   readContent,
@@ -8,23 +9,27 @@ import {
   type SourceCatalog,
   updatesOf,
 } from '@/lib/dawah/data';
+import { dawahFeed } from '@/lib/dawah/feed';
 import {
   hubHref,
+  listPiece,
   listsByVideo,
   mainList,
   NO_FILTERS,
   packCatalog,
   readHub,
   unpackCatalog,
+  VIDEO_FILES,
+  videoEntry,
+  videoFile,
+  videoPieces,
   watchHref,
 } from '@/lib/dawah/model';
 import {
-  hintFor,
   looksBroken,
   mergeCatalog,
   parseFeed,
   secondsOf,
-  summarize,
   videoFromApi,
   worthWriting,
   writeCatalog,
@@ -184,6 +189,109 @@ describe('scholars, channels and shows', () => {
     ]);
   });
 
+  it('has the playlist of a series it gathers inside it, not beside it', () => {
+    const series = {
+      id: 'a-book',
+      title: { ar: 'شرح الكتاب', en: null },
+      kind: 'book-explanation' as const,
+      hosts: ['first'],
+      channels: [],
+      playlists: [],
+      titles: ['شرح الكتاب الأول'],
+    };
+    const withTags = (playlists: DawahContent['playlists']) =>
+      resolveDawah({
+        ...content,
+        shows: [series],
+        playlists,
+        catalogs: [
+          source(
+            'a',
+            [
+              ['l2', '02-01', { title: '٢ - باب | شرح الكتاب الاول' }],
+              ['l1', '01-01', { title: '١ - المقدمة | شَرح الكتاب الأول' }],
+              ['intro', '01-02', { title: 'قبل أن نبدأ' }],
+              ['other', '03-01', { title: 'شيء آخر' }],
+            ],
+            [
+              ['PLthe-book-1', 'سلسلة شرح الكتاب الأول كاملة', ['l1', 'intro', 'l2']],
+              ['PLsomething', 'خواطر', ['other']],
+            ],
+          ),
+        ],
+      }).lists.map((l) => [l.id, l.videos.length]);
+    // What its playlist has beside those named so joins it too.
+    expect(withTags({})).toEqual([
+      ['PLsomething', 1],
+      ['a-book', 3],
+    ]);
+    // Said something about by the owner, it stands for itself.
+    expect(withTags({ 'PLthe-book-1': { kind: 'book-explanation' } })).toHaveLength(3);
+  });
+
+  it('puts videos without a day last, never new and in no feed', () => {
+    const undated = resolveDawah({
+      ...content,
+      shows: [],
+      catalogs: [
+        source('c', [
+          ['none', '01-01', { published: null }],
+          ['c1', '04-01'],
+          ['same', '04-01', { published: '2026-04-01T09:00:00Z' }],
+        ]),
+      ],
+    });
+    expect(undated.videos.map((v) => [v.id, v.published, v.added])).toEqual([
+      [video('c1'), '2026-04-01', '2026-04-01'],
+      [video('same'), '2026-04-01', '2026-04-01'],
+      [video('none'), null, ''],
+    ]);
+    expect(unpackCatalog(packCatalog(undated))).toEqual(undated);
+    expect(dawahFeed(undated, null, 'x')).not.toContain(video('none'));
+    expect(updatesOf(undated).latest).toBe('2026-04-01');
+  });
+
+  it("knows a show's own channels, and whether all of them is here", () => {
+    expect(list('shared-show')).toMatchObject({
+      channels: [{ id: channel('s'), title: 'Channel s' }],
+      partial: true,
+    });
+    expect(frontOf(library)).toMatchObject({ partial: true });
+    expect(frontOf(library).channels.map((c) => c.title)).toEqual(
+      ['a', 'b', 'c', 's'].map((letter) => `Channel ${letter}`),
+    );
+  });
+
+  it('is cut into pieces that say what the whole says', () => {
+    const pieces = videoPieces(library);
+    expect(pieces).toHaveLength(VIDEO_FILES);
+    const lists = listsByVideo(library);
+    library.videos.forEach((whole, at) => {
+      const piece = pieces[videoFile(whole.id)]!;
+      const here = piece.videos.findIndex((v) => v.id === whole.id);
+      const inPiece = listsByVideo(piece);
+      expect(videoEntry(piece, inPiece, here)).toEqual(videoEntry(library, lists, at));
+      expect(inPiece.get(here)?.map((l) => l.id)).toEqual(lists.get(at)?.map((l) => l.id));
+      expect(unpackCatalog(packCatalog(piece))).toEqual(piece);
+      // In no list: the latest of theirs come along, to stand below it.
+      if (!lists.has(at))
+        for (const v of library.videos
+          .filter((v) => v.scholars.includes(whole.scholars[0]!))
+          .slice(0, 7))
+          expect(piece.videos.map((p) => p.id)).toContain(v.id);
+    });
+    for (const list of library.lists) {
+      const piece = listPiece(library, list);
+      expect(piece.lists).toHaveLength(1);
+      expect(piece.lists[0]?.videos.map((at) => piece.videos[at]?.id)).toEqual(
+        list.videos.map((at) => library.videos[at]?.id),
+      );
+      expect(piece.scholars.map((s) => s.id)).toEqual(
+        expect.arrayContaining(piece.lists[0]!.scholars),
+      );
+    }
+  });
+
   it('adds whoever the owner names for one video, and their English title', () => {
     expect(of('s2')).toMatchObject({
       scholars: ['first', 'second', 'guest'],
@@ -312,6 +420,7 @@ const fetched = (
   names: [name: string, day: string, title?: string][],
   playlists: { id: string; title: string; videos: string[] }[] = [],
 ): Fetched => ({
+  via: complete ? 'api' : 'feed',
   complete,
   source: { type: 'channel', id: channel('a'), title: 'قناة' },
   videos: names.map(([name, day, title = name]) => ({
@@ -386,9 +495,9 @@ describe('refreshing a catalog', () => {
     );
     expect(names(next.catalog.videos)).toEqual(['c', 'a', 'b']);
     expect(next.catalog.playlists[0].videos).toEqual(ids(['a', 'c']));
-    expect(next.catalog.via).toBe('api and feed');
+    expect(next.catalog.via).toBe('feed');
     // What came from the API is as old as the last time the API was asked.
-    expect(next.catalog.complete).toBe('2026-12-22');
+    expect(next.catalog).toMatchObject({ api: '2026-12-22', complete: '2026-12-22' });
   });
 
   it("doesn't call a channel's old videos new when the API finds them after the feeds", () => {
@@ -404,17 +513,6 @@ describe('refreshing a catalog', () => {
     );
     expect(names(all.added)).toEqual(['c']);
     expect(names(all.older)).toEqual(['old']);
-  });
-
-  it('keeps the moment a video was first proposed until it is merged', () => {
-    const next = fetched(true, [
-      ['c', '12-22'],
-      ['a', '12-01'],
-      ['b', '11-01'],
-    ]);
-    const proposed = mergeCatalog(first.catalog, next, NOW);
-    const again = mergeCatalog(first.catalog, next, NOW + 6 * 36e5, proposed.catalog);
-    expect(again.catalog.videos[0].added).toBe('2026-12-22T10:00:00Z');
   });
 
   it('writes only what says something, or before the 30 days are near', () => {
@@ -436,34 +534,6 @@ describe('refreshing a catalog', () => {
     expect(looksBroken(many, { videos: Array.from({ length: 15 }) })).toBe(false);
     expect(looksBroken(null, { videos: [] })).toBe(false);
   });
-
-  it("tells the owner what came, with nothing in a title acting on GitHub's page", () => {
-    const next = mergeCatalog(
-      first.catalog,
-      fetched(
-        true,
-        [
-          ['c', '12-22', '@someone `x` <img src=a>'],
-          ['a', '12-01'],
-          ['b', '11-01'],
-        ],
-        [{ id: 'PLbook-list1', title: 'شرح كتاب كذا', videos: ids(['a']) }],
-      ),
-      NOW,
-    );
-    const text = summarize([next]);
-    expect(text.split('\n')[0]).toBe('1 new video');
-    expect(text).toContain('`@someone  x  <img src=a>`');
-    expect(text).toContain('its title suggests `book-explanation`');
-    expect(hintFor('دروس متفرقة')).toBeNull();
-  });
-
-  it('names a channel with nothing new in one line, not under a heading of its own', () => {
-    const now = source('a', [['a1', '12-01']]);
-    const text = summarize([mergeCatalog(now, source('a', [['a1', '12-01']]), NOW)]);
-    expect(text).toContain('Nothing new: `Channel a`.');
-    expect(text).not.toContain('###');
-  });
 });
 
 describe('content/dawah', () => {
@@ -478,5 +548,20 @@ describe('content/dawah', () => {
       'UC_FFy2YxiElNMba-t-6VwTA',
       'UCoFflcHXUS78RlNMQJDbNGw',
     ]);
+  });
+
+  it('has something of every scholar, channel and show the owner chose', () => {
+    const { catalogs, scholars, shows } = readContent();
+    const read = new Map(catalogs.map((c) => [c.source.id, c.videos.length]));
+    for (const { id } of [...scholars, ...shows].flatMap((owner) => owner.channels))
+      expect(read.get(id), id).toBeGreaterThan(0);
+    const real = getDawah();
+    for (const { id } of scholars)
+      expect(real.scholars.find((s) => s.id === id)?.videos, id).toBeGreaterThan(0);
+    // A podcast with a channel of its own is on the page of each of its hosts.
+    for (const { id, hosts } of shows)
+      expect(new Set(real.lists.find((l) => l.id === id)?.scholars), id).toEqual(new Set(hosts));
+    expect(shows.find((s) => s.id === 'waie')?.hosts).toContain('ahmed-amer');
+    expect(shows.find((s) => s.id === 'eh-el-moshkla')?.hosts).toContain('mohamed-elghaleez');
   });
 });

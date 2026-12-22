@@ -1,5 +1,5 @@
 {
-  "$comment": "The scholars of the Dawah section, chosen by the owner, in the order shown. Written by hand. `id` is the page's address and never changes. `channels`: every YouTube channel of theirs alone; all are merged into one page. `bio`: the owner's own words, or null. A show with several hosts goes in shows.json, not here. After adding one, run `pnpm content:dawah`.",
+  "$comment": "The scholars of the Dawah section, and channels of several speakers, chosen by the owner, in the order shown. Written by hand. `id` is the page's address and never changes. `channels`: every YouTube channel of theirs alone; all are merged into one page. `bio`: the owner's own words, or null. A podcast or a show with its own channel goes in shows.json, not here. After adding one, drop its channel's export into YouTubeChannelsJSONs/ and run `pnpm content:dawah`.",
   "scholars": [
     {
       "id": "amgad-samir",
@@ -9,6 +9,36 @@
         { "id": "UC_FFy2YxiElNMba-t-6VwTA", "handle": "@amgad_samir" },
         { "id": "UCoFflcHXUS78RlNMQJDbNGw", "handle": null }
       ]
+    },
+    {
+      "id": "its-the-quran",
+      "name": { "ar": "إنه القرآن", "en": "It's The Quran" },
+      "bio": { "ar": null, "en": null },
+      "channels": [{ "id": "UCCy0qwIz722Gi2MtjYlrQeg", "handle": "@itsthequranofficial" }]
+    },
+    {
+      "id": "omar-abdelkafy",
+      "name": { "ar": "عمر عبد الكافي", "en": "Omar Abdelkafy" },
+      "bio": { "ar": null, "en": null },
+      "channels": [{ "id": "UCKUOmGXE9Ytlc2EzpGqimtw", "handle": "@abdelkafytube" }]
+    },
+    {
+      "id": "ahmed-amer",
+      "name": { "ar": "أحمد عامر", "en": "Ahmed Amer" },
+      "bio": { "ar": null, "en": null },
+      "channels": [{ "id": "UCah56qawts736uNxZA3inLQ", "handle": "@ahmedamercaller" }]
+    },
+    {
+      "id": "ibrahem-emam",
+      "name": { "ar": "د. إبراهيم إمام", "en": "Dr. Ibrahem Emam" },
+      "bio": { "ar": null, "en": null },
+      "channels": [{ "id": "UC6lo-OOraLw7uX94V2XKNnA", "handle": "@Dr.Ibrahem_Emam" }]
+    },
+    {
+      "id": "mohamed-elghaleez",
+      "name": { "ar": "محمد الغليظ", "en": "Mohamed El-Ghaleez" },
+      "bio": { "ar": null, "en": null },
+      "channels": [{ "id": "UC87hmYpPnVdgmv4bvs0V-eg", "handle": "@mohelghaleez" }]
     }
   ]
 }

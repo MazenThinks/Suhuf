@@ -16,8 +16,8 @@ import { ageInDays, MAX_AGE_DAYS } from './dawah-catalog.mjs';
 
 const MAX_FILES = 20_000;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
-/** The whole library in one file, for the search: past this, compressed, it should be split. */
-const HEAVY = 300 * 1024;
+/** The whole library in one file, for the search alone: past this, compressed, it should be split. */
+const HEAVY = 600 * 1024;
 
 const failures = [];
 const warnings = [];
@@ -42,14 +42,35 @@ for (const { videos, playlists } of catalogs)
     titles.get(id).add(title);
   }
 
+const checkTitles = (where, { videos, lists }) => {
+  for (const [id, title] of videos)
+    if (!titles.get(id)?.has(title))
+      failures.push(`${where}, video ${id}: its title isn't the channel's`);
+  for (const [id, title, , , inList, extra] of lists) {
+    if (!extra?.show && !titles.get(id)?.has(title))
+      failures.push(`${where}, playlist ${id}: its title isn't the channel's`);
+    if (inList.some((at) => !videos[at])) failures.push(`${where}, ${id}: a video isn't there`);
+  }
+};
 const packed = json('out/data/dawah/catalog.json');
 if (packed) {
-  for (const [id, title] of packed.videos)
-    if (!titles.get(id)?.has(title)) failures.push(`video ${id}: its title isn't the channel's`);
-  for (const [id, title, , , videos, extra] of packed.lists) {
-    if (!extra?.show && !titles.get(id)?.has(title))
-      failures.push(`playlist ${id}: its title isn't the channel's`);
-    if (videos.some((at) => !packed.videos[at])) failures.push(`list ${id}: a video isn't there`);
+  checkTitles('catalog.json', packed);
+  // The pieces a video's or a list's page loads: all of it is in them.
+  const inPieces = new Set();
+  for (const name of readdirSync('out/data/dawah/videos')) {
+    const piece = json(join('out/data/dawah/videos', name));
+    checkTitles(`videos/${name}`, piece);
+    for (const [id] of piece.videos) inPieces.add(id);
+  }
+  for (const [id] of packed.videos)
+    if (!inPieces.has(id)) failures.push(`video ${id}: in none of data/dawah/videos/`);
+  for (const [id, , , , videos] of packed.lists) {
+    const piece = json(`out/data/dawah/lists/${id}.json`);
+    if (!piece) continue;
+    checkTitles(`lists/${id}.json`, piece);
+    const order = (from, list) => list.map((at) => from.videos[at]?.[0]).join();
+    if (order(packed, videos) !== order(piece, piece.lists[0]?.[4] ?? []))
+      failures.push(`lists/${id}.json: not the list's videos in its order`);
   }
   const size = gzipSync(JSON.stringify(packed)).length;
   if (size > HEAVY)
@@ -99,12 +120,12 @@ for (const [file, key] of [
   for (const id of Object.keys(json(`content/dawah/${file}`)[key]))
     if (!titles.has(id)) warnings.push(`${file}: ${id} isn't on any of the channels`);
 
-for (const { source, via, checked, complete } of catalogs) {
-  if (!via.startsWith('api')) continue;
-  const age = ageInDays(complete ?? checked, Date.now());
+for (const { source, api } of catalogs) {
+  if (!api) continue;
+  const age = ageInDays(api, Date.now());
   if (age > MAX_AGE_DAYS - 5)
     warnings.push(
-      `${source.title}: read from the YouTube API ${age} days ago; it may be kept ${MAX_AGE_DAYS} without being read again (pnpm content:dawah, with a key)`,
+      `${source.title}: read from the YouTube API ${age} days ago; it may be kept ${MAX_AGE_DAYS} without being read again (pnpm content:dawah-feeds, with a key)`,
     );
 }
 

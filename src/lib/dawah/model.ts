@@ -23,8 +23,10 @@ export type Scholar = {
   name: { ar: string; en: string };
   bio: { ar: string | null; en: string | null };
   channels: Channel[];
-  /** Only the latest videos of at least one of their channels are here (scripts/dawah-refresh.mjs). */
+  /** Not all the videos of at least one of their channels are here yet. */
   partial: boolean;
+  /** The day the oldest reading of their channels was made; null before the first. */
+  checked: string | null;
   /** Theirs alone or shared with others. */
   videos: number;
   lists: number;
@@ -39,6 +41,9 @@ export type DawahList = {
   /** The book explained, where the owner names it. */
   book: Titled | null;
   scholars: string[];
+  /** A show's own channels, where it has some; `partial` as a scholar's. */
+  channels: Channel[];
+  partial: boolean;
   /** Positions in `videos`: a playlist's own order, a show's newest first. */
   videos: number[];
 };
@@ -46,9 +51,12 @@ export type DawahList = {
 export type Video = {
   id: string;
   title: Titled;
-  /** The day YouTube says it was published (YYYY-MM-DD). */
-  published: string;
-  /** When it came to Suhuf, as an instant that sorts as text; what "new" is measured by. */
+  /** The day YouTube says it was published (YYYY-MM-DD); null where that isn't known. */
+  published: string | null;
+  /**
+   * When it came to Suhuf, as an instant that sorts as text; what "new" is measured by. Empty for
+   * one whose day isn't known.
+   */
   added: string;
   seconds: number | null;
   vertical: boolean;
@@ -64,11 +72,14 @@ export type DawahCatalog = {
   lists: DawahList[];
   /** Newest first. */
   videos: Video[];
-  /** The day the channels were last read (YYYY-MM-DD); null before the first time. */
+  /** The oldest of the days the channels were last read (YYYY-MM-DD); null before the first. */
   checked: string | null;
 };
 
-/** One video on the wire; scholars as positions, trailing values left out where they are the usual. */
+/**
+ * One video on the wire; scholars as positions, no day as an empty one, trailing values left out
+ * where they are the usual.
+ */
 type PackedVideo = [
   id: string,
   title: string,
@@ -83,7 +94,7 @@ type PackedList = [
   kind: number,
   scholars: number[],
   videos: number[],
-  extra?: { en?: string; show?: 1; book?: Titled },
+  extra?: { en?: string; show?: 1; book?: Titled; channels?: Channel[]; partial?: 1 },
 ];
 export type PackedCatalog = {
   scholars: Scholar[];
@@ -103,12 +114,18 @@ export function packCatalog(catalog: DawahCatalog): PackedCatalog {
     videos: catalog.videos.map((v) => {
       const extra = {
         ...(v.title.en !== null && { en: v.title.en }),
-        ...(v.added !== v.published && { added: v.added }),
+        ...(v.added !== (v.published ?? '') && { added: v.added }),
         ...(v.vertical && { vertical: 1 as const }),
         ...(!v.embeds && { noEmbed: 1 as const }),
         ...(v.kind && { kind: v.kind }),
       };
-      const row: PackedVideo = [v.id, v.title.ar, v.published, at(v.scholars), v.seconds ?? 0];
+      const row: PackedVideo = [
+        v.id,
+        v.title.ar,
+        v.published ?? '',
+        at(v.scholars),
+        v.seconds ?? 0,
+      ];
       if (!isEmpty(extra)) row.push(extra);
       return row;
     }),
@@ -117,6 +134,8 @@ export function packCatalog(catalog: DawahCatalog): PackedCatalog {
         ...(l.title.en !== null && { en: l.title.en }),
         ...(l.show && { show: 1 as const }),
         ...(l.book && { book: l.book }),
+        ...(l.channels.length > 0 && { channels: l.channels }),
+        ...(l.partial && { partial: 1 as const }),
       };
       const row: PackedList = [
         l.id,
@@ -139,7 +158,7 @@ export function unpackCatalog(packed: PackedCatalog): DawahCatalog {
     videos: packed.videos.map(([id, title, published, scholars, seconds, extra = {}]) => ({
       id,
       title: { ar: title, en: extra.en ?? null },
-      published,
+      published: published || null,
       added: extra.added ?? published,
       seconds: seconds || null,
       vertical: extra.vertical === 1,
@@ -154,9 +173,72 @@ export function unpackCatalog(packed: PackedCatalog): DawahCatalog {
       title: { ar: title, en: extra.en ?? null },
       book: extra.book ?? null,
       scholars: ids(scholars),
+      channels: extra.channels ?? [],
+      partial: extra.partial === 1,
       videos,
     })),
   };
+}
+
+// Pieces of the library, so that a video's page needn't load all of it: one file for each list, and
+// the videos spread over a fixed number of files by their ids (/data/dawah/lists/, /videos/).
+
+/** These videos and those lists as a catalog of their own, in the same order. */
+function pieceOf(catalog: DawahCatalog, videos: Iterable<number>, lists: readonly DawahList[]) {
+  const wanted = [...new Set(videos)].sort((a, b) => a - b);
+  const place = new Map(wanted.map((at, i) => [at, i]));
+  const piece = {
+    checked: catalog.checked,
+    videos: wanted.flatMap((at) => catalog.videos[at] ?? []),
+    lists: lists.map((l) => ({ ...l, videos: l.videos.flatMap((at) => place.get(at) ?? []) })),
+  };
+  const named = new Set([...piece.videos, ...piece.lists].flatMap((item) => item.scholars));
+  return { ...piece, scholars: catalog.scholars.filter((s) => named.has(s.id)) };
+}
+
+/** A list and all its videos. */
+export const listPiece = (catalog: DawahCatalog, list: DawahList): DawahCatalog =>
+  pieceOf(catalog, list.videos, [list]);
+
+/** How many of a list's or a scholar's videos stand below a video. */
+export const AROUND = 6;
+export const VIDEO_FILES = 64;
+/** Which of the files a video is in. */
+export const videoFile = (id: string) =>
+  Array.from(id).reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 65521, 0) %
+  VIDEO_FILES;
+
+/**
+ * The videos of each file, with the lists they are in (which videos of theirs are here, not all),
+ * and the latest of a scholar who has a video here that is in no list: shown below it.
+ */
+export function videoPieces(catalog: DawahCatalog): DawahCatalog[] {
+  const lists = listsByVideo(catalog);
+  const latest = new Map(
+    catalog.scholars.map(({ id }) => [
+      id,
+      catalog.videos
+        .flatMap((video, at) => (video.scholars.includes(id) ? [at] : []))
+        .slice(0, AROUND + 1),
+    ]),
+  );
+  const files = Array.from({ length: VIDEO_FILES }, () => new Set<number>());
+  catalog.videos.forEach((video, at) => {
+    files[videoFile(video.id)]?.add(at);
+  });
+  return files.map((own) => {
+    const all = new Set(own);
+    for (const at of own)
+      if (!lists.has(at))
+        for (const more of latest.get(catalog.videos[at]?.scholars[0] ?? '') ?? []) all.add(more);
+    const named = new Set([...all].flatMap((at) => lists.get(at) ?? []));
+    // In the catalog's order, which settles the list a video is named with (`mainList`).
+    return pieceOf(
+      catalog,
+      all,
+      catalog.lists.filter((list) => named.has(list)),
+    );
+  });
 }
 
 /** For each video (by position), the lists it is in, in the catalog's order. */
@@ -185,7 +267,7 @@ export const mainList = (lists: readonly DawahList[] = []): DawahList | null =>
 /** A video as a row shows it: with the one list it is named with. */
 export type VideoEntry = Video & { list: Pick<DawahList, 'id' | 'kind' | 'title'> | null };
 /** A list as a card shows it: how many videos, and the day of the newest. */
-export type ListEntry = Omit<DawahList, 'videos'> & { count: number; last: string };
+export type ListEntry = Omit<DawahList, 'videos'> & { count: number; last: string | null };
 export type ScholarName = Pick<Scholar, 'id' | 'name'>;
 
 export function videoEntry(
@@ -202,7 +284,7 @@ export function videoEntry(
 export const listEntry = (catalog: DawahCatalog, { videos, ...list }: DawahList): ListEntry => ({
   ...list,
   count: videos.length,
-  last: catalog.videos[Math.min(...videos)]?.published ?? '',
+  last: catalog.videos[Math.min(...videos)]?.published ?? null,
 });
 
 /** What a video or a list is, for its label: a Short, or its list's kind where that says something. */
@@ -267,5 +349,11 @@ export function embedUrl(video: string, locale: Locale, origin: string): string 
 export type DawahUpdates = {
   /** The newest `added` of all: what a visitor has seen is compared with it. */
   latest: string;
-  videos: { id: string; title: string; scholars: string[]; published: string; added: string }[];
+  videos: {
+    id: string;
+    title: string;
+    scholars: string[];
+    published: string | null;
+    added: string;
+  }[];
 };

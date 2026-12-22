@@ -24,6 +24,11 @@ coverage/
 *.wav
 *.mp4
 
+# the channels' exports as they are dropped in; what the site uses of them is content/dawah/catalog/
+YouTubeChannelsJSONs/*
+!YouTubeChannelsJSONs/README.md
+*.json.part
+
 # throwaway spike work
 spikes/
 

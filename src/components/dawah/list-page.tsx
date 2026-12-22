@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import type { Locale } from '@/i18n/routing';
-import { lengthAt, rememberLength, useDawahCatalog } from '@/lib/dawah/load';
+import { lengthAt, rememberLength, useListFile } from '@/lib/dawah/load';
 import {
   type DawahCatalog,
   type DawahList,
@@ -15,6 +15,7 @@ import {
   listHref,
   listsByVideo,
   videoEntry,
+  youtubeChannel,
   youtubeList,
 } from '@/lib/dawah/model';
 import { formatNumber } from '@/lib/format';
@@ -52,9 +53,17 @@ function ListView({ catalog, list }: { catalog: DawahCatalog; list: DawahList })
         <span className="text-sm">
           {t('videosCount', { count, formatted: formatNumber(count, locale) })}
         </span>
-        <span className="text-sm">{t.rich('lastVideo', { date: () => <Day day={last} /> })}</span>
+        {last && (
+          <span className="text-sm">{t.rich('lastVideo', { date: () => <Day day={last} /> })}</span>
+        )}
         {!list.show && <OutLink href={youtubeList(list.id)}>{t('listOnYoutube')}</OutLink>}
+        {list.channels.map((channel) => (
+          <OutLink key={channel.id} href={youtubeChannel(channel.id)}>
+            {t.rich('channelOnYoutube', { title: () => <bdi dir="auto">{channel.title}</bdi> })}
+          </OutLink>
+        ))}
       </div>
+      {list.partial && <p className="mt-3 max-w-reading text-sm text-ink-muted">{t('partial')}</p>}
       <ol ref={rows} className="mt-6 border-t border-rule">
         {list.videos
           .slice(0, shown)
@@ -91,19 +100,19 @@ function ListView({ catalog, list }: { catalog: DawahCatalog; list: DawahList })
 function ListAtAddress() {
   const t = useTranslations('Dawah');
   const id = useSearchParams().get('id') ?? '';
-  const file = useDawahCatalog();
+  const file = useListFile(id);
   useStartAtTop(id);
-  const list = file.data?.lists.find((l) => l.id === id);
+  const list = file.data?.lists[0];
   return (
     <>
       <BackLink href="/dawah">{t('backToHub')}</BackLink>
       <div className="mt-6">
-        {file.failed ? (
-          <LoadFailed retry={file.retry} />
-        ) : !file.data ? (
-          <SkeletonLines label={t('loading')} />
-        ) : !list ? (
+        {file.missing ? (
           <Notice kind="empty">{t('listNotFound')}</Notice>
+        ) : file.failed ? (
+          <LoadFailed retry={file.retry} />
+        ) : !file.data || !list ? (
+          <SkeletonLines label={t('loading')} />
         ) : (
           <ListView key={list.id} catalog={file.data} list={list} />
         )}

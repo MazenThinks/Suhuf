@@ -5,12 +5,15 @@ import { useEffect, useMemo, useState } from 'react';
 /** Files already here, so that going back to a page draws it at once. */
 const loaded = new Map<string, unknown>();
 const requests = new Map<string, Promise<unknown>>();
+/** Files the site doesn't have (HTTP 404), which asking again won't bring. */
+const absent = new Set<string>();
 
 function load(path: string, shape?: (body: never) => unknown): Promise<unknown> {
   let request = requests.get(path);
   if (!request) {
     request = fetch(path)
       .then(async (response) => {
+        if (response.status === 404) absent.add(path);
         if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
         const body = (await response.json()) as never;
         const file = shape ? shape(body) : body;
@@ -26,7 +29,13 @@ function load(path: string, shape?: (body: never) => unknown): Promise<unknown> 
   return request;
 }
 
-export type Loaded<T> = { data: T | null; failed: boolean; retry: () => void };
+export type Loaded<T> = {
+  data: T | null;
+  failed: boolean;
+  /** There is no such file; `failed` too. */
+  missing: boolean;
+  retry: () => void;
+};
 
 /**
  * One of the site's own data files (/data/…), loaded once; nothing while `path` is null. `shape`
@@ -58,6 +67,7 @@ export function useDataFile<T, Stored = T>(
     () => ({
       data,
       failed: path !== null && data === null && failed === path,
+      missing: path !== null && data === null && failed === path && absent.has(path),
       retry: () => {
         setFailed(null);
         setAttempt((n) => n + 1);

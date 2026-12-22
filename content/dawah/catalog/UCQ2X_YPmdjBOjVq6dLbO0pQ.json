@@ -1,0 +1,24 @@
+{
+  "$comment": "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+  "source": {"type":"channel","id":"UCQ2X_YPmdjBOjVq6dLbO0pQ","title":"إيه المشكلة"},
+  "via": "feed",
+  "checked": "2026-12-22",
+  "videos": [
+    {"id":"nxXfj0DUJjw","title":"إيه المشكلة في الغنى ؟","published":"2026-09-11T18:00:35Z"},
+    {"id":"8ViQ2SJHbNA","title":"إيه المشكلة في الدراسة  ؟!","published":"2026-08-28T18:00:04Z"},
+    {"id":"0bgW9Hdu8xA","title":"يلا بينا نتقابل","published":"2026-08-20T16:00:21Z","vertical":true},
+    {"id":"Oa8ti1BOvCg","title":"إيه المشكلة في الساحل ؟","published":"2026-08-14T18:00:23Z"},
+    {"id":"xRV3DKRtmqw","title":"الغيرة المذمومة","published":"2026-08-09T20:08:00Z","vertical":true},
+    {"id":"g4ReA5qegbM","title":"ايه المشكلة في الغيرة ؟","published":"2026-08-07T18:00:30Z"},
+    {"id":"vsRocif9_bs","title":"إيه المشكلة في التشتت ؟","published":"2026-07-31T18:12:19Z"},
+    {"id":"k6GCXw5Mdac","title":"ايه المشكلة في التوكل ؟","published":"2026-07-24T18:36:27Z"},
+    {"id":"Q9bZXUtKabE","title":"#بودكاست","published":"2026-07-24T12:26:14Z","vertical":true},
+    {"id":"Clrmc2rGtrQ","title":"ايه المشكلة في التعلق بالمساجد ؟","published":"2026-07-17T18:00:39Z"},
+    {"id":"4GvhjxChlo8","title":"#بودكاست ايه المشكلة في التعلق بالمسجد ؟","published":"2026-07-16T18:03:41Z","vertical":true},
+    {"id":"GkCvZRkZssY","title":"ايه المشكلة في اجازة الصيف ؟","published":"2026-07-10T18:00:28Z"},
+    {"id":"CT4xT3yy_lI","title":"إيه المشكلة لو مبصليش(الجزء الثاني)؟ !","published":"2026-07-04T18:00:39Z"},
+    {"id":"kEBUCydvXr8","title":"إيه المشكلة لو مبصليش؟ !","published":"2026-06-26T18:00:21Z"},
+    {"id":"-xl6RUEw3Nc","title":"الحلقة الثلاثون ا رمضان إنما لما بعده | عالمغرب (٣)","published":"2026-03-19T15:30:00Z"}
+  ],
+  "playlists": []
+}

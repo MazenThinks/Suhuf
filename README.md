@@ -27,7 +27,8 @@ A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. 
 | `pnpm content:reciters-timings` | Check again, without a new snapshot, that every Surah `content/reciters.json` lists as timed has complete, valid timings on mp3quran.net, and drop those that don't (about 45 minutes); review the change |
 | `pnpm content:hadith --files DIR` | Take a new snapshot of HadeethEnc.com into `content/hadith/` from its own Excel files (saved by hand from its downloads page into `DIR`) and its public API (topics, chains, references; about 5 minutes the first time, one request a second); needs Python 3 only. Review the change, then run the next one |
 | `pnpm content:hadith-numbers --cache DIR` | Check again which numbers in the references are right, by comparing the Hadith's words with the text under that number, and write `content/hadith/confirmed-numbers.json` |
-| `pnpm content:dawah` | Read the Dawah section's YouTube channels into `content/dawah/catalog/`: with `YOUTUBE_API_KEY` set everything they have, without it the latest 15 videos of each. A scheduled workflow does the same on GitHub ([docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md)). Behind a proxy, set `NODE_USE_ENV_PROXY=1` |
+| `pnpm content:dawah` | Bring the channel exports in `YouTubeChannelsJSONs/` (made with `youtube_channel_to_json.py`, not committed) into `content/dawah/catalog/`, which is. `pnpm build` starts with it too ([docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md)) |
+| `pnpm content:dawah-feeds` | The way without an export: read the channels from YouTube, with `YOUTUBE_API_KEY` set everything they have, without it the latest 15 videos of each. Behind a proxy, set `NODE_USE_ENV_PROXY=1` |
 
 ## Layout
 
@@ -38,4 +39,5 @@ A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. 
 - `src/components/`: primitives (`ui/`), Quran components (`quran/`), the player (`player/`)
 - `src/messages/`: UI text, one file per language with the same keys
 - `src/fonts/`: self-hosted fonts and their licenses (SIL Open Font License)
-- `content/`: Quran text (generated from `content/raw/`, never edited by hand), Surah metadata, credits, the Hadiths (`hadith/`, a snapshot of HadeethEnc.com, never edited by hand), the reciters, and the Dawah section (`dawah/`: the scholars, shows and playlists by hand, `catalog/` by the refresh)
+- `content/`: Quran text (generated from `content/raw/`, never edited by hand), Surah metadata, credits, the Hadiths (`hadith/`, a snapshot of HadeethEnc.com, never edited by hand), the reciters, and the Dawah section (`dawah/`: the scholars, shows and playlists by hand, `catalog/` by `pnpm content:dawah`)
+- `YouTubeChannelsJSONs/`: where the owner drops the Dawah channels' exports; its files stay out of Git

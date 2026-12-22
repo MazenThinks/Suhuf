@@ -1,0 +1,229 @@
+{
+  "channel": {
+    "name": "قناة الاختبار",
+    "id": "UCaaaaaaaaaaaaaaaaaaaaaa",
+    "handle": "@test_export",
+    "link": "https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+    "description": "قناة للاختبار",
+    "total_videos": 7,
+    "total_playlists": 2,
+    "scraped_at": "2026-12-20T10:00:00+00:00"
+  },
+  "videos": [
+    {
+      "title": "الدرس الثالث | شرح كتاب الاختبار",
+      "id": "test-e-0001",
+      "date": "2026-12-19",
+      "type": "video",
+      "duration": 601,
+      "thumbnail": "https://i.ytimg.com/vi/test-e-0001/hqdefault.jpg",
+      "embed_link": "https://www.youtube.com/embed/test-e-0001",
+      "watch_link": "https://www.youtube.com/watch?v=test-e-0001",
+      "playlists": [
+        {
+          "name": "شرح كتاب الاختبار",
+          "id": "PLtest-export-book",
+          "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-book"
+        }
+      ]
+    },
+    {
+      "title": "الدرس الثاني | شرح كتاب الاختبار",
+      "id": "test-e-0002",
+      "date": "2026-12-18",
+      "type": "video",
+      "duration": 602,
+      "thumbnail": "https://i.ytimg.com/vi/test-e-0002/hqdefault.jpg",
+      "embed_link": "https://www.youtube.com/embed/test-e-0002",
+      "watch_link": "https://www.youtube.com/watch?v=test-e-0002",
+      "playlists": [
+        {
+          "name": "شرح كتاب الاختبار",
+          "id": "PLtest-export-book",
+          "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-book"
+        }
+      ]
+    },
+    {
+      "title": "خاطرة قصيرة العنوان",
+      "id": "test-e-0003",
+      "date": "2026-12-17",
+      "type": "video",
+      "duration": 603,
+      "thumbnail": "https://i.ytimg.com/vi/test-e-0003/hqdefault.jpg",
+      "embed_link": "https://www.youtube.com/embed/test-e-0003",
+      "watch_link": "https://www.youtube.com/watch?v=test-e-0003",
+      "playlists": [
+        {
+          "name": "مختارات",
+          "id": "PLtest-export-mix1",
+          "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-mix1"
+        }
+      ]
+    },
+    {
+      "title": "الدرس الأول | شرح كتاب الاختبار",
+      "id": "test-e-0004",
+      "date": "2026-12-16",
+      "type": "video",
+      "duration": 604,
+      "thumbnail": "https://i.ytimg.com/vi/test-e-0004/hqdefault.jpg",
+      "embed_link": "https://www.youtube.com/embed/test-e-0004",
+      "watch_link": "https://www.youtube.com/watch?v=test-e-0004",
+      "playlists": [
+        {
+          "name": "شرح كتاب الاختبار",
+          "id": "PLtest-export-book",
+          "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-book"
+        }
+      ]
+    },
+    {
+      "title": "مقطع قصير",
+      "id": "test-e-0005",
+      "date": "2026-12-15",
+      "type": "short",
+      "duration": null,
+      "thumbnail": "https://i.ytimg.com/vi/test-e-0005/hqdefault.jpg",
+      "embed_link": "https://www.youtube.com/embed/test-e-0005",
+      "watch_link": "https://www.youtube.com/watch?v=test-e-0005",
+      "playlists": [
+        {
+          "name": "مختارات",
+          "id": "PLtest-export-mix1",
+          "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-mix1"
+        }
+      ]
+    },
+    {
+      "title": "بث مباشر: أسئلة وأجوبة",
+      "id": "test-e-0006",
+      "date": "2026-12-14",
+      "type": "live",
+      "duration": 606,
+      "thumbnail": "https://i.ytimg.com/vi/test-e-0006/hqdefault.jpg",
+      "embed_link": "https://www.youtube.com/embed/test-e-0006",
+      "watch_link": "https://www.youtube.com/watch?v=test-e-0006",
+      "playlists": null
+    },
+    {
+      "title": "مقدمة الشرح",
+      "id": "test-e-0007",
+      "date": "2026-12-13",
+      "type": "video",
+      "duration": 607,
+      "thumbnail": "https://i.ytimg.com/vi/test-e-0007/hqdefault.jpg",
+      "embed_link": "https://www.youtube.com/embed/test-e-0007",
+      "watch_link": "https://www.youtube.com/watch?v=test-e-0007",
+      "playlists": [
+        {
+          "name": "شرح كتاب الاختبار",
+          "id": "PLtest-export-book",
+          "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-book"
+        }
+      ]
+    }
+  ],
+  "playlists": [
+    {
+      "name": "شرح كتاب الاختبار",
+      "id": "PLtest-export-book",
+      "description": null,
+      "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-book",
+      "playlist_link": "https://www.youtube.com/playlist?list=PLtest-export-book",
+      "video_count": 4,
+      "unavailable_count": 0,
+      "videos": [
+        {
+          "position": 1,
+          "title": "مقدمة الشرح",
+          "id": "test-e-0007",
+          "date": "2026-12-13",
+          "type": "video",
+          "duration": 607,
+          "thumbnail": "https://i.ytimg.com/vi/test-e-0007/hqdefault.jpg",
+          "embed_link": "https://www.youtube.com/embed/test-e-0007",
+          "channel": "قناة الاختبار"
+        },
+        {
+          "position": 2,
+          "title": "الدرس الأول | شرح كتاب الاختبار",
+          "id": "test-e-0004",
+          "date": "2026-12-16",
+          "type": "video",
+          "duration": 604,
+          "thumbnail": "https://i.ytimg.com/vi/test-e-0004/hqdefault.jpg",
+          "embed_link": "https://www.youtube.com/embed/test-e-0004",
+          "channel": "قناة الاختبار"
+        },
+        {
+          "position": 3,
+          "title": "الدرس الثاني | شرح كتاب الاختبار",
+          "id": "test-e-0002",
+          "date": "2026-12-18",
+          "type": "video",
+          "duration": 602,
+          "thumbnail": "https://i.ytimg.com/vi/test-e-0002/hqdefault.jpg",
+          "embed_link": "https://www.youtube.com/embed/test-e-0002",
+          "channel": "قناة الاختبار"
+        },
+        {
+          "position": 4,
+          "title": "الدرس الثالث | شرح كتاب الاختبار",
+          "id": "test-e-0001",
+          "date": "2026-12-19",
+          "type": "video",
+          "duration": 601,
+          "thumbnail": "https://i.ytimg.com/vi/test-e-0001/hqdefault.jpg",
+          "embed_link": "https://www.youtube.com/embed/test-e-0001",
+          "channel": "قناة الاختبار"
+        }
+      ]
+    },
+    {
+      "name": "مختارات",
+      "id": "PLtest-export-mix1",
+      "description": null,
+      "embed_link": "https://www.youtube.com/embed/videoseries?list=PLtest-export-mix1",
+      "playlist_link": "https://www.youtube.com/playlist?list=PLtest-export-mix1",
+      "video_count": 3,
+      "unavailable_count": 1,
+      "videos": [
+        {
+          "position": 1,
+          "title": "مقطع قصير",
+          "id": "test-e-0005",
+          "date": "2026-12-15",
+          "type": "short",
+          "duration": null,
+          "thumbnail": "https://i.ytimg.com/vi/test-e-0005/hqdefault.jpg",
+          "embed_link": "https://www.youtube.com/embed/test-e-0005",
+          "channel": "قناة الاختبار"
+        },
+        {
+          "position": 2,
+          "title": "خاطرة قصيرة العنوان",
+          "id": "test-e-0003",
+          "date": "2026-12-17",
+          "type": "video",
+          "duration": 603,
+          "thumbnail": "https://i.ytimg.com/vi/test-e-0003/hqdefault.jpg",
+          "embed_link": "https://www.youtube.com/embed/test-e-0003",
+          "channel": "قناة الاختبار"
+        },
+        {
+          "position": 3,
+          "title": "من قناة أخرى",
+          "id": "test-e-0008",
+          "date": "2026-12-12",
+          "type": "video",
+          "duration": 608,
+          "thumbnail": "https://i.ytimg.com/vi/test-e-0008/hqdefault.jpg",
+          "embed_link": "https://www.youtube.com/embed/test-e-0008",
+          "channel": "قناة أخرى"
+        }
+      ]
+    }
+  ],
+  "problems": []
+}

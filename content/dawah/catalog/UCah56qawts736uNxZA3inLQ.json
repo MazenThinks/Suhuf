@@ -1,0 +1,24 @@
+{
+  "$comment": "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+  "source": {"type":"channel","id":"UCah56qawts736uNxZA3inLQ","title":"Ahmed Amer"},
+  "via": "feed",
+  "checked": "2026-12-22",
+  "videos": [
+    {"id":"WWSL39K0wpE","title":"من روح السيرة النبوية - بيحرم نفسه من الراحة عشانك - أحمد عامر","published":"2026-12-21T16:00:24Z","vertical":true},
+    {"id":"V22jyCnvyiI","title":"من روح السيرة النبوية - ممكن حد ينسى أهله - أحمد عامر","published":"2026-12-18T16:00:36Z","vertical":true},
+    {"id":"enKkmysVEko","title":"بودكاست استراحة 15 - رحلة الاصطناع - الجزء الأول - موسي عليه السلام - أحمد عامر","published":"2026-12-18T15:17:01Z"},
+    {"id":"rCJi4h5GDG4","title":"تدبر كتاب رياض الصالحين - المجلس ٢٤","published":"2026-12-18T11:32:53Z"},
+    {"id":"knHNFoLBoGo","title":"من روح السيرة النبوية - اللي يفرحه انك تنجو وتدخل الجنة - أحمد عامر","published":"2026-12-15T16:00:17Z","vertical":true},
+    {"id":"jLEge6Rrdtk","title":"عمرة شعبان للي حابب ينضم معانا","published":"2026-12-13T15:49:37Z","vertical":true},
+    {"id":"9EFEexbSTRQ","title":"من روح السيرة النبوية - خبئ دعوته المستجابة ليك - أحمد عامر","published":"2026-12-12T16:00:04Z","vertical":true},
+    {"id":"FxNep1VirzU","title":"سورة الدخان - المجلس الثالث - أحمد عامر","published":"2026-12-11T15:04:34Z"},
+    {"id":"NziQIC8e2KE","title":"من روح السيرة النبوية - أقوى علاقة في بناء الإيمان - أحمد عامر","published":"2026-12-08T04:00:38Z","vertical":true},
+    {"id":"bwMrn_PyuYM","title":"من روح السيرة النبوية - لية معنديش إرادة امام الذنب - أحمد عامر","published":"2026-12-05T16:02:10Z","vertical":true},
+    {"id":"xOI-YvSmFIE","title":"سورة الدخان -  المجلس الثاني - أحمد عامر","published":"2026-12-04T15:45:07Z"},
+    {"id":"xaimeq4LA08","title":"تدبر كتاب رياض الصالحين - المجلس الثالث والعشرون - أحمد عامر","published":"2026-12-04T11:34:01Z"},
+    {"id":"om_wXQQzAsw","title":"من اكاديمية أول شبر - مفيش حد بيحبك وبيخاف عليك زيه - أحمد عامر","published":"2026-11-30T04:00:06Z","vertical":true},
+    {"id":"XD0blydgLkU","title":"سورة الدخان - المجلس الأول - أحمد عامر","published":"2026-11-27T15:49:02Z"},
+    {"id":"zn_bV47nRsg","title":"تدبر كتاب رياض الصالحين - المجلس الثاني والعشرون - أحمد عامر","published":"2026-11-27T11:31:58Z"}
+  ],
+  "playlists": []
+}

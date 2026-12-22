@@ -4,8 +4,8 @@ YouTube channel -> JSON
 
 Give it a channel link, an @handle or a channel ID, and it saves one JSON file with:
   1. "channel"   : basic info about the channel
-  2. "videos"    : every video, with title, date, type (video, short or live), thumbnail,
-                   embed link and the playlists it is in (or null)
+  2. "videos"    : every video, with title, date, type (video, short or live), length in
+                   seconds, thumbnail, embed link and the playlists it is in (or null)
   3. "playlists" : every playlist, with name, description (or null), embed link,
                    and the same details for every video inside it
 
@@ -257,6 +257,7 @@ def scrape(youtube, text, include_saved=False, say=print):
                 "id": video_id,
                 "date": None,
                 "type": kind,
+                "duration": entry.get("duration"),   # seconds, or null if YouTube does not say
                 "thumbnail": thumbnail(video_id),
                 "embed_link": video_embed(video_id),
                 "watch_link": f"https://www.youtube.com/watch?v={video_id}",
@@ -340,6 +341,7 @@ def scrape(youtube, text, include_saved=False, say=print):
             "id": entry["id"],
             "date": None,
             "type": video_type(entry),
+            "duration": entry.get("duration"),
             "thumbnail": thumbnail(entry["id"]),
             "embed_link": video_embed(entry["id"]),
             "channel": entry.get("channel") or entry.get("uploader"),

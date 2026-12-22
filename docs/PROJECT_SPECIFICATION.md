@@ -19,7 +19,7 @@ Everyone is welcome — Muslims deepening their practice and non-Muslims explori
 1. **Free, forever.** The platform must run on free-tier infrastructure indefinitely. If a free resource vanishes, we must have a documented fallback or we remove the feature cleanly.
 2. **Respect the text.** The Quran is bundled from Tanzil (CC BY 3.0) exactly as published. Never AI-translated, never "cleaned up". Translations come from verifiable sources with attribution. The same holds for Hadith (§4.12): text, grading and explanation are quoted from a named source, unchanged, and never generated or machine-translated.
 3. **Local-first.** Bookmarks, playlists, listening history, and the player's state live in the browser (IndexedDB) — no mandatory account, no server. Accounts become optional later only if they're free to operate.
-4. **Owner-curated Dawah.** The owner personally selects every scholar and every channel; nobody is added by a script. *Since the Dawah pass (owner, 2026-12-22)* a chosen channel's public videos are read from YouTube on a schedule, and new ones are proposed to the owner, who publishes them by merging and can hide any of them. (Until then every single video was to be picked by hand.)
+4. **Owner-curated Dawah.** The owner personally selects every scholar and every channel; nobody is added by a script. *Since the Dawah pass (owner, 2026-12-22)* the owner chooses channels rather than videos: a channel's videos come from an export the owner makes, are published when the owner commits them, and any of them can be hidden. (For a few hours that day they were read from YouTube on a schedule instead.) (Until then every single video was to be picked by hand.)
 5. **Honesty over polish.** Where a feature isn't reliably possible (e.g. a reciter has no timing data), the UI must say so and degrade gracefully, not fake it.
 6. **Non-commercial.** No ads and no paid tiers. Besides being the intent, this is required by our sources: Al-Quran Cloud's terms allow streaming, embedding and downloading recitations "for personal and educational use", and translations "remain the copyright of their translators".
 
@@ -203,15 +203,15 @@ Sync depends on the kind of recording, and the UI is truthful about which kind i
 
 *Built 2026-12-22 (the owner's Dawah pass).* A section beside Quran, Hadith and Reciters, in the top bar, the phone's tab bar and on the home page, at `/dawah/`.
 
-- **Scholars.** Each has one page, with all their channels merged. First: **Amgad Samir**, with both channels. Any number can be added in `content/dawah/scholars.json`, never by changing a component (`docs/CONTENT_GUIDE.md`; model in architecture §12).
-- **Shows with several hosts.** A podcast or series has its own entry and its hosts, one or many; its episodes appear on each host's page beside what is theirs alone, and count once in the library. A guest can be named for a single video or playlist.
-- **What a video is.** A book explanation, a podcast episode or part of a playlist, by the show or playlist it is in; and a Short when it is vertical. Every video says which playlist it belongs to, in lists and on its own page, with the previous and next. Tags are the owner's: the refresh suggests which playlists look like book explanations or podcasts and tags none.
+- **Scholars.** Each has one page, with all their channels merged. Amgad Samir (both channels), Omar Abdelkafy, Ahmed Amer, Dr. Ibrahem Emam and Mohamed El-Ghaleez, and إنه القرآن, a channel of several speakers under its own name. Any number can be added in `content/dawah/scholars.json`, never by changing a component (`docs/CONTENT_GUIDE.md`; model in architecture §12).
+- **Shows with several hosts.** A podcast or series has its own entry and its hosts, one or many; its episodes appear on each host's page beside what is theirs alone, and count once in the library. Podcasts with a channel of their own: **Waie** (with Ahmed Amer) and **Eh El Moshkla** (with Mohamed El-Ghaleez); a co-host is one more name in the entry. A guest can be named for a single video or playlist.
+- **What a video is.** A book explanation, a podcast episode or part of a playlist, by the show or playlist it is in; and a Short when it is vertical. Every video says which playlist it belongs to, in lists and on its own page, with the previous and next. Tags are the owner's: the import suggests which playlists look like book explanations or podcasts and tags none.
 - **Hub:** search (titles, playlists, books, scholars; marks and letter variants ignored), filters by scholar and by type, all of it in the address; the latest videos; the scholars; book explanations, podcasts and playlists.
 - **Watching:** YouTube's own player, embedded, once Play is pressed; nothing is asked of YouTube before that. No video is downloaded, copied or hosted, and none is offered for download. A video that can't be embedded, or whose player doesn't load, has "Watch on YouTube". A recitation pauses when a video starts, and the other way round.
 - **Pictures** from YouTube are off until the visitor turns them on, with the reason beside the switch.
 - **Words.** Titles are the channels' own, unchanged. Biographies, English titles and book names are shown only where the owner wrote them or, for a book, where the channel's own title names it; never machine-written.
-- **What is new.** "New" beside what came since the visitor's last visit and a mark on "Dawah" in the menu (kept on the device; can be turned off); an Atom feed of everything and of each scholar; YouTube's own bell for an alert at once. The page says plainly that Suhuf has no server and sends no notifications.
-- **Honest about gaps.** While only the latest videos of a channel are known (without a YouTube key: architecture §3), the pages say so. The date the channels were last read is shown.
+- **What is new.** "New" beside what came since the visitor's last visit and a mark on "Dawah" in the menu (kept on the device; can be turned off); an Atom feed of everything and of each scholar; YouTube's own bell for an alert at once. The page says plainly that Suhuf has no server, sends no notifications, and gets its new videos by hand.
+- **Honest about gaps.** While not all of a channel's videos are known (no whole export yet: architecture §3), the pages say so. The day a channel was last read is shown. A video whose date isn't known shows none.
 - **Not in this version:** Dawah in the global search (§4.9) and in My Library, related Surahs, playing a video on in a corner while reading.
 
 ### 4.9 Search (global)
@@ -277,7 +277,7 @@ content/
     shows.json         # by the owner: podcasts and series with one host or several
     playlists.json     # by the owner: what a playlist is (book explanation, podcast), its book, guests
     videos.json        # by the owner: exceptions for single videos (hidden, guests, English title)
-    catalog/           # written by the refresh, one file a channel or playlist: what YouTube says
+    catalog/           # written by the import (`pnpm content:dawah`), one file a channel: what YouTube says
   timings/
     {reciter}/{surah}.json  # optional, after v1: word timings for per-Ayah files (quran-align)
 ```

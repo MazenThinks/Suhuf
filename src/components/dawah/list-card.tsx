@@ -51,7 +51,9 @@ export function ListCards({
                   formatted: formatNumber(list.count, locale),
                 })}
               </span>
-              <span>{t.rich('lastVideo', { date: () => <Day day={list.last} /> })}</span>
+              {list.last && (
+                <span>{t.rich('lastVideo', { date: () => <Day day={list.last ?? ''} /> })}</span>
+              )}
             </span>
           </Link>
         </li>

@@ -1,0 +1,24 @@
+{
+  "$comment": "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+  "source": {"type":"channel","id":"UCKUOmGXE9Ytlc2EzpGqimtw","title":"عمر عبد الكافي"},
+  "via": "feed",
+  "checked": "2026-12-22",
+  "videos": [
+    {"id":"QMvZ-a2GKis","title":"أسرار 4 لتعيش حياة بلا قلق ولا توتر | المحاضرة الثانية في المغرب","published":"2026-12-21T18:00:23Z"},
+    {"id":"RpYhV8GrcZo","title":"القصة التي أثرت في الشيخ ياسين العمري","published":"2026-12-20T18:00:08Z"},
+    {"id":"UwNgwQ6qNHU","title":"أخطر 45 سؤالًا عن علامات الساعة وأهوال يوم القيامة","published":"2026-12-18T18:00:14Z"},
+    {"id":"Wli_Vx9HXcI","title":"شاهد كيف استقبل المغاربة الشيخ عمر عبد الكافي 🇲🇦","published":"2026-12-17T18:00:18Z","vertical":true},
+    {"id":"Enr7x4BkIJM","title":"كرم الله فوق ما تتخيل | أولى محاضرات الشيخ في المغرب","published":"2026-12-16T18:00:33Z"},
+    {"id":"wWFbIO21PkI","title":"استقبال حافل للشيخ عمر عبد الكافي عند وصوله إلى المغرب","published":"2026-12-14T18:00:35Z"},
+    {"id":"hai0-foPhAU","title":"أمور 3 تقرب الشيطان منك","published":"2026-12-13T18:00:33Z","vertical":true},
+    {"id":"yLYqkaHv0R8","title":"الإجابة عن أجرأ 50 سؤالًا يخجل الشباب والفتيات من طرحها على العلماء","published":"2026-12-11T18:00:03Z"},
+    {"id":"aTgtkI1hqRA","title":"شهر رجب.. كيف تغتنم أيامه وما أفضل الأعمال فيه؟","published":"2026-12-10T18:00:05Z"},
+    {"id":"Rz5Q_GvW-cI","title":"‏اللحظات الأخيرة قبل الموت￼","published":"2026-12-08T18:00:10Z","vertical":true},
+    {"id":"9iPvP3D6BfE","title":"ذنوب تقع بها بلا وعي","published":"2026-12-06T17:00:24Z","vertical":true},
+    {"id":"KdmO1h5-VFE","title":"كيف تقلق وربك الله؟ خطبة الجمعة في قطر بحضور أكثر من 9,000 مصلٍّ","published":"2026-12-04T18:00:23Z"},
+    {"id":"9GJR8SXW1ow","title":"الروتين الصباحي المثالي","published":"2026-12-03T17:00:21Z","vertical":true},
+    {"id":"eJnW-raFjc4","title":"أخطاء في التربية تدمر أبناءك دون أن تشعر","published":"2026-12-02T18:00:09Z"},
+    {"id":"jAqDE8hKxHM","title":"قضينا يوم الجمعة مع الشيخ عمر عبد الكافي.. خلف الكواليس","published":"2026-11-30T18:00:26Z"}
+  ],
+  "playlists": []
+}

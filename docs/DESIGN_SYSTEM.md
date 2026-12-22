@@ -389,10 +389,11 @@ UI scale (px): `12 · 14 · 16 · 18 · 22 · 28`. Body text is 16 in English an
 
 **Dawah** *(owner, 2026-12-22)*
 - **Video row**, not a grid of tiles: a hairline list, as in Hadith. The channel's title (whole, in its own language and direction); under it the type as a small outlined tag (book explanation, podcast, Short), the scholars, the length where known and the date; then the playlist it is in. "New" is a tag in the accent colour. The picture stands before it, 16:9 (9:16 for a Short), only for a visitor who turned pictures on; without pictures nothing is left empty.
-- **Cards** for scholars (their initial in a circle, never a picture of someone else) and for playlists and shows (title, book, hosts, how many, the latest).
+- **Cards** for scholars and channels (their initial in a circle, a title before the name such as "Dr." not counted; never a picture of someone else) and for playlists and shows (title, book, hosts, how many, the latest).
 - **Player:** a 16:9 area (9:16 for a Short, no taller than the window) with a round Play button and, under it, what pressing it does; YouTube's player takes its place in the same area, so nothing moves. Never under 200px, as YouTube asks.
 - **Its playlist**, under it: position and total, previous and next, and the videos around it, the current one raised. A series gathered by its titles shows no position, since its first part may not be here.
-- **Keep up with new videos**, a card at the foot of the hub and of each scholar's page: the switch for the menu's mark, the feed with a copy button, YouTube's bell, the date last read.
+- **Keep up with new videos**, a card at the foot of the hub and of each scholar's page: the switch for the menu's mark, the feed with a copy button, YouTube's bell for every channel, a show's own included, and the day last read (on the hub, the oldest of them, "or later").
+- **A list's page** has the way to YouTube beside the count: the playlist, or a show's own channel. Where not every video is here, one quiet line says so under it.
 - **States:** the library not loading (with "Try again"), nothing found (with "Clear"), a video or playlist that isn't here, a player that doesn't answer (with "Watch on YouTube").
 
 **Search dialog**

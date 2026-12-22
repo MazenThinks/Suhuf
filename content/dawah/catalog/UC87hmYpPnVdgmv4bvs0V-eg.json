@@ -1,0 +1,24 @@
+{
+  "$comment": "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+  "source": {"type":"channel","id":"UC87hmYpPnVdgmv4bvs0V-eg","title":"Mohammad Elghaleez"},
+  "via": "feed",
+  "checked": "2026-12-22",
+  "videos": [
+    {"id":"ZCJcl4JaAyU","title":"اللي أنت عاوزاه هو اللي أنت خايفة منه  - محمد الغليظ","published":"2026-12-22T21:05:40Z"},
+    {"id":"kH44s1xvQBk","title":"ممكن يكون الموضوع عاجبك 🤔","published":"2026-12-22T18:00:08Z","vertical":true},
+    {"id":"9H1fVPqpQeY","title":"ليه بتكلمني أنا؟🤔","published":"2026-12-21T18:00:24Z","vertical":true},
+    {"id":"A7-WwdgQSnA","title":"ليه تحبي بدري؟ | فضفضة - محمد الغليظ","published":"2026-12-20T21:37:52Z"},
+    {"id":"gK1NBgW89e8","title":"إلا شاشة الموبايل✋","published":"2026-12-20T18:00:14Z","vertical":true},
+    {"id":"xrch_L7_9Dk","title":"رسالة لكل أب ✉️","published":"2026-12-19T18:00:31Z","vertical":true},
+    {"id":"1Wr20jAg2O8","title":"(37) اسأل الله | سلسلة كلمات - محمد الغليظ","published":"2026-12-18T18:01:33Z"},
+    {"id":"3429K7tnL-E","title":"خايف على الحرام!! 😳","published":"2026-12-17T18:00:34Z","vertical":true},
+    {"id":"v8CPkhLOi9g","title":"بس احنا بنحب الميتين🙂","published":"2026-12-16T18:00:25Z","vertical":true},
+    {"id":"Gvg4FVuT01w","title":"مش حكاوي 🤚","published":"2026-12-15T18:00:18Z","vertical":true},
+    {"id":"fOXcgf2mRWk","title":"يا بناتي لا تدخلن علاقة قبل الأوان - محمد الغليظ","published":"2026-12-14T22:00:13Z"},
+    {"id":"w--wcSykAGY","title":"هل كان عامل حسابه؟🤔","published":"2026-12-14T18:00:19Z","vertical":true},
+    {"id":"cNWjrmhi2wo","title":"3 صوابع مش لاقيهم! 🤔","published":"2026-12-13T18:00:28Z","vertical":true},
+    {"id":"qJtKvTVEZSk","title":"بجد شكرا ربنا يثبتكم👌","published":"2026-12-12T18:00:07Z","vertical":true},
+    {"id":"NRshxtCae0Y","title":"(36) الاستعداد للشدائد | سلسلة كلمات - محمد الغليظ","published":"2026-12-11T18:00:51Z"}
+  ],
+  "playlists": []
+}

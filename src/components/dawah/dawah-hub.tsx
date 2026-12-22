@@ -378,9 +378,10 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
 
       <Follow
         feed="/feeds/dawah.xml"
-        channels={front.scholars.flatMap((scholar) => scholar.channels)}
+        channels={front.channels}
         checked={front.checked}
-        partial={front.scholars.some((scholar) => scholar.partial)}
+        each
+        partial={front.partial}
       />
     </>
   );

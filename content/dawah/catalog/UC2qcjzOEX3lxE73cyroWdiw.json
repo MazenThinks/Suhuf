@@ -1,0 +1,24 @@
+{
+  "$comment": "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+  "source": {"type":"channel","id":"UC2qcjzOEX3lxE73cyroWdiw","title":"وعي"},
+  "via": "feed",
+  "checked": "2026-12-22",
+  "videos": [
+    {"id":"3FpqmOUU_Us","title":"وعي ١١٥ | سلسلة الصحابة | عمرو بن الجموح رضي الله عنه","published":"2026-11-13T11:46:19Z"},
+    {"id":"jPBBxi5qCVs","title":"وعي ١١٤ | سلسلة الصحابة | بن عباس رضي الله عنه","published":"2026-10-30T10:30:24Z"},
+    {"id":"mFXG5EHJ6-s","title":"وعي ١١٣ | سلسلة الصحابة | زيد بن حارثة رضي الله عنه","published":"2026-10-16T12:24:13Z"},
+    {"id":"XXUHOJ9ABrg","title":"وعي ١١٢ | سلسلة الصحابة | سعد بن معاذ رضي الله عنه","published":"2026-09-25T18:35:13Z"},
+    {"id":"FAItItkSuVU","title":"وعي ١١١ | سلسلة الصحابة | عبدالله بن أم مكتوم رضي الله عنه","published":"2026-08-21T12:22:56Z"},
+    {"id":"mOnkqPKBsco","title":"5 August 2026","published":"2026-08-04T23:15:20Z","vertical":true},
+    {"id":"OfIfdOReHzk","title":"4 August 2026","published":"2026-08-03T23:22:43Z","vertical":true},
+    {"id":"V8iZ3uTnS70","title":"وعي ١١٠ | سلسلة الصحابة | السيدة فاطمة رضي الله عنها","published":"2026-07-24T13:51:18Z"},
+    {"id":"XQE91wxNAhU","title":"وعي ١٠٩ | سلسة الصحابة | طلحة بن عبيد الله رضي الله عنه","published":"2026-07-03T12:53:22Z"},
+    {"id":"MM1xqf5KiEM","title":"وعي ١٠٨ | سلسلة الصحابة | الزبير بن العوام رضي الله عنه","published":"2026-06-19T10:08:56Z"},
+    {"id":"6Y_mldxwNqo","title":"وعي ١٠٧ | سلسلة الصحابة | أبو عبيدة بن الجراح رضي الله عنه","published":"2026-05-22T12:27:03Z"},
+    {"id":"fGfozaBEUTU","title":"وعي ١٠٦ | سلسلة الصحابة | أُمُّ سُلَيْم رضي الله عنها","published":"2026-05-08T10:46:11Z"},
+    {"id":"hxymOgzwxzY","title":"وعي ١٠٥ | سلسلة الصحابة | أبو هريرة رضي الله عنه","published":"2026-04-24T11:20:27Z"},
+    {"id":"O0d2p2z8dQk","title":"عن عبدالله بن مسعود رضي الله عنه | وعي ١٠٤","published":"2026-04-17T23:50:45Z","vertical":true},
+    {"id":"j5qOrqnDHyw","title":"وعي ١٠٤ | سلسلة الصحابة | عبدالله بن مسعود رضي الله عنه","published":"2026-04-10T11:23:25Z"}
+  ],
+  "playlists": []
+}

@@ -27,7 +27,10 @@ export function dawahFeed(
   const names = new Map(catalog.scholars.map((s) => [s.id, s.name.ar]));
   const entries = catalog.videos
     .map((video, at) => ({ video, lists: lists.get(at) ?? [] }))
-    .filter(({ video }) => scholarId === null || video.scholars.includes(scholarId))
+    // One whose day isn't known is no news.
+    .filter(
+      ({ video }) => video.added && (scholarId === null || video.scholars.includes(scholarId)),
+    )
     .sort((a, b) => (a.video.added < b.video.added ? 1 : a.video.added > b.video.added ? -1 : 0))
     .slice(0, ENTRIES);
   const kinds = (found: (typeof entries)[number]) => [
@@ -49,7 +52,7 @@ ${address ? `  <link rel="alternate" href="${xml(address)}/ar/dawah/"/>\n` : ''}
     <link rel="alternate" href="${xml(
       address ? `${address}/ar${watchHref(found.video.id)}` : youtubeVideo(found.video.id),
     )}"/>
-    <published>${instant(found.video.published)}</published>
+    <published>${instant(found.video.published ?? found.video.added)}</published>
     <updated>${instant(found.video.added)}</updated>
 ${found.video.scholars.map((id) => `    <author><name>${xml(names.get(id) ?? id)}</name></author>\n`).join('')}${kinds(
   found,

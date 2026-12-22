@@ -1,5 +1,5 @@
 {
-  "$comment": "Shows and series with a name of their own, chosen by the owner. Written by hand. `kind`: podcast or book-explanation. `hosts`: ids from scholars.json, as many as there are; it appears on the page of each. What is in it: `channels`, its own channels; `playlists`, its playlists on any channel; `titles`, words that name it in the videos' titles on its hosts' channels (new ones then join by themselves). docs/CONTENT_GUIDE.md has examples.",
+  "$comment": "Shows and series with a name of their own, chosen by the owner. Written by hand. `kind`: podcast or book-explanation. `hosts`: ids from scholars.json, as many as there are; it appears on the page of each. What is in it: `channels`, its own channels; `playlists`, its playlists on any channel; `titles`, words that name it in the titles of its hosts' videos and playlists (new ones then join by themselves). docs/CONTENT_GUIDE.md has examples.",
   "shows": [
     {
       "id": "manzumat-al-adab",
@@ -20,6 +20,22 @@
       "channels": [],
       "playlists": [],
       "titles": ["\"ربع المهلكات\" مختصر منهاج القاصدين"]
+    },
+    {
+      "id": "eh-el-moshkla",
+      "title": { "ar": "إيه المشكلة", "en": "Eh El Moshkla" },
+      "kind": "podcast",
+      "hosts": ["mohamed-elghaleez"],
+      "channels": [{ "id": "UCQ2X_YPmdjBOjVq6dLbO0pQ", "handle": "@Eh_El_Moshkla" }],
+      "playlists": []
+    },
+    {
+      "id": "waie",
+      "title": { "ar": "وعي", "en": "Waie" },
+      "kind": "podcast",
+      "hosts": ["ahmed-amer"],
+      "channels": [{ "id": "UC2qcjzOEX3lxE73cyroWdiw", "handle": "@Waie" }],
+      "playlists": []
     }
   ]
 }

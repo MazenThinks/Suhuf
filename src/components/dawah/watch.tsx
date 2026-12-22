@@ -3,14 +3,15 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ReactNode, Suspense, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef } from 'react';
 import { Notice } from '@/components/ui/notice';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
-import { useDawahCatalog } from '@/lib/dawah/load';
+import { useListFile, useVideoFile } from '@/lib/dawah/load';
 import {
+  AROUND,
   type DawahCatalog,
   type DawahList,
   hubHref,
@@ -29,9 +30,6 @@ import { ScholarNames, TitleText } from './titles';
 import { VideoFrame } from './video-frame';
 import { Day, Tag, VideoRow } from './video-row';
 
-/** How many of the list's videos stand below: this one's neighbours, then the way to all of them. */
-const AROUND = 6;
-
 export const plainTitle = (title: Titled, locale: string) =>
   locale === 'ar' ? title.ar : (title.en ?? title.ar);
 
@@ -45,7 +43,7 @@ export function OutLink({ href, children }: { href: string; children: ReactNode 
       rel="noreferrer"
       className="touch-area inline-flex items-center gap-2 text-sm text-accent underline underline-offset-4"
     >
-      {children}
+      <span className="min-w-0 wrap-break-word">{children}</span>
       <ExternalLink aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
       <span className="sr-only">{t('newTab')}</span>
     </a>
@@ -119,13 +117,11 @@ function Steps({ catalog, list, at }: { catalog: DawahCatalog; list: DawahList; 
   );
 }
 
-/** The list it is watched in: where this one stands, and those around it. */
-function InList({ catalog, list, at }: { catalog: DawahCatalog; list: DawahList; at: number }) {
+/** The list it is watched in, once its file is here. */
+function InList({ list, video }: { list: DawahList; video: string }) {
   const t = useTranslations('Dawah');
-  const locale = useLocale() as Locale;
-  const lists = useMemo(() => listsByVideo(catalog), [catalog]);
-  const place = list.videos.indexOf(at);
-  const from = Math.max(0, Math.min(place - 1, list.videos.length - AROUND));
+  const file = useListFile(list.id);
+  const [whole] = file.data?.lists ?? [];
   return (
     <section aria-labelledby="in-list" className="mt-10">
       <h2 id="in-list" className="text-lg font-semibold leading-relaxed">
@@ -137,6 +133,30 @@ function InList({ catalog, list, at }: { catalog: DawahCatalog; list: DawahList;
           <TitleText title={list.title} />
         </Link>
       </h2>
+      {file.data && whole ? (
+        <Around
+          catalog={file.data}
+          list={whole}
+          at={file.data.videos.findIndex((v) => v.id === video)}
+        />
+      ) : (
+        <div className="mt-4">
+          {file.failed ? <LoadFailed retry={file.retry} /> : <SkeletonLines label={t('loading')} />}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Where a video stands in its list, and those around it. */
+function Around({ catalog, list, at }: { catalog: DawahCatalog; list: DawahList; at: number }) {
+  const t = useTranslations('Dawah');
+  const locale = useLocale() as Locale;
+  const lists = useMemo(() => listsByVideo(catalog), [catalog]);
+  const place = list.videos.indexOf(at);
+  const from = Math.max(0, Math.min(place - 1, list.videos.length - AROUND));
+  return (
+    <>
       <Steps catalog={catalog} list={list} at={at} />
       <ol className="mt-2 border-t border-rule">
         {list.videos
@@ -165,7 +185,7 @@ function InList({ catalog, list, at }: { catalog: DawahCatalog; list: DawahList;
           </Link>
         </p>
       )}
-    </section>
+    </>
   );
 }
 
@@ -173,10 +193,13 @@ function VideoPage({
   catalog,
   at,
   listId,
+  shown,
 }: {
   catalog: DawahCatalog;
   at: number;
   listId: string | null;
+  /** The video this page showed last. */
+  shown: RefObject<string | null>;
 }) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
@@ -186,15 +209,14 @@ function VideoPage({
   // The list asked for, or the one that says most about it.
   const list = inLists.find((l) => l.id === (listId ?? video?.list?.id)) ?? null;
   const heading = useRef<HTMLHeadingElement>(null);
-  const first = useRef(video?.id);
   const title = video ? plainTitle(video.title, locale) : null;
   useDocumentTitle(title);
   // Reached from another video of this page: the focus goes to this one.
   useEffect(() => {
-    if (video?.id === first.current) return;
-    first.current = video?.id;
-    heading.current?.focus({ preventScroll: true });
-  }, [video?.id]);
+    const before = shown.current;
+    shown.current = video?.id ?? null;
+    if (before && before !== video?.id) heading.current?.focus({ preventScroll: true });
+  }, [video?.id, shown]);
   if (!video || !title) return null;
 
   const kind = kindOf(video);
@@ -224,9 +246,11 @@ function VideoPage({
         <span>
           <ScholarNames ids={video.scholars} scholars={catalog.scholars} links />
         </span>
-        <span className="text-sm">
-          {t.rich('published', { date: () => <Day day={video.published} /> })}
-        </span>
+        {video.published && (
+          <span className="text-sm">
+            {t.rich('published', { date: () => <Day day={video.published ?? ''} /> })}
+          </span>
+        )}
         {video.seconds !== null && (
           <span className="text-sm">
             <span className="sr-only">{t('duration')} </span>
@@ -241,7 +265,7 @@ function VideoPage({
         </p>
       )}
 
-      {list && <InList catalog={catalog} list={list} at={at} />}
+      {list && <InList list={list} video={video.id} />}
 
       {others.length > 0 && (
         <section aria-labelledby="part-of" className="mt-10">
@@ -287,7 +311,8 @@ function Watch() {
   const t = useTranslations('Dawah');
   const params = useSearchParams();
   const id = params.get('v') ?? '';
-  const file = useDawahCatalog();
+  const file = useVideoFile(id);
+  const shown = useRef<string | null>(null);
   useStartAtTop(params.toString());
   const at = file.data?.videos.findIndex((video) => video.id === id) ?? -1;
   return (
@@ -301,7 +326,7 @@ function Watch() {
         ) : at < 0 ? (
           <Notice kind="empty">{t('notFound')}</Notice>
         ) : (
-          <VideoPage catalog={file.data} at={at} listId={params.get('list')} />
+          <VideoPage catalog={file.data} at={at} listId={params.get('list')} shown={shown} />
         )}
       </div>
     </>

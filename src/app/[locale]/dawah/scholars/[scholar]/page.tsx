@@ -138,7 +138,7 @@ export default async function ScholarPage({ params }: { params: Params }) {
         </section>
       ))}
 
-      <Follow feed={feed} channels={scholar.channels} checked={catalog.checked} />
+      <Follow feed={feed} channels={scholar.channels} checked={scholar.checked} />
     </main>
   );
 }

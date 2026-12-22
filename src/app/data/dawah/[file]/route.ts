@@ -2,8 +2,8 @@ import { getDawah, updatesOf } from '@/lib/dawah/data';
 import { packCatalog } from '@/lib/dawah/model';
 
 /**
- * The Dawah section's data, as static files: /data/dawah/catalog.json (everything, for the search
- * and the watch page) and /data/dawah/updates.json (the newest arrivals, small).
+ * The Dawah section's data, as static files: /data/dawah/catalog.json (everything, for the
+ * search) and /data/dawah/updates.json (the newest arrivals, small).
  */
 export const dynamic = 'force-static';
 export const dynamicParams = false;

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { type DawahContent, resolveDawah, type SourceCatalog } from '../src/lib/dawah/data';
-import { packCatalog } from '../src/lib/dawah/model';
+import { listPiece, packCatalog, videoPieces } from '../src/lib/dawah/model';
 
 /*
  * A made-up Dawah library for the tests, so that they don't change with what a channel posts: two
@@ -75,6 +75,17 @@ export async function mockLibrary(context: BrowserContext) {
   await context.route('**/data/dawah/catalog.json', (route) =>
     route.fulfill({ json: packCatalog(library) }),
   );
+  const videos = videoPieces(library);
+  await context.route('**/data/dawah/videos/*.json', (route) => {
+    const piece = videos[Number.parseInt(route.request().url().split('/').at(-1) ?? '', 10)];
+    return piece ? route.fulfill({ json: packCatalog(piece) }) : route.fulfill({ status: 404 });
+  });
+  await context.route('**/data/dawah/lists/*.json', (route) => {
+    const list = library.lists.find((l) => route.request().url().endsWith(`/${l.id}.json`));
+    return list
+      ? route.fulfill({ json: packCatalog(listPiece(library, list)) })
+      : route.fulfill({ status: 404 });
+  });
   // The second scholar has no page in the site: a link to it, fetched ahead, isn't an error here.
   await context.route('**/dawah/scholars/second/**', (route) => route.fulfill({ body: '' }));
 }

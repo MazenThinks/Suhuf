@@ -126,6 +126,8 @@ test('a video asks nothing of Google until Play, and says which playlist it is i
   const asked = await mockYoutube(page.context());
   const problems = watchConsole(page);
   const id = videoId('a', 6);
+  const files: string[] = [];
+  page.on('request', (request) => files.push(new URL(request.url()).pathname));
   await page.goto(watch('en', id));
   await expect(heading(page)).toHaveText(titleOf(id));
   // In two playlists: the book's explanation says most, the other is named below.
@@ -154,6 +156,9 @@ test('a video asks nothing of Google until Play, and says which playlist it is i
   await expect(heading(page)).toBeFocused();
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.locator('main')).toContainText('16 of 16');
+  // Its own small files, never the whole library.
+  expect(files).toContain('/data/dawah/lists/PLtest-book-1.json');
+  expect(files).not.toContain('/data/dawah/catalog.json');
   expect(problems).toEqual([]);
 });
 
@@ -199,16 +204,25 @@ test('a show has every host, and its page lists the episodes', async ({ page }) 
   await expect(page.getByRole('link', { name: 'First', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Second', exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
+  // Its own channel, and that not all of it is here.
+  await expect(
+    page.locator(`main a[href="https://www.youtube.com/channel/UC${'s'.repeat(22)}"]`),
+  ).toContainText('البرنامج المشترك');
+  await expect(page.getByText(message('en', 'Dawah.partial'))).toBeVisible();
   await expectNoAxeViolations(page);
   await rows(page).first().click();
   const steps = page.getByRole('navigation', { name: message('en', 'Dawah.stepsLabel') });
   await expect(steps.getByRole('link')).toHaveText([message('en', 'Dawah.next')]);
-
-  await page.goto('/en/dawah/list/?id=PLnot-here');
-  await expect(page.getByText(message('en', 'Dawah.listNotFound'))).toBeVisible();
+  await expect(steps).toBeVisible();
   await page.goto(watch('en', 'nothing-her'));
   await expect(page.getByText(message('en', 'Dawah.notFound'))).toBeVisible();
+  await page.goto('/en/dawah/list/?id=../updates');
+  await expect(page.getByText(message('en', 'Dawah.listNotFound'))).toBeVisible();
   expect(problems).toEqual([]);
+  // A list has a file of its own: one that isn't here is a file that isn't, and said as such.
+  await page.goto('/en/dawah/list/?id=PLnot-here');
+  await expect(page.getByText(message('en', 'Dawah.listNotFound'))).toBeVisible();
+  await expect(page.getByRole('button', { name: message('en', 'Dawah.retry') })).toHaveCount(0);
 });
 
 test('a video its channel keeps to YouTube has no player, only the way there', async ({ page }) => {
@@ -311,7 +325,7 @@ test('the feeds: well formed, one for all and one for each scholar', async ({ pa
 
 test("the library that can't be loaded says so, and is asked for again", async ({ page }) => {
   let broken = true;
-  await page.route('**/data/dawah/catalog.json', (route) =>
+  await page.route('**/data/dawah/lists/*.json', (route) =>
     broken ? route.abort() : route.fallback(),
   );
   await mockLibrary(page.context());

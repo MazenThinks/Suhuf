@@ -11,6 +11,7 @@ const monogramSizes = {
 /**
  * A person's monogram (design system §5): the first letter of the name shown beside it (the
  * interface language's), on `--paper-sunken`: a reciter without a photo (ReciterAvatar), a scholar.
+ * A title before the name ("Dr.") isn't its letter.
  */
 export function Monogram({
   name,
@@ -19,7 +20,7 @@ export function Monogram({
   name: string;
   size?: keyof typeof monogramSizes;
 }) {
-  const letter = Array.from(name.trim())[0] ?? '';
+  const letter = Array.from(name.trim().replace(/^\p{L}{1,2}\.\s*/u, ''))[0] ?? '';
   return (
     <span
       aria-hidden="true"

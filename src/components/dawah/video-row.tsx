@@ -80,7 +80,7 @@ export function VideoRow({
             <span>
               <ScholarNames ids={video.scholars} scholars={scholars} />
             </span>
-            <Day day={video.published} />
+            {video.published && <Day day={video.published} />}
             {video.seconds !== null && (
               <span>
                 <span className="sr-only">{t('duration')} </span>

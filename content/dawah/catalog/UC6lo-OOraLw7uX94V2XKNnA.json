@@ -1,0 +1,24 @@
+{
+  "$comment": "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+  "source": {"type":"channel","id":"UC6lo-OOraLw7uX94V2XKNnA","title":"Ibrahim Emam - الساخر الهادف"},
+  "via": "feed",
+  "checked": "2026-12-22",
+  "videos": [
+    {"id":"EvL5WN-dfu4","title":"أنت مش لوحدك | د. إبراهيم إمام","published":"2026-12-18T17:30:23Z"},
+    {"id":"QRb8TY1jLAU","title":"بعد الفيديو ده علاقتك بأهلك هتتغير للأبد! | د. إبراهيم إمام","published":"2026-12-12T17:00:12Z"},
+    {"id":"dKK7CFVax6E","title":"ليه نتوب لو احنا مبنعملش ذنوب كبيرة ؟","published":"2026-11-29T18:00:13Z","vertical":true},
+    {"id":"rlLSzZ_w2-M","title":"الحل النهائي لكل مشاكلك","published":"2026-11-25T18:00:18Z","vertical":true},
+    {"id":"42n7nb2N6XI","title":"بعد الفيديو ده مش هتخاف من بكرة تاني! | د. إبراهيم إمام","published":"2026-11-21T19:00:21Z"},
+    {"id":"__fMv8ld2zk","title":"رجل فقد أسرته كاملة و فلوسه كلها في غمضة عين ⚠️","published":"2026-11-17T18:00:09Z","vertical":true},
+    {"id":"uGA0Q4LcxXQ","title":"الوصايا السبع لتغيير حياتك كليًا | د إبراهيم إمام","published":"2026-11-13T18:00:09Z"},
+    {"id":"rxmxH91RCa0","title":"داء العصر الحديث وخلفاء إبليس | د إبراهيم إمام","published":"2026-11-06T18:00:39Z"},
+    {"id":"sI1BDaVfbC4","title":"ترضى تكون واقف في المكان ده ؟","published":"2026-11-01T18:00:38Z","vertical":true},
+    {"id":"kKe1EsbvKg4","title":"د.إبراهيم إمام | الزلزال الفا ضح .. ماذا تستخرج الأز مات منا ؟","published":"2026-10-29T18:00:33Z"},
+    {"id":"yBFJWCvPhSU","title":"بعمل ذنوب وبصلي … هو ده عادي ؟","published":"2026-10-27T14:46:03Z","vertical":true},
+    {"id":"YiZM2hQgASg","title":"أول سؤال إجباري   إياك تضيّعه!","published":"2026-10-23T17:00:37Z","vertical":true},
+    {"id":"iEMLAUwVAk8","title":"بعترف أني مبصليش بس عندي أسبابي ومبرراتي…  الساخر الهادف","published":"2026-10-22T18:45:58Z"},
+    {"id":"g4VFkEa1xgI","title":"بعد الفيديو ده مش هتبطل صلاة أبداً | الساخر الهادف","published":"2026-10-15T18:00:17Z"},
+    {"id":"ZqmEGGHWIS0","title":"التعافي من الجـ ـهل | الساخر الهادف","published":"2026-10-08T18:00:06Z"}
+  ],
+  "playlists": []
+}
