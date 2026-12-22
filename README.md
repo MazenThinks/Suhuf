@@ -1,6 +1,6 @@
 # Suhuf (صُحُف)
 
-A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. Arabic first, English complete. A static site with no backend; see [docs/](docs/) for the specification, architecture, design system and roadmap, and [CLAUDE.md](CLAUDE.md) for the project's rules.
+A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. Arabic first, English complete. A static site with no backend; see [docs/](docs/) for the specification, architecture, design system, roadmap and [putting it online](docs/DEPLOYMENT.md), and [CLAUDE.md](CLAUDE.md) for the project's rules.
 
 ## Requirements
 

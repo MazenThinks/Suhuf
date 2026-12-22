@@ -1,6 +1,6 @@
 # Live updates and phone notifications: the plan
 
-**Status: proposed 2026-12-22, waiting for the owner. Nothing here is built.** No Worker, no Service Worker, no manifest and no "Notify me" button is in the code. What is built is the part of the site they plug into (section 5).
+**Status: proposed 2026-12-22; paused by the owner the same day, until the project has been put online and tried on a real phone (`DEPLOYMENT.md`). Nothing here is approved or built.** No Worker, no Service Worker, no manifest and no "Notify me" button is in the code. What is built is the part of the site they plug into (section 5).
 
 What the owner asked for: new videos on the Dawah pages minutes after they are uploaded, without rebuilding 4,900 files; and notifications on phones, for the channels a visitor follows, at no cost.
 
