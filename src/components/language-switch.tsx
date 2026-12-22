@@ -35,7 +35,7 @@ function Switch({ search }: { search: string }) {
     ));
 }
 
-/** What the address asks for (a Hadith, a search) goes along to the other language. */
+/** What the address asks for (a Hadith, a video, a search) goes along to the other language. */
 function SwitchAtAddress() {
   return <Switch search={useSearchParams().toString()} />;
 }
@@ -43,11 +43,13 @@ function SwitchAtAddress() {
 /**
  * Links to the current page in the other language(s). Client-side navigation,
  * so anything playing keeps playing (the audio engine lives outside React).
- * Only the Hadith pages say more in the address than their path; reading it draws the link a
- * second time once the page is up, which the other pages are spared.
+ * Only the Hadith and Dawah pages say more in the address than their path; reading it draws the
+ * link a second time once the page is up, which the other pages are spared.
  */
 export function LanguageSwitch() {
-  if (!usePathname().startsWith('/hadith')) return <Switch search="" />;
+  const pathname = usePathname();
+  if (!pathname.startsWith('/hadith') && !pathname.startsWith('/dawah'))
+    return <Switch search="" />;
   return (
     <Suspense fallback={<Switch search="" />}>
       <SwitchAtAddress />

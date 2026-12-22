@@ -204,6 +204,7 @@ UI scale (px): `12 · 14 · 16 · 18 · 22 · 28`. Body text is 16 in English an
 - *Steps aside on scroll (the owner's eleventh pass, 2026-12-20, so the reader's toolbar isn't a second bar under it):* scrolling down 24px or more (past the first 64px of the page) slides the top bar up out of view and fades it (`translate` and `opacity`, 200ms, `--ease-enter`; instant with reduced motion); scrolling up 24px brings it back, as does the top of the page or keyboard focus inside it (`components/header-on-scroll.tsx` sets `data-header-hidden` on `html`). What sticks under it follows: the reader's toolbar and the Surahs column take `--header-shown` (the header's height, 0 while it is away) as their top, and the column's height grows with it, sliding over the same 200ms. `scroll-padding-top` follows `--header-shown`, and the reader's own jumps (a link to an Ayah, a page or a Surah, "Go to Ayah", a shared link) set the header as it will be when they land before they move: gone for a jump down, back for a jump up. So a jump measures from where the toolbar will be and leaves the same space above its target as ever; were the header to step aside after the landing, it would uncover a band of text above the target, and the Ayah beginning there would count as the reader's place (found by the Mushaf pages test).
 - *Volume (2026-12-18, moved the same day):* first at the end of the top bar; on the owner's second pass it moved down into the player bar (below), so the top bar holds only the wordmark, the sections, the language and the theme.
 - *Hadith (the owner's twenty-third pass, 2026-12-22):* the top bar has Quran · **Hadith** · Reciters · My Library, and the phone's tab bar five tabs: Home · Quran · **Hadith** (a scroll) · Reciters · My Library. Five fit at 320px in both languages, on one line each, without a smaller label.
+- *Dawah (owner, 2026-12-22):* the top bar has Quran · Hadith · Reciters · **Dawah** · My Library, and the tab bar six tabs: Home · Quran · Hadith · Reciters · **Dawah** (a screen with a play mark) · **Library** ("My Library" shortened here in English and "القرآن الكريم" to "القرآن" in Arabic, so that six fit at 320px on one line each at the same 12px). When something new has come, a small dot in the accent colour stands by "Dawah", with "(new videos)" for screen readers; it never moves the label.
 
 ---
 
@@ -386,8 +387,13 @@ UI scale (px): `12 · 14 · 16 · 18 · 22 · 28`. Body text is 16 in English an
 - **Reader**, in one 680px column, in the order it is read: the way back (and the other language, where there is one); the title; the Arabic in a raised card, the only one; the English under it; **Reference**, label and value in two columns; **Explanation**, **Lessons**, **Word meanings** as the source's own lines; **Check it elsewhere**, one row a site with what it is for; the books cited, folded; the source, its version and where to report a mistake; previous and next.
 - **States:** no English is a notice above the Arabic, in plain words, not an error. Nothing found offers "Clear search and filters" and says that this is a selection of Hadiths. An address without a Hadith says so.
 
-**Video tile** (Dawah)
-- 16:9 thumbnail (9:16 for Shorts), title (two lines max), Sheikh name. Duration only if the owner adds it (YouTube's free feed doesn't provide it). Playing loads the YouTube player in place of the thumbnail.
+**Dawah** *(owner, 2026-12-22)*
+- **Video row**, not a grid of tiles: a hairline list, as in Hadith. The channel's title (whole, in its own language and direction); under it the type as a small outlined tag (book explanation, podcast, Short), the scholars, the length where known and the date; then the playlist it is in. "New" is a tag in the accent colour. The picture stands before it, 16:9 (9:16 for a Short), only for a visitor who turned pictures on; without pictures nothing is left empty.
+- **Cards** for scholars (their initial in a circle, never a picture of someone else) and for playlists and shows (title, book, hosts, how many, the latest).
+- **Player:** a 16:9 area (9:16 for a Short, no taller than the window) with a round Play button and, under it, what pressing it does; YouTube's player takes its place in the same area, so nothing moves. Never under 200px, as YouTube asks.
+- **Its playlist**, under it: position and total, previous and next, and the videos around it, the current one raised. A series gathered by its titles shows no position, since its first part may not be here.
+- **Keep up with new videos**, a card at the foot of the hub and of each scholar's page: the switch for the menu's mark, the feed with a copy button, YouTube's bell, the date last read.
+- **States:** the library not loading (with "Try again"), nothing found (with "Clear"), a video or playlist that isn't here, a player that doesn't answer (with "Watch on YouTube").
 
 **Search dialog**
 - Opened with `/` or Ctrl/Cmd+K. Results are grouped by Surahs, Ayahs, Reciters, Videos, with keyboard navigation.
@@ -445,7 +451,7 @@ Four sections at most, in this order:
 3. **Featured reciters**, one row, from `featured.json`. *As built (Phase 6):* the tiles of the Reciters library, with "All reciters" beside the heading.
 
 *As built (Phase 7):* **Continue listening** shows the three latest Surahs of the history (the library's rows, without remove) with "My Library" beside the heading. It sits after the featured row rather than before it: it appears only after the page has loaded (from the browser's own database), and placed first it would push the page down for a returning visitor. Nothing is loaded for a visitor who has never played anything.
-4. **From the Dawah library**, one row of featured videos.
+4. **From the Dawah library**. *As built (2026-12-22):* the four newest videos as rows, with "All of Dawah" beside the heading; from the page's own HTML, nothing asked of YouTube.
 
 Items such as "popular Surahs" or "recently added" go in only if the owner wants them, as one more row each, and only if they don't push the page past one scroll on desktop for returning visitors.
 

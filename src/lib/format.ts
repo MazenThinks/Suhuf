@@ -27,6 +27,17 @@ export function mushafNumber(value: number): string {
   return formatter('ar', { useGrouping: false }).format(value);
 }
 
+/**
+ * A day (YYYY-MM-DD) in words: "21 December 2026", "٢١ ديسمبر ٢٠٢٦". The Gregorian calendar in both,
+ * as the sources date by it.
+ */
+export function formatDay(day: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(
+    `${locale === 'en' ? 'en-GB' : locale}-u-ca-gregory-nu-${numberingSystem[locale]}`,
+    { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' },
+  ).format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
+}
+
 /** "4:05" or "1:02:09", with the interface language's digits. */
 export function formatDuration(totalSeconds: number, locale: Locale): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));

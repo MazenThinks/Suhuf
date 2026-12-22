@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
+import { NewMark } from './dawah/new-mark';
 import { HeaderOnScroll } from './header-on-scroll';
 import { LanguageSwitch } from './language-switch';
 import { NavLink } from './nav-link';
@@ -13,9 +14,9 @@ import { Wordmark } from './wordmark';
  * without a second bar stacked over the reader's toolbar. Its height is --header-height
  * (globals.css); what sticks below it (the reader's toolbar, the workspace's columns) follows
  * --header-shown, and in-page jumps stop clear of it. The volume is in the player bar (owner,
- * 2026-12-18), not here.
+ * 2026-12-18), not here. `latest`: the newest Dawah video when the site was built, for the mark.
  */
-export async function SiteHeader() {
+export async function SiteHeader({ latest }: { latest: string }) {
   const t = await getTranslations('Header');
   const brand = await getTranslations('Brand');
 
@@ -32,6 +33,16 @@ export async function SiteHeader() {
             <NavLink href="/quran">{t('quran')}</NavLink>
             <NavLink href="/hadith">{t('hadith')}</NavLink>
             <NavLink href="/reciters">{t('reciters')}</NavLink>
+            <NavLink href="/dawah">
+              <span className="relative">
+                {t('dawah')}
+                <NewMark
+                  latest={latest}
+                  label={t('dawahNew')}
+                  className="absolute -end-2 -top-0.5"
+                />
+              </span>
+            </NavLink>
             <NavLink href="/library">{t('library')}</NavLink>
           </nav>
         </div>

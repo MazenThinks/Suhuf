@@ -1,0 +1,4 @@
+{
+  "$comment": "What the owner says about a playlist, by its YouTube id. Written by hand. `kind`: book-explanation, podcast or playlist (what it is without an entry). `book`: the book explained, as it should be named. `title.en`: an English title, only if the owner writes one. `scholars`: others who take part in it. `hidden`: true leaves the playlist out (its videos stay).",
+  "playlists": {}
+}

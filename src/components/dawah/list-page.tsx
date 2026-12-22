@@ -1,0 +1,123 @@
+'use client';
+
+import { useSearchParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { Suspense, useMemo, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Notice } from '@/components/ui/notice';
+import { SkeletonLines } from '@/components/ui/skeleton';
+import type { Locale } from '@/i18n/routing';
+import { lengthAt, rememberLength, useDawahCatalog } from '@/lib/dawah/load';
+import {
+  type DawahCatalog,
+  type DawahList,
+  listEntry,
+  listHref,
+  listsByVideo,
+  videoEntry,
+  youtubeList,
+} from '@/lib/dawah/model';
+import { formatNumber } from '@/lib/format';
+import { useStartAtTop } from '@/lib/start-at-top';
+import { LoadFailed } from './load-failed';
+import { ScholarNames, TitleText } from './titles';
+import { Day, Tag, VideoRow } from './video-row';
+import { BackLink, OutLink, plainTitle, useDocumentTitle } from './watch';
+
+const PAGE = 50;
+
+function ListView({ catalog, list }: { catalog: DawahCatalog; list: DawahList }) {
+  const t = useTranslations('Dawah');
+  const locale = useLocale() as Locale;
+  const lists = useMemo(() => listsByVideo(catalog), [catalog]);
+  const { count, last } = listEntry(catalog, list);
+  const [shown, setShown] = useState(() => lengthAt(listHref(list.id)) ?? PAGE);
+  const rows = useRef<HTMLOListElement>(null);
+  useDocumentTitle(plainTitle(list.title, locale));
+  return (
+    <>
+      <Tag>{t(`kinds.${list.kind}`)}</Tag>
+      <h1 className="mt-2 text-xl font-semibold leading-relaxed wrap-break-word md:text-2xl md:leading-relaxed">
+        <TitleText title={list.title} />
+      </h1>
+      {list.book && (
+        <p className="mt-1">
+          {t.rich('book', { title: () => <TitleText title={list.book ?? { ar: '', en: null }} /> })}
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-ink-muted pointer-coarse:gap-y-5">
+        <span>
+          <ScholarNames ids={list.scholars} scholars={catalog.scholars} links />
+        </span>
+        <span className="text-sm">
+          {t('videosCount', { count, formatted: formatNumber(count, locale) })}
+        </span>
+        <span className="text-sm">{t.rich('lastVideo', { date: () => <Day day={last} /> })}</span>
+        {!list.show && <OutLink href={youtubeList(list.id)}>{t('listOnYoutube')}</OutLink>}
+      </div>
+      <ol ref={rows} className="mt-6 border-t border-rule">
+        {list.videos
+          .slice(0, shown)
+          .flatMap((at, i) =>
+            videoEntry(catalog, lists, at).map((video) => (
+              <VideoRow
+                key={video.id}
+                video={video}
+                scholars={catalog.scholars}
+                list={list.id}
+                number={list.show ? undefined : formatNumber(i + 1, locale)}
+              />
+            )),
+          )}
+      </ol>
+      {count > shown && (
+        <Button
+          className="mt-6"
+          onClick={() => {
+            rememberLength(listHref(list.id), shown + PAGE);
+            setShown(shown + PAGE);
+            requestAnimationFrame(() =>
+              rows.current?.children[shown]?.querySelector('a')?.focus({ preventScroll: true }),
+            );
+          }}
+        >
+          {t('more')}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function ListAtAddress() {
+  const t = useTranslations('Dawah');
+  const id = useSearchParams().get('id') ?? '';
+  const file = useDawahCatalog();
+  useStartAtTop(id);
+  const list = file.data?.lists.find((l) => l.id === id);
+  return (
+    <>
+      <BackLink href="/dawah">{t('backToHub')}</BackLink>
+      <div className="mt-6">
+        {file.failed ? (
+          <LoadFailed retry={file.retry} />
+        ) : !file.data ? (
+          <SkeletonLines label={t('loading')} />
+        ) : !list ? (
+          <Notice kind="empty">{t('listNotFound')}</Notice>
+        ) : (
+          <ListView key={list.id} catalog={file.data} list={list} />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** One page for every playlist and show (/dawah/list/?id=…). */
+export function ListPage() {
+  const t = useTranslations('Dawah');
+  return (
+    <Suspense fallback={<SkeletonLines label={t('loading')} />}>
+      <ListAtAddress />
+    </Suspense>
+  );
+}

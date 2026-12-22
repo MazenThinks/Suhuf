@@ -44,6 +44,19 @@ async function CreditList({ items, locale }: { items: Credit[]; locale: Locale }
               </a>
             </p>
           )}
+          {credit.terms && (
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm pointer-coarse:mt-4 pointer-coarse:gap-y-5">
+              {credit.terms.map((terms) => (
+                <a
+                  key={terms.url}
+                  href={terms.url}
+                  className="touch-area inline-block text-accent underline underline-offset-4"
+                >
+                  {terms.name[locale]}
+                </a>
+              ))}
+            </p>
+          )}
         </li>
       ))}
     </ul>

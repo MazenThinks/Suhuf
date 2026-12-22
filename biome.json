@@ -18,6 +18,7 @@
       "!content/hadith/topics.json",
       "!content/hadith/source.json",
       "!content/hadith/confirmed-numbers.json",
+      "!content/dawah/catalog",
       "!content/surah-calligraphy.json",
       "!public/surah-names"
     ]

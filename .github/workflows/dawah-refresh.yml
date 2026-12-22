@@ -1,0 +1,108 @@
+# Looks for new videos on the scholars' YouTube channels (content/dawah/) and proposes what it finds
+# in one pull request, "Dawah: …": merging it publishes them. docs/CONTENT_GUIDE.md explains it.
+#
+# Optional, in the repository's settings (Secrets and variables, Actions):
+#   secret YOUTUBE_API_KEY          everything a channel has; without it, its latest 15 videos
+#   variable DAWAH_AUTO_PUBLISH     "true": straight to main, without a pull request
+# Needed for the pull request: Settings, Actions, General, "Allow GitHub Actions to create and
+# approve pull requests".
+name: Dawah refresh
+
+on:
+  schedule:
+    # Every six hours, off the hour, when GitHub's queue is shorter. GitHub may start it late, and
+    # turns it off after 60 days without a commit to the repository (it emails first).
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dawah-refresh
+
+jobs:
+  refresh:
+    if: github.repository == 'MazenThinks/Suhuf'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: dawah/refresh
+      FOLDER: content/dawah/catalog
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # What is already proposed keeps the time it was first seen.
+      - name: Fetch the open proposal
+        run: |
+          mkdir -p "$RUNNER_TEMP/proposed"
+          if git fetch --depth 1 origin "$BRANCH"; then
+            git archive FETCH_HEAD "$FOLDER" | tar -x -C "$RUNNER_TEMP/proposed"
+          fi
+
+      # No packages are needed for this. A channel that can't be read keeps what it had; the job
+      # still fails at its end, so that GitHub says so by email.
+      - name: Read the channels
+        id: read
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          node scripts/dawah-refresh.mjs \
+            --summary "$RUNNER_TEMP/summary.md" \
+            --proposed "$RUNNER_TEMP/proposed/$FOLDER" || echo "failed=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git status --porcelain -- "$FOLDER")" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Check that the site builds with it
+        if: steps.read.outputs.changed == 'true'
+        run: |
+          npm install --global pnpm@12.29.0
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run tests/dawah.test.ts
+          pnpm build
+
+      - name: Propose it
+        if: steps.read.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTO_PUBLISH: ${{ vars.DAWAH_AUTO_PUBLISH }}
+        run: |
+          title="Dawah: $(head -n 1 "$RUNNER_TEMP/summary.md" | tr -d '\r')"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$FOLDER"
+          git commit --quiet -m "$title"
+          if [ "$AUTO_PUBLISH" = 'true' ]; then
+            git push "$remote" HEAD:main
+            exit 0
+          fi
+          if git fetch --depth 1 origin "$BRANCH" && git diff --quiet FETCH_HEAD HEAD -- "$FOLDER"; then
+            echo 'Already proposed, unchanged.'
+          else
+            git push --force "$remote" "HEAD:$BRANCH"
+          fi
+          open="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')"
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --title "$title" --body-file "$RUNNER_TEMP/summary.md"
+          elif ! gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$RUNNER_TEMP/summary.md"; then
+            echo "::error::The new videos are on the branch $BRANCH, but the pull request couldn't be opened. Allow it in Settings, Actions, General: \"Allow GitHub Actions to create and approve pull requests\"."
+            exit 1
+          fi
+
+      - name: Say what couldn't be read
+        if: steps.read.outputs.failed == 'true'
+        run: |
+          echo "::error::A channel couldn't be read this time; it keeps what it had. See the summary."
+          exit 1

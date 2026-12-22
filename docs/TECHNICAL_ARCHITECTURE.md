@@ -1,7 +1,7 @@
 # Suhuf — Technical Architecture
 
 **Status:** Approved by the owner on 2026-12-13. Updated the same day with Phase 1 findings (appendix A), the owner's Phase 1 and Phase 2 decisions (§15), the scaffold, Biome, the design review page and the 404 page. Items marked *pending* wait on the phone tests, which the owner deferred to the phases that depend on them (roadmap, Phase 1).
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-22
 
 ---
 
@@ -64,7 +64,7 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
 | Word timings for EveryAyah files | [`cpfair/quran-align`](https://github.com/cpfair/quran-align) release 2016-11-24 | CC BY 4.0 | 12 EveryAyah reciters (Alafasy included), ~2.3 MB each. | Optional; not needed for v1 (Ayah-level highlighting only). |
 | Surah title calligraphy (owner's ninth pass, 2026-12-20) | King Fahd Glorious Quran Printing Complex: `QCF4_QBSML.ttf` ("QCF_BSML" 5.00), the Surah-header font of its digital Madinah Mushaf (QCF V4), from [nuqayah/qpc-fonts](https://github.com/nuqayah/qpc-fonts) at 8a4f39d (`mushaf-v4-hafs/`; SHA-256 `5ecd75d7…7726345`) | The Complex's published usage rights for its free digital Mus'haf al-Madinah ("Adobe Illustrator files, PDF files, High quality images, True Type Font"): free use "in websites, software, and other similar intermediates", among others; Mushaf printing in the Kingdom and imports for sale stay with the Complex. Read in a third party's full copy ([quran-ws/quran-assets](https://github.com/quran-ws/quran-assets), `sources/licenses/mushaf-hafs-madinah-mumtaza.txt`); the Complex's own page (dm.qurancomplex.gov.sa/copyright-2/) is unreachable from the build machine. The font's name table: "King Fahad Complex, All rights reserved." The npm package `quran-qcf4` adds its own caution against redistributing the files. **For the owner to confirm at the source before launch** (§15). | U+F100–U+F171 hold the 114 Surah titles in order, "سُورَةُ" and the name as one glyph each, with harakat and ornaments. Checked against Tanzil's names by eye, all 114. | Off-line, by hand: `scripts/surah-calligraphy.py` copies each glyph's outlines unchanged into `public/surah-names/NNN.svg` (one shared vertical frame; exact relative path commands), with `content/surah-calligraphy.json` (source, widths) and `.sha256` (checked by a unit test). Shown only as each Surah's title, as a CSS mask in the text colour; credited on the About page. Never in print. |
 | Reciters' photos (owner's eighteenth and nineteenth passes, 2026-12-22; Wikimedia Commons in the seventeenth, removed) | The owner's own files, in `assets/reciter-photos/`, each named by its reciter's code or exact English name (`mishary-alafasy.jpg`; .jpg, .jpeg, .png, .webp or .avif); the folder's README lists all 220 | The owner's to confirm for each photo (below) | None: nothing is fetched, at build time or at runtime | Cropped to a square and resized by `scripts/reciter-photos.py` (run by hand) into `public/reciter-photos/` (WebP, up to 640px and up to 160px, never enlarged), with `content/reciter-photos.json`. The originals are committed, never served. 163 of 220 reciters (170 in the nineteenth pass, before the duplicates went); the others have the monogram. |
-| Dawah videos | YouTube | YouTube Terms of Service | Channel RSS (no key) lists the latest 15 videos; **no CORS**, so it is read at build time. oEmbed has CORS. Embeds via `youtube-nocookie.com` played in a real browser. | Owner-approved JSON (§12). Click-to-play embeds. |
+| Dawah videos | YouTube: each chosen channel's public feed (`youtube.com/feeds/videos.xml`, no key) or, with a free key, the YouTube Data API v3 (`youtube.googleapis.com`) | YouTube Terms of Service and API Developer Policies | Neither is asked by a visitor's browser: `scripts/dawah-refresh.mjs` reads them, by hand or on a schedule (below). Feeds: the latest 15 videos, **no CORS**, no lengths, no list of playlists. API: everything, 10,000 units a day. Embeds via `youtube-nocookie.com`. | Channels chosen by the owner (§12); titles, dates, lengths and playlists kept in `content/dawah/catalog/`. Click-to-play embeds; never a video file. |
 
 **Reciters' photos: the owner's own.** The 11 photos taken from Wikimedia Commons in the seventeenth pass, their sources file, their credits on the About page and the script that fetched them were removed in the eighteenth, at the owner's request (they remain in Git's history). What draws a photo stays: `lib/reciter-photos.ts`, `ReciterAvatar` and the player's `PlayerPhoto`. How a photo gets in:
 
@@ -112,6 +112,19 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
 - **What the source has twice.** Some older entries have a newer twin, and HadeethEnc's own page for the older one opens the newer. About 30 of the 1,254 entries without English have a twin with it, so the notice speaks of "this entry", not of the Hadith.
 - **A new version:** download the two Excel files, run `pnpm content:hadith` and `pnpm content:hadith-numbers`, read the diff, run the tests. Their page `hadeethenc.com/en/check/{ar|en}/v{version}` says whether there is one. Nothing checks by itself: that would be a request from every visitor, or a server.
 
+**Dawah: YouTube's own feeds and API, read ahead of time (the owner's Dawah pass; limits checked 2026-12-22).** Titles, dates, lengths and which playlist holds what. No description, count, comment, picture or video is taken, and nothing from YouTube's web pages.
+
+| | Without a key (feeds) | With a key (Data API v3) |
+|---|---|---|
+| Videos | the latest 15 of each channel; those already known stay | all, up to 5,000 a source |
+| Playlists | only those already known or tagged by the owner, their latest 15 | all |
+| Lengths; a deleted video goes | no; it stays until hidden | yes; yes |
+| Cost | none; no published limit | free; [10,000 units a day](https://developers.google.com/youtube/v3/determine_quota_cost), one for each page of 50. A run's use is printed |
+
+- **Rate.** One request at a time, 150 ms apart, a few times again on a failure. A source that fails keeps the catalog it had, and the run ends in an error so that somebody hears of it. A source that suddenly lost over half its videos is not written without `--accept-loss`.
+- **YouTube's rules we rely on.** API data may be kept [30 days without being read again](https://developers.google.com/youtube/terms/developer-policies): the refresh renews it every two weeks at most and `verify-dawah-export` warns from the 25th day. The player is [at least 200 by 200 pixels](https://developers.google.com/youtube/terms/required-minimum-functionality), uncovered, and gets the page's address as referrer (else it answers with error 153). The About page names YouTube and links to its terms and Google's privacy policy.
+- **First read** (2026-12-22, from the feeds: no key yet): the latest 15 videos of each of Amgad Samir's two channels. Until a key is set the pages say that these are the latest videos and not all of them.
+
 **Quran Foundation (Quran.com) API: not used in v1.** It requires OAuth2 client credentials (a secret that can't live in a browser) and an approval process. It would be the route to Ibn Kathir and English Tafsir later; see spec §4.2.
 
 ---
@@ -139,12 +152,8 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
     surah-calligraphy.sha256        # the SHA-256 of each public/surah-names/ file (tests/surah-calligraphy.test.ts)
     reciter-photos.json             # written by scripts/reciter-photos.py: which reciters have a photo, its size and a version for the URL
     hadith/                         # written by scripts/hadith-snapshot.py: HadeethEnc.com's texts (ar.json, en.json), topics.json, source.json (versions, checksums); confirmed-numbers.json by scripts/hadith-numbers.py; narrators.json by hand (§3)
-    dawah/
-      speakers.json
-      categories.json
-      series.json
-      videos.json
-      candidates/                   # generated suggestions for the owner, never rendered
+    dawah/                          # §12: scholars.json, shows.json, playlists.json and videos.json by the owner; catalog/ written by scripts/dawah-refresh.mjs, one file a channel or playlist
+    site.json                       # the site's address once it has one (the feeds' links)
   assets/
     reciter-photos/                 # the owner's own photos, named by reciter, crops.json (hand-set squares) and a README with the 220 names; never served as they are (§3)
   public/
@@ -162,7 +171,8 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
     hadith-numbers.py               # by hand: which numbers in the references hold in the collections → content/hadith/confirmed-numbers.json
     verify-hadith-export.mjs        # after next build: every Hadith text in out/ equals the snapshot's (§5.1)
     snapshot-reciters.mjs           # mp3quran v4 + EveryAyah catalogs → reciters.json, probing each recording's encoding (reviewed before use)
-    dawah-candidates.mjs            # YouTube RSS → candidates/{speaker}.json
+    dawah-refresh.mjs               # by hand or by .github/workflows/dawah-refresh.yml: YouTube's feeds or Data API → content/dawah/catalog/ (§3, §12); its logic, without the network, is dawah-catalog.mjs
+    verify-dawah-export.mjs         # after next build: titles in out/ equal the channels', no page asks YouTube for anything by itself, the hosting's file count and size limits (§5.1)
     validate-content.mjs            # Zod validation + cross-references + embeddability check
     serve-out.mjs                   # serves out/ like Cloudflare Pages (e2e tests, local checks)
     fix-export-segments.mjs         # Windows workaround for a Next 16.5 export bug (§12)
@@ -180,9 +190,14 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
         reciters/[reciter]/page.tsx # one static page per reciter and language (440), by mp3quran's reciter code
         hadith/page.tsx             # the Hadith hub: topics and filter choices in the HTML, the rest loaded when used (§5.3); hadith/layout.tsx carries the section's words
         hadith/read/page.tsx        # the reader of every Hadith, by ?id=
+        dawah/page.tsx              # the Dawah hub (§5.4); dawah/layout.tsx carries the section's words
+        dawah/watch/page.tsx        # the player page of every video, by ?v=; dawah/list/page.tsx, of every playlist and show, by ?id=
+        dawah/scholars/[scholar]/page.tsx  # one static page per scholar and language
         library/page.tsx            # My Library: a static frame, filled from IndexedDB in the browser
         design/page.dev.tsx         # design review page, dev server only (below)
       data/hadith/[file]/route.ts   # the Hadiths in 722 static files: ten to a file and language, the list, the texts to search (§5.3)
+      data/dawah/[file]/route.ts    # catalog.json (the whole library, packed) and updates.json (what is newest)
+      feeds/[file]/route.ts         # Atom feeds: dawah.xml and one a scholar
       data/mushaf/[file]/route.ts   # the Mushaf's text in 61 static files of ten pages (/data/mushaf/1.json…), with Tanzil's copyright block
     components/
       ui/                           # primitives: Button, IconButton, Notice, SkeletonLines, SegmentedControl; toast.tsx (the site's one status region, `say()`); hint.tsx (a short guide, closed for good once dismissed)
@@ -198,7 +213,9 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
     lib/                            # loaders (quran, credits, translations), Bismillah split, line-break segments and word groups, mushaf-lines.ts (filling Mushaf flow's lines: lengthened letters, then capped spaces; 2026-12-20), number formatting, theme, preferences (validation, first-paint script), Surah search, Al-Quran Cloud client, Ayah links and copy text; reciters.ts (types, ranges, URLs) and reciters-catalog.ts (the catalog, loaded on demand); divisions.ts (Juz', Hizb, quarter and page boundaries; the pages each Surah is on, computed at build time for the reader); reciter-library.ts (reciters grouped from the catalog, featured list; build time only), reciter-search.ts and reciter-follow.ts (search, letters, following labels; safe in the browser); sheikhs.ts (recordings grouped by Sheikh, the recording a chosen Sheikh plays in, recording names); use-catalog.ts (the catalog as a hook); mushaf.ts and mushaf-store.ts (the Mushaf's pages: types, chunk numbers, the pages this tab has loaded); focus.ts (`focusInPlace`, below); glide.ts (the page's glide to the recited Ayah, below; 2026-12-22); surah-list.ts (Surah metadata and Juz'/Hizb starts, safe in the browser; quran.ts re-exports it for pages)
       share/                        # sharing Ayahs (§6a): text.ts, layout.ts and card.ts (the card), banner.ts, audio.ts and mp3.ts (a recitation's exact part), video.ts, mp4.ts; loaded on demand
       ayah-selection.ts             # which whole Ayahs a text selection touches
-      hadith/                       # Hadith (§5.3): parse.ts and data.ts (build time), model.ts (types, addresses), search.ts, load.ts (fetching), links.ts (other sites), start-at-top.ts
+      hadith/                       # Hadith (§5.3): parse.ts and data.ts (build time), model.ts (types, addresses), search.ts, load.ts (fetching), links.ts (other sites)
+      dawah/                        # Dawah (§5.4): data.ts (build time: checks and joins the content), model.ts (types, addresses), search.ts, load.ts (fetching), seen.ts (what is new to this visitor), feed.ts (Atom)
+      use-data-file.ts, use-address-search.ts, start-at-top.ts  # shared by Hadith and Dawah: a data file loaded once, a search kept in the address, the top of the page after a query-only link
       library/                      # My Library: model.ts (types, checks, backup format; no storage), db.ts (Dexie schema), actions.ts (every change, IndexedDB first; loaded on demand with Dexie)
       audio/                        # engine.ts (the audio element, Media Session, saving; loaded on demand), sync.ts (timing validation, Ayah lookup), session.ts (saved session), scope.ts (ranges and selections: what a recording can play exactly, what follows)
     stores/                         # Zustand stores (preferences.ts, player.ts, library.ts, workspace.ts: which drawer is open, the panels' actions, the 900px and 1440px queries)
@@ -220,10 +237,11 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
 ### 5.1 Build time
 
 1. `build-quran-json` converts the Tanzil TXT to JSON, embedding Tanzil's copyright block, and checks: 114 Surahs, 6,236 Ayahs, per-Surah counts equal to Tanzil metadata, contiguous numbering, checksums of input and output. It also writes the divisions (§3): Juz', quarters and pages in order, each Juz' on its quarter, and every quarter against the text's rub el hizb signs, with the one known difference named in the script; the text itself is not touched (its bytes are compared before and after). *Since the owner's twelfth pass (2026-12-21)* the pages come from the printed lines (`content/mushaf-lines.json`, §3), each beginning at an Ayah's first word and in order; the 25 that begin elsewhere in Tanzil's page metadata are listed as it runs.
-2. `validate-content` checks every content file against its schema, cross-references (every video's speaker exists, every series' videos exist), and warns if a YouTube video stopped allowing embeds (oEmbed).
+2. `validate-content` checks every content file against its schema, and cross-references. *Not built as a script of its own:* each section checks its content as it loads it, in words that name the file and the entry, so a mistake fails the build and a unit test (Dawah: `problemsIn` in `lib/dawah/data.ts`).
 3. `next build` pre-renders every route for `ar` and `en`: 745 files, 228 of them Surah pages, 440 reciter pages and the Mushaf's 61 chunk files. A featured reciter missing from the catalog fails the build.
 4. `verify-quran-export` reads every exported Surah page as a browser receives it, and every Mushaf chunk file, and compares each Ayah with Tanzil's text, character for character: Bismillah heading + space + Ayah 1 must equal Tanzil's Ayah 1, the heading must exist on every Surah but 1 and 9, and each end-of-Ayah sign must carry the right number. Any difference fails `pnpm build` (all 6,236 Ayahs in both languages pass; a one-mark change was confirmed to fail it). It also checks that each chunk page's line starts are the printed Mushaf's (§3); a printed line's break, a `<br>`, adds no text.
    Then `verify-hadith-export` does the same for the Hadiths (§3): the snapshot's checksums, every text in the 722 files, the version block in each.
+   Then `verify-dawah-export`: every title in the library's file and feeds is the catalog's, which is the channel's; no page holds a YouTube frame, picture or script of its own; the site is within the free hosting's 20,000 files and 25 MiB a file. It warns, without failing, of an entry in the owner's files that names a video or playlist no longer there, of API data nearing 30 days, and of a library file over 300 KB gzip.
 
 ### 5.2 Runtime
 
@@ -239,6 +257,7 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
 - **Audio:** the engine module (`lib/audio/engine.ts`) owns one `HTMLAudioElement` for the visit, outside React; components read the player store and call the engine's functions. The locale layout carries only the small store and `PlayerHost`, which renders the dock once something is queued (or a saved session exists). A reader page loads the catalog and the engine right after it has loaded, so Listen starts inside the press (iOS needs that); a press that comes before the catalog has arrived is kept and plays when it does.
 - **Reciters:** the library and each reciter's page are static HTML built from `reciters.json` at build time; the browser gets only what the page shows (the index's 220 names and labels, about 25 KB in its payload; a reciter page's own recordings), never the whole catalog. Play and Add to queue call the same engine as the reader. "Use in the reader" sets the saved recitation (§7).
 - **Hadith:** §5.3.
+- **Dawah:** §5.4.
 - **Saved data:** Dexie first, Zustand mirror.
 - **Downloads:** `fetch` + Cache Storage, only for CORS-OK hosts (EveryAyah, mp3quran).
 
@@ -250,6 +269,17 @@ All terms and behaviors below were checked on 2026-12-13. "CORS OK" means the br
 - **What loads when** (gzip). The hub's HTML has the topics and the filters' choices (about 5 KB). The list of Hadiths (titles, narrators, collections, gradings, topics, numbers: 195 KB in Arabic, 225 KB in English) loads when a field is focused or a filter, topic or search is in the address. The texts to search load only when words are typed, in their language only: 434 KB in Arabic, 342 KB in English. A number needs neither. A Hadith loads its file of ten: about 10 KB in Arabic and 5 KB in English. All are static, on our own domain, cached by the browser; no other site is asked for anything.
 - **Search** runs in the browser, over texts the build has already folded (marks, letter variants and case), in a few milliseconds. The closest matches come first: the words together in the title, then in the title, then together in the text.
 - **Addresses.** The hub keeps its search and filters in its own address (`history.replaceState`), and the language switch carries the address's query on these pages. The reader opened from results knows them for the visit (previous, next, "Back to the results"). Next doesn't scroll to the top when only the query changes, so those links do it themselves (`start-at-top.ts`), leaving "back" to the browser.
+
+### 5.4 Dawah
+
+*The owner's Dawah pass, 2026-12-22.*
+
+- **Files, not pages.** As with Hadith: one page plays every video (`/{locale}/dawah/watch/?v=…`, with `&list=` for the playlist it was opened from) and one shows every playlist (`/{locale}/dawah/list/?id=…`). Only scholars have pages of their own, about eleven files each with their feed. The whole site is 4,780 files. *The cost:* search engines index the hub and the scholars, not each video.
+- **What loads when.** The hub's and the scholars' HTML hold the latest videos, the scholars and the playlists. The library itself (`/data/dawah/catalog.json`: about 50 bytes a video, gzip; 1.5 KB with 30 videos) loads when the search field is focused, a filter is in the address, or a video or playlist is opened. *When to split it:* `pnpm build` warns above 300 KB gzip (some 6,000 videos); then a file a scholar.
+- **The player** is an `iframe` made when Play is pressed, from `youtube-nocookie.com`; YouTube's script is not loaded. To pause the recitation when a video starts, and the video when a recitation starts, the page and the frame exchange the messages YouTube's own script does (`postMessage`). That format isn't documented; if it changes, the two no longer pause each other and everything else works. Checked 2026-12-22 with a real video in Chromium: nothing was asked of YouTube before Play, then its player loaded and answered. The picture and sound themselves were not seen, since YouTube's media servers are blocked in the development environment (roadmap, Phase 11).
+- **What is new.** Each video keeps the time it was first seen (`added`). The newest is written into every page, and a tab that comes back after an hour or more asks for `/data/dawah/updates.json`, a small file on our own domain. Both are compared with the time of this visitor's last visit to the section, kept in `localStorage` (`suhuf.dawah`) and nowhere else. A first visit marks nothing.
+- **Feeds** (`/feeds/dawah.xml` and `/feeds/dawah-{scholar}.xml`, Atom) hold the 30 newest. They link to Suhuf once `content/site.json` has its address, and to YouTube until then.
+- **No push notifications.** Web Push needs a server that keeps each subscriber's address and sends to it: a backend (§15), so it isn't offered, and the page says so.
 
 ---
 
@@ -413,6 +443,8 @@ After the twenty-second pass (2026-12-22: phones), against a build of the twenty
 
 After the twenty-third pass (2026-12-22: Hadith), against a build of the twenty-second pass's code: **197.5 KB** on reader pages (202,219 bytes, +194: the fifth tab, the language switch), the Surah index 175,053 (+212), home 167,667 (+204), Reciters 173,791 (+221), a reciter's page 176,279 (+204), Library 179,990 (+204), About 166,714 (+204). The new pages: the Hadith hub 174,333 bytes (170.2 KB), the Hadith reader 173,075 (169.0 KB). All JavaScript together +13,534 bytes. CSS: 16,466 bytes gzip (+544; 88,199 raw, +3,710). HTML, gzip: +146 to +165 bytes on the Quran and Reciters pages, About +550 (the new credit); the hub 25,656 (en) and 26,213 (ar), the Hadith reader 16,093. The section's own words are left out of the other pages, which would have grown by 1.6 KB each. Data: 722 files, 25.3 MB as stored, fetched only as used (§5.3). Files in all: 4,724 (+748). No new font, picture or dependency.
 
+After the Dawah pass (2026-12-22), against a build of the twenty-third pass's code: **197.6 KB** on reader pages (202,344 bytes, +125: the sixth tab and the mark for new videos), the Surah index 175,200 (+147), home 168,519 (+852: the four newest videos), Reciters 173,945 (+154), a reciter's page 176,434 (+155), Library 180,097 (+107), About 166,756 (+42), the Hadith hub 174,706 (+373) and reader 173,232 (+157), which now share their search field, filters and loading with Dawah. The new pages: the Dawah hub 177,439 bytes (173.3 KB), a scholar 175,361, a playlist 175,029, a video 174,462. All JavaScript together +37,327 bytes, since each of the four has its own copy of the parts they share; a visitor loads one page's. CSS: 16,774 bytes gzip (+308; 90,632 raw, +2,433). HTML, gzip: +329 to +409 bytes on the Quran and Reciters pages, home +1,518, About +850; the hub 18,444 (en) and 20,477 (ar), the scholar 21,784 (ar), the video and playlist pages 17 KB. Data: the library 1,472 bytes gzip and the newest 1,298, both loaded only as used (§5.4); two feeds, 24,089 bytes. Files in all: 4,780 (+56). No new font, picture or dependency.
+
 ---
 
 ## 10. Accessibility
@@ -443,51 +475,45 @@ Unchanged from the approved plan: semantic controls, visible focus, localized la
 
 ### Dawah content model
 
-Every Dawah entry is approved by the owner. Scripts may *suggest*, never publish.
+The owner chooses *who*: scholars, their channels, shows and their hosts, and what a playlist is. YouTube says *what*: the catalogs. The two are never mixed in one file, so a refresh can't touch a word of the owner's. How to edit them, with examples: `docs/CONTENT_GUIDE.md`.
 
 ```jsonc
-// content/dawah/speakers.json
-[{
-  "id": "amgad-samir",
-  "name": { "ar": "أمجد سمير", "en": "Amgad Samir" },
-  "bio": { "ar": null, "en": null },          // written by the owner; hidden while null
-  "photo": null,
-  "channels": [{ "platform": "youtube", "channelId": "UC_FFy2YxiElNMba-t-6VwTA", "handle": "@amgad_samir" }],
-  "featured": true,
-  "order": 1
-}]
+// content/dawah/scholars.json: by the owner. All of a scholar's channels become one page.
+{ "id": "amgad-samir", "name": { "ar": "أمجد سمير", "en": "Amgad Samir" }, "bio": { "ar": null, "en": null },
+  "channels": [{ "id": "UC_FFy2YxiElNMba-t-6VwTA", "handle": "@amgad_samir" },
+               { "id": "UCoFflcHXUS78RlNMQJDbNGw", "handle": null }] }
 
-// content/dawah/categories.json
-[{ "id": "lectures", "name": { "ar": "دروس ومواعظ", "en": "Lectures and reminders" } },
- { "id": "reflections", "name": { "ar": "تدبر القرآن", "en": "Quran reflections" } }]
+// content/dawah/shows.json: by the owner. `hosts` is a list: that is the many-to-many link.
+{ "id": "…", "title": { "ar": "…", "en": null }, "kind": "podcast",      // or "book-explanation", with "book"
+  "hosts": ["first-scholar", "second-scholar"],
+  "channels": [], "playlists": [], "titles": [] }                        // where its episodes are: at least one
 
-// content/dawah/series.json
-[{
-  "id": "manzilat-al-tafakkur",
-  "speaker": "amgad-samir",
-  "category": "lectures",
-  "title": { "ar": "منزلة التفكر", "en": null },
-  "youtubePlaylistId": null,                  // optional link to the channel's own playlist
-  "videos": ["X35X4a2E1-M", "-uTVAQc_Exg"]    // order shown on Suhuf
-}]
+// content/dawah/playlists.json: by the owner, by the playlist's id
+{ "PL…": { "kind": "book-explanation", "book": { "ar": "…", "en": null } } }
 
-// content/dawah/videos.json
-[{
-  "youtubeId": "c-ATANwS30A",
-  "speaker": "amgad-samir",
-  "category": "reflections",
-  "series": null,
-  "title": { "ar": "تدبر الفاتحة (الآيات من ١ إلى ٣)", "en": null },  // creator's title; English only if the owner writes one
-  "description": { "ar": null, "en": null },
-  "format": "video",                          // or "short" (vertical)
-  "published": "2026-11-27",
-  "relatedSurahs": [1],
-  "featured": false,
-  "addedAt": "2026-12-13"
-}]
+// content/dawah/videos.json: by the owner, exceptions only, by the video's id
+{ "…": { "hidden": true } }
+
+// content/dawah/catalog/UC….json: by the refresh, one line a video, so that a diff can be read
+{ "source": { "type": "channel", "id": "UC…", "title": "…" }, "via": "feed", "checked": "2026-12-22",
+  "videos": [{ "id": "…", "title": "…", "published": "2026-12-18T08:05:52Z" }], "playlists": [] }
 ```
 
-The JSON above illustrates the shape with real entries from the channel. Which videos appear on Suhuf is the owner's choice: `dawah-candidates.mjs` writes the channel's latest videos to `content/dawah/candidates/amgad-samir.json` (not rendered), and the owner copies the ones to publish into `videos.json`. Adding a Sheikh, channel, series or video is a JSON edit only.
+- **Whose a video is:** the scholars whose channel it is on, a show's hosts for its episodes, and anyone named for that video or playlist. It is one entry however many channels or shows it is in.
+- **`titles`** gathers a series by words its videos' titles share, only on its hosts' own channels. Both of Amgad Samir's book explanations are found this way today, because the feeds don't list playlists; with a key, their playlists can take over (`playlists`).
+- **Which playlist is named first:** a book explanation, then a podcast, then a plain playlist.
+
+**The refresh** (`.github/workflows/dawah-refresh.yml`). Every six hours, and by hand: read the channels, build and check the site with what came, then open or update one pull request that lists it. The owner merges it to publish. With the repository variable `DAWAH_AUTO_PUBLISH` set to `true` it goes to `main` without one. To work it needs "Allow GitHub Actions to create and approve pull requests" ([off by default](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)); the optional secret `YOUTUBE_API_KEY` gives it everything instead of the latest 15.
+
+Limits, all of free plans, checked 2026-12-22:
+
+| Limit | What it means here |
+|---|---|
+| GitHub may start a scheduled run late, and [turns schedules off after 60 days](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/disabling-and-enabling-a-workflow) without activity in a public repository | New videos within hours, not minutes. A quiet repository needs the schedule turned on again |
+| Cloudflare Pages: [500 builds a month, one at a time, 20 minutes each, 20,000 files, 25 MiB a file](https://developers.cloudflare.com/pages/platform/limits/) | Four runs a day at most make about 120 builds a month (and as many previews, if previews are on), only when something changed. The workflow writes nothing when only the date would differ |
+| YouTube: the feeds' 15 entries | A channel that puts up more than 15 videos between two runs would lose the rest without a key |
+
+A site that isn't deployed yet shows new videos only when somebody builds it: the refresh changes the repository, and the hosting (still to be set up) turns that into a page.
 
 ---
 
@@ -511,7 +537,10 @@ No telemetry in v1. Error boundaries per route; explicit loading, empty, error a
 | HadeethEnc (§3) changes its terms, its texts or its address | The snapshot is in the repository with its version and checksums, so the site keeps working as it is. A new version is taken by hand and read as a diff. If its terms change, stop and raise it. |
 | Links to Dorar.net and sunnah.com (§3) | Neither site can be opened from the development environment, so no link to them has been followed. To click through by hand before launch (roadmap, Phase 11). A site that changes its addresses breaks links, not the text. |
 | Storage quota | Sizes shown first; warning above 100 MB; one-click clear. |
-| YouTube | Embeds can be disabled by a channel at any time: the build warns, and the page falls back to "Watch on YouTube". The iframe must keep the default referrer policy (YouTube rejects embeds without a referrer, error 153). |
+| YouTube | Embeds can be disabled by a channel at any time: the API says so and the page then offers "Watch on YouTube" in place of the player; with the feeds alone YouTube's own message shows, with the same link under it. The iframe must keep the default referrer policy (YouTube rejects embeds without a referrer, error 153). |
+| YouTube's feeds fail or go (they are undocumented, and have had outages) | A source that can't be read keeps what it had and the run says so. The Data API, with a free key, is the other way in, and each stands in for the other. |
+| API data kept over 30 days (§3) | Renewed every two weeks at most by the schedule; the build warns from the 25th day. Git's history keeps older versions of the titles: if YouTube objected, the catalogs could be read at build time instead of committed. |
+| A chosen channel puts up something the owner doesn't want on Suhuf | New videos wait in a pull request. One already published is hidden in `videos.json`. With `DAWAH_AUTO_PUBLISH` on, it would be public until hidden. |
 | Font licensing | OFL fonts only (Amiri Quran 1.003, Scheherazade New 4.500, DigitalKhatt New Madina 0.1 (portable web build), Layla Thuluth 2.0 (a renamed subset, below), IBM Plex Sans 2.0.0 and Plex Sans Arabic 1.1.0), used unmodified except Layla Thuluth ("Plex" is a Reserved Font Name), license files kept beside them in `src/fonts/`. The Amiri Quran file is byte-identical to the official 1.003 release (checked 2026-12-13). KFGQPC Uthmanic Script Hafs was considered and declined (2026-12-13): not open source, no modification allowed, and built for a different text encoding than Tanzil's (design system §3.1). DigitalKhatt New Madina (added 2026-12-13): `DigitalKhattNewMadina-VF.woff2` from DigitalKhatt's `typesetting` release `fonts-v0.1.0` (154,028 bytes, SHA-256 `55a95c5c…943b32`; built from `madinafont` revision 76fec9e), OFL 1.1 with no Reserved Font Name, copyright Amine Anane and Tarteel Inc.; license in `src/fonts/OFL-DigitalKhatt.txt`. me_quran (personal use only) and Kitab (a Naskh for another text) were considered and not used. Layla Thuluth (added 2026-12-20, the owner's eighth pass, for Surah names; it replaced the Reem Kufi subset used from 2026-12-18): Mohammed Isam's `LaylaThuluth.ttf` 2.0 (188,812 bytes, SHA-256 `31d20433…9bc74d`; fontlibrary.org is unreachable from the build machine, so it was taken from GitHub, where four unrelated projects ship the identical file), subset to the 35 letters the names use and the space; OFL 1.1 with "LaylaThuluth" as a Reserved Font Name, so the subset is renamed "Suhuf Surah Names": `src/fonts/SuhufSurahNames.woff2` (17,448 bytes), license and the list of changes in `src/fonts/OFL-SuhufSurahNames.txt`; design system §3.1. The King Fahd Complex's Surah-name calligraphy (its "Surah Name" fonts and the QCF headers), which the owner's reference resembles, was not used: the copies found forbid redistribution and modification without the Complex's permission. *Since the owner's ninth pass (2026-12-20)* the Surah titles are the King Fahd Complex's QCF V4 header glyphs, copied unchanged as SVGs (not a font file, not OFL): used under the Complex's published usage rights for its digital Mushaf (§3), which allow websites and software but keep printing to the Complex; never subset into a font, never used in print. If the owner, having read the Complex's page, finds otherwise, the titles go back to the Layla Thuluth subset (still loaded for the lists) and `public/surah-names/` is deleted. |
 | Tafsir licensing | Only owner-confirmed sources (§3). |
 | Reciters' photos (§3, 2026-12-22) | A wrong face, a poor photo, one that may not be published, or a reciter who objects. Only the owner's own files, named by hand; an unknown name is reported and never guessed at; low-resolution photos are used, by the owner's choice. Pictures filed under two names are listed for the owner (§3, review before launch). The repository is public, so the owner confirms each photo's rights before committing it. Removing a photo is deleting its file and a run of the script: the monogram returns. |
@@ -526,7 +555,7 @@ No telemetry in v1. Error boundaries per route; explicit loading, empty, error a
 - Default playback: whole-Surah files with v4 timings; per-Ayah EveryAyah files for repeat-Ayah and memorization, and when a recording has no timings (§6). (Repeat-Ayah changed after Phase 5, below.)
 - JavaScript budget ≤ 200 KB gzip (§9).
 - Tafsir for v1: Al-Muyassar only.
-- Dawah content in centralized data files, starting with Sheikh Amgad Samir, so speakers, series and videos can be added by editing JSON (§12).
+- Dawah content in centralized data files, starting with Amgad Samir, so scholars, shows and what a playlist is can be added by editing JSON (§12). *Since 2026-12-22* the owner chooses channels, and their videos are read from YouTube, instead of each video being picked by hand.
 - No contact email in the footer for now (this replaces the earlier plan for one). No custom domain yet.
 - Phone tests deferred to the phases that depend on them (roadmap, Phase 1).
 - Project folder moved out of OneDrive to `E:\Suhuf`.
@@ -560,7 +589,7 @@ No telemetry in v1. Error boundaries per route; explicit loading, empty, error a
 10. The printed lines' source (owner's twelfth pass, 2026-12-21; §3): `zonetecde/mushaf-layout` is ISC by its `package.json`, compiled from Quran.com's API; the layout is the King Fahd Complex's. Only positions are used, never text or glyphs. To confirm with the Complex's and Quran.com's terms before launch, with item 9. If it can't be used, the change is contained: `build-quran-json` would take the pages from Tanzil's metadata again and the pages' segments would carry no line starts, which leaves Mushaf flow reflowing as before the twelfth pass (a small code change, no data migration).
 11. Passing on recitations: a video a reader makes holds up to three minutes of one (§6a). mp3quran.net and EveryAyah publish no terms for that. **For the owner:** ask them, or decide without them, before launch.
 12. The Hadith section's source (the owner's twenty-third pass; §3): HadeethEnc.com was chosen because its terms allow republishing and Dorar's, as far as they could be read, don't. **Decided 2026-12-22:** the owner approved HadeethEnc.com as Suhuf's Hadith source, as a trusted, well-curated scholarly source whose terms fit publishing its texts unchanged and with credit. The text used only to check the numbers (`fawazahmed0/hadith-api`, §3) was approved separately, the same day, strictly as a verification-only lookup for the sunnah.com links and never shown on the site; without it those links would become searches. **Still open, before launch** (roadmap, Phase 11): opening the links to Dorar.net and sunnah.com by hand, and having the joined narrators' names (`content/hadith/narrators.json`) read by someone who knows them. If Dorar's own rulings are ever wanted on the site, ask Dorar for permission and a key (it would still need a server to keep the key, or a snapshot they allow).
-
+13. The Dawah section (the owner's Dawah pass, 2026-12-22; §12). **For the owner:** (a) whether new videos wait for a merge, as now, or go straight to the site; (b) a free YouTube key, for all videos, playlists and lengths instead of the latest 15 of each channel; (c) that the two series found in the channel's titles, the explanations of منظومة الآداب and مختصر منهاج القاصدين, are rightly called book explanations; (d) before adding a show such as Waie: its channel, its spelling and its hosts, which nobody has checked yet.
 
 ---
 

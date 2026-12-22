@@ -1,0 +1,14 @@
+{
+  "$comment": "The scholars of the Dawah section, chosen by the owner, in the order shown. Written by hand. `id` is the page's address and never changes. `channels`: every YouTube channel of theirs alone; all are merged into one page. `bio`: the owner's own words, or null. A show with several hosts goes in shows.json, not here. After adding one, run `pnpm content:dawah`.",
+  "scholars": [
+    {
+      "id": "amgad-samir",
+      "name": { "ar": "أمجد سمير", "en": "Amgad Samir" },
+      "bio": { "ar": null, "en": null },
+      "channels": [
+        { "id": "UC_FFy2YxiElNMba-t-6VwTA", "handle": "@amgad_samir" },
+        { "id": "UCoFflcHXUS78RlNMQJDbNGw", "handle": null }
+      ]
+    }
+  ]
+}
