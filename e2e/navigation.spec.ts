@@ -371,8 +371,22 @@ test.describe('One Ayah', () => {
       await expect(page.locator('html')).toHaveAttribute('data-focus-locked', '');
       if (recite) await playSurah(page, 67, locale);
 
-      // Every place the frame's parts are drawn at, over the whole test.
+      // Every place the frame's parts are drawn at, over the whole test, and every layout shift
+      // the browser itself counts, but for the player's own (its pill is still opening and closing
+      // after Play). The Ayah's area drifts as it turns (a transform, tested below): its box in the
+      // layout is what must not change.
       await page.evaluate(() => {
+        const shifts: string[] = [];
+        (window as unknown as { __shifts: string[] }).__shifts = shifts;
+        type Shift = PerformanceEntry & { sources: { node: Node | null }[] };
+        new PerformanceObserver((list) => {
+          for (const { sources } of list.getEntries() as Shift[])
+            for (const { node } of sources) {
+              const element = node instanceof Element ? node : node?.parentElement;
+              if (element?.closest('[data-player-docked]')) continue;
+              shifts.push(element?.outerHTML.slice(0, 120) ?? 'a removed element');
+            }
+        }).observe({ type: 'layout-shift' });
         const seen = new Set<string>();
         (window as unknown as { __places: Set<string> }).__places = seen;
         const parts = [
@@ -380,16 +394,17 @@ test.describe('One Ayah', () => {
           'main section',
           '[data-focus-view]',
           '[data-focus-view] > p',
-          '[data-swap-area]',
           '[data-focus-view] [aria-keyshortcuts]',
         ];
         const look = () => {
+          const area = document.querySelector<HTMLElement>('[data-swap-area]');
           seen.add(
             parts
               .map((part) => {
                 const b = document.querySelector(part)?.getBoundingClientRect();
                 return b ? `${part} ${b.y.toFixed(1)}+${b.height.toFixed(1)}` : `no ${part}`;
               })
+              .concat(`area ${area?.offsetTop}+${area?.offsetHeight}`)
               .join(' | '),
           );
           requestAnimationFrame(look);
@@ -452,10 +467,13 @@ test.describe('One Ayah', () => {
       await page.keyboard.press(forward);
       await expect.poll(scrolled).toBe(0);
       expect(await places()).toHaveLength(1);
+      expect(
+        await page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts),
+      ).toEqual([]);
     });
   }
 
-  test('the turn to another Ayah is a short crossfade in the Ayah alone; none with reduced motion', async ({
+  test('the turn to another Ayah is a short crossfade with a gentle drift, in the Ayah alone; none with reduced motion', async ({
     page,
     context,
   }) => {
@@ -472,33 +490,43 @@ test.describe('One Ayah', () => {
         .join(' ');
     const still = await chrome();
     // Mid-turn: the Ayah that leaves is a picture laid over the area (hidden from assistive
-    // technology, inert, no ids), fading out as the next fades in. Nothing moves, them included.
-    const turn = await page.evaluate(async () => {
-      const button = [...document.querySelectorAll('button')].find(
-        (b) => b.textContent?.trim() === 'Next Ayah',
-      ) as HTMLButtonElement;
-      button.click();
-      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 40)));
-      const ghost = document.querySelector<HTMLElement>('[data-swap-ghost]');
-      const area = document.querySelector<HTMLElement>('[data-swap-area]');
-      return {
-        ghost: Boolean(ghost),
-        hidden:
-          ghost?.closest('[aria-hidden="true"]') !== null && ghost?.closest('[inert]') !== null,
-        ids: ghost ? ghost.querySelectorAll('[id]').length + (ghost.id ? 1 : 0) : -1,
-        ghostMoving: ghost ? ghost.getAnimations().length : 0,
-        areaMoving: area ? area.getAnimations().length : 0,
-        shifts: [ghost, area].some((e) => e && getComputedStyle(e).transform !== 'none'),
-        current: area?.querySelector('[id^="ayah-"]')?.id,
-      };
-    });
-    expect(turn).toEqual({
+    // technology, inert, no ids), fading as it drifts the way the reading goes; the next rises in
+    // from the other side. Around them nothing moves.
+    const turnBy = (name: string) =>
+      page.evaluate(async (name) => {
+        const button = [...document.querySelectorAll('button')].find(
+          (b) => b.textContent?.trim() === name,
+        ) as HTMLButtonElement;
+        button.click();
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 40)));
+        const ghost = document.querySelector<HTMLElement>('[data-swap-ghost]');
+        const area = document.querySelector<HTMLElement>('[data-swap-area]');
+        return {
+          ghost: Boolean(ghost),
+          hidden:
+            ghost?.closest('[aria-hidden="true"]') !== null && ghost?.closest('[inert]') !== null,
+          ids: ghost ? ghost.querySelectorAll('[id]').length + (ghost.id ? 1 : 0) : -1,
+          ghostMoving: ghost ? ghost.getAnimations().length : 0,
+          areaMoving: area ? area.getAnimations().length : 0,
+          // From where to where each goes.
+          drift: [ghost, area].map((e) =>
+            (e?.getAnimations()[0]?.effect as KeyframeEffect | undefined)
+              ?.getKeyframes()
+              .map((frame) => frame.transform),
+          ),
+          current: area?.querySelector('[id^="ayah-"]')?.id,
+        };
+      }, name);
+    expect(await turnBy('Next Ayah')).toEqual({
       ghost: true,
       hidden: true,
       ids: 0,
       ghostMoving: 1,
       areaMoving: 1,
-      shifts: false,
+      drift: [
+        ['none', 'translateY(-6px)'],
+        ['translateY(10px)', 'none'],
+      ],
       current: 'ayah-67-2',
     });
     expect(await chrome()).toBe(still);
@@ -506,6 +534,20 @@ test.describe('One Ayah', () => {
     await expect(page.locator('[data-swap-ghost]')).toHaveCount(0);
     await expect(line).toContainText('Ayah 2 of 30');
     expect(await chrome()).toBe(still);
+
+    // Back, the other way.
+    expect(await turnBy('Previous Ayah')).toMatchObject({
+      drift: [
+        ['none', 'translateY(6px)'],
+        ['translateY(-10px)', 'none'],
+      ],
+      current: 'ayah-67-1',
+    });
+    expect(await chrome()).toBe(still);
+    await expect(page.locator('[data-swap-ghost]')).toHaveCount(0);
+    await next.click();
+    await expect(line).toContainText('Ayah 2 of 30');
+    await expect(page.locator('[data-swap-ghost]')).toHaveCount(0);
 
     // With reduced motion the Ayah is simply replaced.
     await page.emulateMedia({ reducedMotion: 'reduce' });

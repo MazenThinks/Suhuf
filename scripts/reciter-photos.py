@@ -1,6 +1,7 @@
 """
-Reciters' photos, from the owner's own files (the owner's eighteenth pass): reads
-assets/reciter-photos/<reciter code>.jpg (or .jpeg, .png, .webp), and writes what the site serves,
+Reciters' photos, from the owner's own files (the owner's eighteenth and nineteenth passes): reads
+assets/reciter-photos/<reciter code>.jpg (or .jpeg, .png, .webp, .avif; the reciter's English name,
+exactly as the catalogue has it, works as well as the code), and writes what the site serves,
 public/reciter-photos/<code>.webp and <code>-160.webp, and content/reciter-photos.json, which
 lib/reciter-photos.ts reads. It makes no network request. The originals are never served.
 
@@ -8,9 +9,10 @@ Each photo is cropped to a square: as wide as its shorter side, centred, and nea
 one, where a portrait has its face; assets/reciter-photos/crops.json can name another square for a
 reciter, {"<code>": [left, top, side]}, in the photo's own pixels. The square is resized, with
 Lanczos, to 640 pixels (or its own size, if smaller: never enlarged) and to 160 pixels, and written
-as WebP without the original's metadata. A square under 320 pixels is too coarse and is left out;
-so is a file whose name is no reciter's. Every file left out is named at the end, and the script
-then exits with 1: that reciter keeps the monogram.
+as WebP without the original's metadata. Every photo is used, however small (the owner's nineteenth
+pass; the browser scales a small one up smoothly); one under 320 pixels is only marked "small" in
+the output. A file is left out only when it can't be read, when its name is no reciter's, or when
+the reciter already has one: it is named at the end, and the script then exits with 1.
 
 It needs Pillow (pip install pillow) and is run by hand, not by the build:
 
@@ -36,8 +38,8 @@ CROPS = FOLDER / "crops.json"
 CATALOG = ROOT / "content" / "reciters.json"
 OUT = ROOT / "public" / "reciter-photos"
 MANIFEST = ROOT / "content" / "reciter-photos.json"
-TYPES = {".jpg", ".jpeg", ".png", ".webp"}
-LARGE, SMALL, FLOOR = 640, 160, 320
+TYPES = {".jpg", ".jpeg", ".png", ".webp", ".avif"}
+LARGE, SMALL, COARSE = 640, 160, 320
 FOCUS = "50% 35%"
 LIST = re.compile(r"(<!-- list:start -->\n).*?(<!-- list:end -->)", re.S)
 
@@ -66,8 +68,6 @@ def square(width: int, height: int, crop: list[int] | None) -> tuple[int, int, i
     else:
         side = min(width, height)
         left, top = (width - side) // 2, (height - side) // 10
-    if side < FLOOR:
-        raise ValueError(f"its square is {side}px, under {FLOOR}px")
     return left, top, side
 
 
@@ -75,6 +75,9 @@ def import_photos() -> None:
     from PIL import Image, ImageOps
 
     known = reciters()
+    # A file may carry the reciter's English name; a name two reciters shared would match neither.
+    english = [reciter["en"].lower() for reciter in known.values()]
+    by_name = {r["en"].lower(): code for code, r in known.items() if english.count(r["en"].lower()) == 1}
     crops = json.loads(CROPS.read_text(encoding="utf-8")) if CROPS.exists() else {}
     manifest: dict[str, dict] = {}
     outputs: dict[str, bytes] = {}
@@ -82,7 +85,8 @@ def import_photos() -> None:
     for path in sorted(FOLDER.iterdir()):
         if path.name in {README.name, CROPS.name} or path.name.startswith("."):
             continue
-        code = path.stem.lower()
+        code = path.stem.strip().lower()
+        code = by_name.get(code, code)
         try:
             if path.suffix.lower() not in TYPES:
                 raise ValueError(f"not one of {', '.join(sorted(TYPES))}")
@@ -90,7 +94,7 @@ def import_photos() -> None:
                 raise ValueError("no reciter has this name (see the list in README.md)")
             if code in manifest:
                 raise ValueError(f"a second photo of {code}")
-            with Image.open(path, formats=["JPEG", "PNG", "WEBP"]) as original:
+            with Image.open(path, formats=["JPEG", "PNG", "WEBP", "AVIF"]) as original:
                 image = ImageOps.exif_transpose(original).convert("RGBA")
             # Transparent parts on white, as a photo on paper.
             image = Image.alpha_composite(Image.new("RGBA", image.size, "white"), image).convert("RGB")
@@ -100,7 +104,9 @@ def import_photos() -> None:
             continue
         face = image.crop((left, top, left + side, top + side))
         large = min(LARGE, side)
-        for size, name, quality in ((large, f"{code}.webp", 80), (SMALL, f"{code}-160.webp", 82)):
+        # A small original has been compressed once already: spend a little more on it.
+        quality = 80 if side >= COARSE else 88
+        for size, name in ((large, f"{code}.webp"), (min(SMALL, side), f"{code}-160.webp")):
             buffer = io.BytesIO()
             face.resize((size, size), Image.Resampling.LANCZOS).save(
                 buffer, "WEBP", quality=quality, method=6
@@ -108,7 +114,8 @@ def import_photos() -> None:
             outputs[name] = buffer.getvalue()
         version = hashlib.sha256(outputs[f"{code}.webp"]).hexdigest()[:8]
         manifest[code] = {"focus": FOCUS, "size": large, "v": version}
-        print(f"{code}: {image.width}×{image.height}, square {side}px")
+        small = " (small)" if side < COARSE else ""
+        print(f"{code}: {image.width}×{image.height}, square {side}px{small}")
 
     OUT.mkdir(parents=True, exist_ok=True)
     for stale in OUT.glob("*.webp"):
@@ -120,7 +127,7 @@ def import_photos() -> None:
         OUT.rmdir()
     comment = "Generated by scripts/reciter-photos.py from assets/reciter-photos/. Do not edit by hand."
     MANIFEST.write_text(
-        json.dumps({"$comment": comment, "photos": manifest}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps({"$comment": comment, "photos": dict(sorted(manifest.items()))}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     print(f"{len(manifest)} photos of {len(known)} reciters")

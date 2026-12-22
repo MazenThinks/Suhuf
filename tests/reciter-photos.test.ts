@@ -7,11 +7,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getReciter } from '@/lib/reciter-library';
 import { reciterPhoto } from '@/lib/reciter-photos';
+import crops from '../assets/reciter-photos/crops.json';
 
 /**
  * Reciters' photos (the owner's eighteenth pass; scripts/reciter-photos.py): the owner's own files
  * in assets/reciter-photos/, written at two sizes into public/reciter-photos/ exactly as the
- * manifest says. Until the first import there are none, and every reciter has the monogram.
+ * manifest says. A reciter without one has the monogram.
  */
 const entries = (manifest as { photos: Record<string, { focus: string; size: number; v: string }> })
   .photos;
@@ -49,11 +50,17 @@ describe("the reciters' photos", () => {
     expect(readFileSync(`${folder}/README.md`, 'utf8')).toContain(`The ${names.size} file names`);
   });
 
-  it("has no photo in the folder under a name that is no reciter's", () => {
-    const strays = readdirSync(folder)
+  it("serves a photo for every file in the folder, each named by a reciter's code or English name", () => {
+    const byName = new Map([...names.values()].map(({ code, en }) => [en.toLowerCase(), code]));
+    const codes = readdirSync(folder)
       .filter((file) => !file.startsWith('.') && file !== 'README.md' && file !== 'crops.json')
-      .filter((file) => !names.has(file.replace(/\.(jpe?g|png|webp)$/i, '').toLowerCase()));
-    expect(strays).toEqual([]);
+      .map((file) => {
+        const name = file.replace(/\.(jpe?g|png|webp|avif)$/i, '').toLowerCase();
+        return byName.get(name) ?? (names.has(name) ? name : `${file}: no reciter's name`);
+      });
+    // A photo added, removed or renamed since the last run of scripts/reciter-photos.py shows here.
+    expect(codes.sort()).toEqual(Object.keys(entries));
+    for (const code of Object.keys(crops)) expect(codes, 'crops.json').toContain(code);
   });
 
   it('serves each at its two sizes, as the manifest says, and nothing else', () => {
@@ -63,9 +70,11 @@ describe("the reciters' photos", () => {
       expect(getReciter(code), code).not.toBeNull();
       const large = readFileSync(`${served}/${code}.webp`);
       expect(webpSize(large), code).toEqual([entry.size, entry.size]);
-      expect(entry.size, code).toBeGreaterThanOrEqual(320);
+      // However small the original (the owner's nineteenth pass), and never enlarged.
+      expect(entry.size, code).toBeGreaterThan(0);
       expect(entry.size, code).toBeLessThanOrEqual(640);
-      expect(webpSize(readFileSync(`${served}/${code}-160.webp`)), code).toEqual([160, 160]);
+      const small = Math.min(160, entry.size);
+      expect(webpSize(readFileSync(`${served}/${code}-160.webp`)), code).toEqual([small, small]);
       expect(createHash('sha256').update(large).digest('hex').slice(0, 8)).toBe(entry.v);
       // Small enough to stay quiet on the network.
       expect(large.length, code).toBeLessThan(90_000);

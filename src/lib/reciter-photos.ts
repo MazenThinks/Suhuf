@@ -1,19 +1,19 @@
 import photoFile from '@content/reciter-photos.json';
 
 /**
- * Reciters' photos (the owner's seventeenth and eighteenth passes): the owner's own files, put by
+ * Reciters' photos (the owner's seventeenth to nineteenth passes): the owner's own files, put by
  * hand in assets/reciter-photos/ under each reciter's code, which scripts/reciter-photos.py crops
- * and resizes into public/reciter-photos/ at two sizes: 160px (avatars) and 320 to 640px (a
- * reciter's page, the player's background; never enlarged). A reciter without a photo, as every
- * one is until the first import, has none: the monogram stands in.
+ * and resizes into public/reciter-photos/ at two sizes: up to 160px (avatars) and up to 640px (a
+ * reciter's page, the player's background). Never enlarged: a small original is served at its own
+ * size and scaled up by the browser. A reciter without a photo has none: the monogram stands in.
  */
 type PhotoFile = { photos: Record<string, { focus: string; size: number; v: string }> };
 const photos = (photoFile as PhotoFile).photos;
 
 export type ReciterPhoto = {
-  /** The 160px square, for avatars. */
+  /** The square of up to 160px, for avatars. */
   small: string;
-  /** The larger square, 320 to 640px. */
+  /** The larger square, up to 640px. */
   large: string;
   /** Where the face is, as a CSS position (for a crop other than the square's). */
   focus: string;

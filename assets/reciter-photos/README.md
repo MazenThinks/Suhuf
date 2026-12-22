@@ -2,13 +2,15 @@
 
 Put each reciter's photo in this folder, named exactly as in the list below.
 
-- **Name:** the reciter's code, for example `mishary-alafasy.jpg`. `.jpg`, `.jpeg`, `.png` and
-  `.webp` all work; one file for each reciter.
-- **Size:** 640 × 640 pixels or more is best. Under 320 pixels on the shorter side, a photo is too
-  coarse and is left out.
+- **Name:** the reciter's code, for example `mishary-alafasy.jpg`. The English name in the list,
+  spelled exactly so, works too. `.jpg`, `.jpeg`, `.png`, `.webp` and `.avif` all work; one file for
+  each reciter.
+- **Size:** 640 × 640 pixels or more is best, but every photo is used, however small. One under 320
+  pixels looks soft where it is drawn large (the reciter's page, behind the player).
 - **Framing:** the face near the middle, in the upper part. A photo is cropped to a square: centred,
-  and near the top of a tall one. For another crop, add it to a `crops.json` here:
-  `{ "mishary-alafasy": [left, top, side] }`, in the photo's own pixels.
+  and near the top of a tall one. Where that leaves the face small or off to a side, `crops.json`
+  here names another square: `"mishary-alafasy": [left, top, side]`, in the photo's own pixels. A
+  photo replaced by another needs its line there changed or removed.
 - **Missing photos are fine:** that reciter keeps the monogram (the first letter of the name).
 - **Rights:** the repository is public, so whatever is committed here can be seen and downloaded by
   anyone. Use photos you may publish. If a photo's licence asks for a credit, note it with the photo:

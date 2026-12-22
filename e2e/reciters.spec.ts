@@ -375,7 +375,7 @@ async function contrastOverPhoto(page: Page, color: string) {
  * Reciters' photos (the owner's seventeenth and eighteenth passes): the owner's own files, imported
  * into content/reciter-photos.json, round, where the monogram was; a reciter without one keeps the
  * monogram. The chosen reciter's fades into the player bar behind its controls. The lists are
- * checked against the photos the site has (none until the first import); the player, whose code
+ * checked against the photos the site has; the player, whose code
  * the browser loads, is given a manifest with one test photo, whatever the site has.
  */
 test.describe('photos', () => {
@@ -423,7 +423,7 @@ test.describe('photos', () => {
       await photo.scrollIntoViewIfNeeded();
       await expect
         .poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-        .toBe(160);
+        .toBe(Math.min(160, photos[code]?.size ?? 0));
     }
     const plain = recitations.map((r) => r.reciter).find(({ code }) => !photos[code]);
     if (plain) {
