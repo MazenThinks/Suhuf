@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { BookmarkButton } from '@/components/library/bookmark-button';
+import { ReciterAvatar } from '@/components/reciters/reciter-avatar';
 import { ReciterRecordings } from '@/components/reciters/reciter-recordings';
-import { ReciterMonogram } from '@/components/reciters/reciter-row';
 import { requireLocale } from '@/i18n/locale';
 import { Link } from '@/i18n/navigation';
 import { getSurahs } from '@/lib/quran';
@@ -62,7 +62,7 @@ export default async function ReciterPage({ params }: { params: Params }) {
       </Link>
 
       <header className="mt-6 flex flex-wrap items-center gap-4">
-        <ReciterMonogram name={locale === 'ar' ? entry.ar : entry.en} size="lg" />
+        <ReciterAvatar code={entry.code} name={locale === 'ar' ? entry.ar : entry.en} size="xl" />
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold md:text-2xl">
             {locale === 'ar' ? entry.ar : <bdi lang="en">{entry.en}</bdi>}

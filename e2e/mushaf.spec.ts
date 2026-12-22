@@ -636,6 +636,38 @@ test.describe('a range across Surahs and divisions', () => {
     expect(problems).toEqual([]);
   });
 
+  test('End of Quran: from where the reader is straight through to the end of An-Naas, then it stops', async ({
+    page,
+    context,
+  }) => {
+    const problems = watchConsole(page);
+    await mockSources(context);
+    await savePreferences(context, { translation: null });
+    await page.goto('/en/quran/112/');
+    await hydrated(page);
+    await openPlayer(page);
+    await rangeDivision(page).selectOption('toEnd');
+    await expect(rangeSection(page)).toContainText(`${span([112, 1], [114, 6])} · 15 Ayahs`);
+    await rangePlay(page).click();
+    await expectHighlights(page, ['bismillah-112', 'ayah-112-1']);
+    // One item a Surah, as one range: Al-Ikhlaas, Al-Falaq, An-Naas.
+    const player = await openPlayer(page);
+    await player.getByRole('button', { name: 'Queue', exact: true }).click();
+    await expect(player.getByRole('listitem')).toHaveCount(3);
+    await expect(player.getByRole('listitem').last()).toContainText('An-Naas');
+    // To An-Naas, and no further: the last Surah's end is the range's.
+    await player.getByRole('listitem').last().getByRole('button').first().click();
+    await expect(bar(page)).toContainText('Surah An-Naas');
+    const seek = player.getByRole('slider', { name: 'Position' });
+    await expect(seek).toBeEnabled();
+    await seek.press('End');
+    await expect
+      .poll(async () => (await mediaState(page)).state, { timeout: 15_000 })
+      .toBe('paused');
+    await expect(bar(page)).toContainText('Surah An-Naas');
+    expect(problems).toEqual([]);
+  });
+
   test('one Division for both ends: shown before it plays, refused when wrong, then played once', async ({
     page,
     context,
@@ -657,7 +689,7 @@ test.describe('a range across Surahs and divisions', () => {
       'Page',
       "Juz'",
       'Hizb',
-      'Half Hizb',
+      'End of Quran',
     ]);
     await expect(division).toHaveValue('ayah');
     await expect(to.getByLabel('Ayah', { exact: true })).toHaveValue('7');
@@ -701,12 +733,30 @@ test.describe('a range across Surahs and divisions', () => {
     await expect(to.getByLabel('Page')).toHaveAccessibleDescription(
       '1 to 604 Enter a number from 1 to 604.',
     );
-    // Half Hizb: each named by its Hizb. Pages 2 to 1 become the half they are in.
-    await division.selectOption('half');
-    await expect(from.getByLabel('Half Hizb')).toHaveValue('1');
-    await to.getByLabel('Half Hizb').selectOption({ label: 'Second half of Hizb 1' });
+    // Hizb: pages 2 to 1 become the Hizb they are in.
+    await division.selectOption('hizb');
+    await expect(from.getByLabel('Hizb')).toHaveValue('1');
+    await expect(to.getByLabel('Hizb')).toHaveValue('1');
     await expect(section).toContainText(span([1, 1], [2, 74]));
     await expect(play).toHaveAccessibleName(span([1, 1], [2, 74], 'en', 'playSpan'));
+
+    // End of Quran (the owner's seventeenth pass, in place of the half Hizb): nothing to choose,
+    // from where the reader is straight through to the end of An-Naas, said for screen readers.
+    await division.selectOption('toEnd');
+    await expect(from).toHaveCount(0);
+    await expect(to).toHaveCount(0);
+    const toEnd = `${span([1, 1], [114, 6])} · 6,236 Ayahs`;
+    await expect(section).toContainText(toEnd);
+    await expect(section.getByRole('status')).toHaveText(toEnd);
+    await expect(play).toHaveAccessibleName(span([1, 1], [114, 6], 'en', 'playSpan'));
+    // It already starts where the reader is.
+    await expect(section.getByRole('button', { name: "Start from where I'm reading" })).toHaveCount(
+      0,
+    );
+    // Back in Ayahs it keeps both ends.
+    await division.selectOption('ayah');
+    await expect(to.getByLabel('Surah')).toHaveValue('114');
+    await expect(to.getByLabel('Ayah', { exact: true })).toHaveValue('6');
 
     // Back to where the reader is, in one press.
     await section.getByRole('button', { name: "Start from where I'm reading" }).click();
@@ -755,10 +805,10 @@ test.describe('a range across Surahs and divisions', () => {
       span([1, 1], [1, 7], 'ar', 'playSpan'),
     );
     await openPlayer(page, 'ar');
-    await rangeDivision(page, 'ar').selectOption('half');
-    await expect(rangeSection(page, 'ar')).toContainText(span([1, 1], [2, 43], 'ar'));
+    await rangeDivision(page, 'ar').selectOption('toEnd');
+    await expect(rangeSection(page, 'ar')).toContainText(span([1, 1], [114, 6], 'ar'));
     await expect(rangePlay(page, 'ar')).toHaveAccessibleName(
-      span([1, 1], [2, 43], 'ar', 'playSpan'),
+      span([1, 1], [114, 6], 'ar', 'playSpan'),
     );
     await expectNoAxeViolations(page);
   });

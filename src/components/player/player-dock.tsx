@@ -10,6 +10,7 @@ import { useLibraryStatus } from '@/components/library/use-library';
 import { ReciterPicker } from '@/components/reciters/reciter-picker';
 import { canStep, isPartial, itemRange } from '@/lib/audio/scope';
 import { formatNumber, surahName } from '@/lib/format';
+import { reciterPhoto } from '@/lib/reciter-photos';
 import { useCatalog } from '@/lib/use-catalog';
 import {
   currentItem,
@@ -145,6 +146,10 @@ export default function PlayerDock() {
     };
   }, []);
   const rangeEditor = <RangeEditor plan={plan} />;
+  // The reciter of what plays, else the listener's: their photo behind the bar, where there is one.
+  const photo = reciterPhoto(
+    state.item?.recitation.reciter.code ?? plan.using?.reciter.code ?? plan.chosen?.reciter.code,
+  );
   // Who recites what plays: the Surah playing, else the one being read.
   const reciterPicker = <ReciterPicker surah={state.item?.surah ?? placeSurah} />;
 
@@ -265,6 +270,7 @@ export default function PlayerDock() {
           ref={barRef}
           docked
           idle
+          photo={photo}
           quiet
           title={t('surahTitle', { name: nameOf(startSurah) })}
           subtitle={[by, what].filter(Boolean).join(' · ')}
@@ -335,6 +341,7 @@ export default function PlayerDock() {
       <PlayerBar
         ref={barRef}
         docked
+        photo={photo}
         title={title}
         subtitle={subtitle}
         playing={playing}

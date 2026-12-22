@@ -7,8 +7,10 @@ import type { Locale } from '@/i18n/routing';
 import {
   itemRange,
   type RangeEnd,
+  type RangeKind,
   rangeFrom,
   rangeSelection,
+  rangeToEnd,
   type Selection,
   selectionItems,
   selectionSegments,
@@ -28,6 +30,10 @@ export type RangePlan = {
   here: Place | null;
   /** The listener set this range; else it runs from `here` to the end of its Surah. */
   set: boolean;
+  /** The range's Division: its ends' kind, or "End of Quran". */
+  kind: RangeKind;
+  /** It starts at `here` and moves with it: the listener's own range ("End of Quran") too. */
+  follows: boolean;
   from: RangeEnd | null;
   to: RangeEnd | null;
   /** null: an end does not exist, or the end comes before the start. */
@@ -64,7 +70,8 @@ export function useRangePlan(catalog: Catalog | null, fallback?: Place): RangePl
     : playing
       ? [playing.surah, playing.ayah]
       : (fallback ?? null);
-  const ends = set ?? (here ? rangeFrom(here) : null);
+  const ends =
+    set === 'toEnd' ? (here ? rangeToEnd(here) : null) : (set ?? (here ? rangeFrom(here) : null));
   const selection = ends ? rangeSelection(ends.from, ends.to) : null;
   const segments = selection ? selectionSegments(selection) : [];
   const chosen = catalog ? catalog.resolveRecitation(saved) : null;
@@ -78,6 +85,8 @@ export function useRangePlan(catalog: Catalog | null, fallback?: Place): RangePl
   return {
     here,
     set: set !== null,
+    kind: set === 'toEnd' ? 'toEnd' : (ends?.from.kind ?? 'ayah'),
+    follows: set === null || set === 'toEnd',
     from: ends?.from ?? null,
     to: ends?.to ?? null,
     selection,

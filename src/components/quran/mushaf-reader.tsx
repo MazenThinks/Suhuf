@@ -643,7 +643,13 @@ export function MushafReader({
     if (place) {
       setPosition(place);
       update({ ayahDisplay: next });
-      goTo({ kind: 'ayah', surah: place[0], ayah: place[1] });
+      // At a Surah's first Ayah, its title with it: the floating notch would cover a title cut
+      // off at the top (the owner's seventeenth pass).
+      goTo(
+        place[1] === 1
+          ? { kind: 'surah', surah: place[0] }
+          : { kind: 'ayah', surah: place[0], ayah: place[1] },
+      );
     } else update({ ayahDisplay: next });
   };
 
@@ -1083,6 +1089,19 @@ export function MushafReader({
   }, [settingsOpen]);
   useEffect(() => {
     if (!settingsOpen) return;
+    // A press outside the notch and its popup closes them (one in a dialog opened from them
+    // doesn't). It is a press like any other: the text, a link, the player bar act on it too.
+    const onPress = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (toolbarRef.current?.contains(target) || target.closest('dialog')) return;
+      setSettingsOpen(false);
+    };
+    document.addEventListener('pointerdown', onPress, true);
+    return () => document.removeEventListener('pointerdown', onPress, true);
+  }, [settingsOpen]);
+  useEffect(() => {
+    if (!settingsOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
       setSettingsOpen(false);
@@ -1128,19 +1147,31 @@ export function MushafReader({
       <section
         ref={toolbarRef}
         aria-label={t('toolbar')}
-        className="follows-header sticky top-(--header-shown) z-20 -mx-4 mt-2 border-b border-rule bg-paper px-4 py-1.5 sm:-mx-6 sm:px-6"
+        onBlur={(event) => {
+          // Focus gone elsewhere on the page (Tab past the settings): they close, as a click
+          // outside them does, so nothing floats over the text unasked.
+          const next = event.relatedTarget;
+          if (
+            settingsOpen &&
+            next instanceof Node &&
+            !event.currentTarget.contains(next) &&
+            !(next instanceof Element && next.closest('dialog'))
+          )
+            setSettingsOpen(false);
+        }}
+        className="follows-header sticky top-[calc(var(--header-shown)+0.5rem)] z-20 mx-auto mt-2 w-fit"
       >
-        {/* Settings first (the owner's sixteenth pass): at rest the bar holds only the reading
-            settings, centred, and after them the switches that belong to the mode shown; the
-            display mode and everything else are in the settings. Three zones: the Surahs at the
-            start (below 900px), the settings in the middle, the mode's switches at the end. The
-            settings button never moves: a mode's switches appear or go after it. */}
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-          <div className="flex justify-start">
-            {/* From 900px the Surahs float along the window's start edge instead (the owner's
-                thirteenth pass: QuranWorkspace's SurahsDock). */}
-            <PanelToggle panel="surahs" className="md:hidden" />
-          </div>
+        {/* A notch (the owner's seventeenth pass, after the sixteenth's quiet bar): no bar across
+            the page, only a small pill floating at the top of the text, centred, icons only: the
+            Surahs below 900px (from 900px they float along the window's start edge instead, the
+            owner's thirteenth pass), the reading settings, and the switches that belong to the
+            mode shown. Everything else, the display mode first, is in the settings, which open
+            as a popup floating over the text under the notch: the text doesn't move. */}
+        <div
+          data-reader-notch
+          className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-rule bg-paper-raised p-1 shadow-drop"
+        >
+          <PanelToggle panel="surahs" compact className="md:hidden" />
           <IconButton
             size="sm"
             id={settingsButtonId}
@@ -1150,7 +1181,10 @@ export function MushafReader({
             onClick={toggleSettings}
             onPointerEnter={() => void loadSettings()}
             onFocus={() => void loadSettings()}
-            className={cx('aria-expanded:bg-paper-sunken aria-expanded:text-accent', NARROWEST)}
+            className={cx(
+              'rounded-full aria-expanded:bg-paper-sunken aria-expanded:text-accent',
+              NARROWEST,
+            )}
             icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
           />
           {/* Mushaf flow: two facing pages, from 1280px (narrower, there is no room for them, so
@@ -1158,43 +1192,54 @@ export function MushafReader({
               on the current Ayah (the thirteenth pass). One Ayah: the translation. Before the
               saved mode is known the page shows Mushaf flow's, unless the first paint already
               marked another mode. */}
-          <div className="flex justify-start gap-1">
-            {mode === 'flow' ? (
-              <IconButton
-                size="sm"
-                label={t('spread')}
-                aria-pressed={hydrated && spreadChosen}
-                onClick={() => update({ mushafSpread: !spreadChosen })}
-                className={cx(
-                  'aria-pressed:bg-paper-sunken aria-pressed:text-accent',
-                  NARROWEST,
-                  'max-[80rem]:hidden [html[data-ayah-display]_&]:hidden',
-                )}
-                icon={<BookOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-              />
-            ) : (
-              <IconButton
-                size="sm"
-                label={t('showTranslation')}
-                aria-pressed={translating}
-                onClick={toggleTranslation}
-                className={cx('aria-pressed:bg-paper-sunken aria-pressed:text-accent', NARROWEST)}
-                icon={<Languages aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-              />
-            )}
-            {mode === 'lines' && (
-              <IconButton
-                size="sm"
-                label={t('focusBlur')}
-                aria-pressed={hydrated && focusBlur}
-                onClick={() => update({ focusBlur: !focusBlur })}
-                className={cx('aria-pressed:bg-paper-sunken aria-pressed:text-accent', NARROWEST)}
-                icon={<ScanText aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-              />
-            )}
-          </div>
+          {mode === 'flow' ? (
+            <IconButton
+              size="sm"
+              label={t('spread')}
+              aria-pressed={hydrated && spreadChosen}
+              onClick={() => update({ mushafSpread: !spreadChosen })}
+              className={cx(
+                'rounded-full aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                NARROWEST,
+                'max-[80rem]:hidden [html[data-ayah-display]_&]:hidden',
+              )}
+              icon={<BookOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+            />
+          ) : (
+            <IconButton
+              size="sm"
+              label={t('showTranslation')}
+              aria-pressed={translating}
+              onClick={toggleTranslation}
+              className={cx(
+                'rounded-full aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                NARROWEST,
+              )}
+              icon={<Languages aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+            />
+          )}
+          {mode === 'lines' && (
+            <IconButton
+              size="sm"
+              label={t('focusBlur')}
+              aria-pressed={hydrated && focusBlur}
+              onClick={() => update({ focusBlur: !focusBlur })}
+              className={cx(
+                'rounded-full aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                NARROWEST,
+              )}
+              icon={<ScanText aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+            />
+          )}
         </div>
-        <div id={`${id}-settings`} hidden={!settingsOpen} className="max-h-[60vh] overflow-y-auto">
+        {/* The settings: a popup under the notch, over the text (nothing under it moves), closed
+            by the button again, a click or focus outside it, Escape, or a mode picked by pointer.
+            As tall as the window allows above the player, scrolling inside past that. */}
+        <div
+          id={`${id}-settings`}
+          hidden={!settingsOpen}
+          className="reader-settings-popup pointer-events-auto absolute top-[calc(100%+0.5rem)] left-1/2 max-h-[calc(100dvh-var(--header-shown)-var(--player-height,0px)-var(--tabbar-height,0px)-5rem)] w-[min(28rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-rule bg-paper-raised px-5 shadow-drop motion-safe:animate-pop-in"
+        >
           {settingsOpen && (
             <ReaderSettings
               display={<AyahDisplaySwitch value={mode} onChange={pickMode} showLegend />}

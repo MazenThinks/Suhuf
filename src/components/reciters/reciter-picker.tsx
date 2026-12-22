@@ -3,6 +3,7 @@
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ReciterAvatar } from '@/components/reciters/reciter-avatar';
 import { SheikhList } from '@/components/reciters/sheikh-list';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { SkeletonLines } from '@/components/ui/skeleton';
@@ -222,6 +223,14 @@ export function ReciterPicker({ surah }: { surah: number | null }) {
               onClick={toggle}
               className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-rule bg-paper-raised ps-3 pe-2 text-start text-ink transition-colors duration-150 hover:bg-paper-sunken aria-expanded:border-accent"
             >
+              {sheikh && (
+                <ReciterAvatar
+                  code={sheikh.code}
+                  name={locale === 'ar' ? sheikh.ar : sheikh.en}
+                  size="xs"
+                  fallback="none"
+                />
+              )}
               <span id={`${id}-name`} className="min-w-0 flex-1 truncate">
                 {name}
               </span>
@@ -251,6 +260,12 @@ export function ReciterPicker({ surah }: { surah: number | null }) {
       ) : (
         sheikh && (
           <div className="flex items-center gap-2">
+            <ReciterAvatar
+              code={sheikh.code}
+              name={locale === 'ar' ? sheikh.ar : sheikh.en}
+              size="sm"
+              fallback="none"
+            />
             <p className="min-w-0 flex-1">{name}</p>
             {pageLink}
           </div>

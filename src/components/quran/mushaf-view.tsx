@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { AyahSwap } from '@/components/quran/ayah-swap';
 import { AyahText } from '@/components/quran/ayah-text';
 import { useMushafLines } from '@/components/quran/use-mushaf-lines';
 import { Button } from '@/components/ui/button';
@@ -483,60 +484,64 @@ export function AyahFocus({
         })}
         {page !== null && ` · ${t('page.title', { number: formatNumber(page, locale) })}`}
       </p>
-      {/* biome-ignore lint/a11y/useSemanticElements: the Ayah's text, not form fields; a fieldset would need a legend and form styling */}
-      <div
-        key={`${surah}:${ayah}`}
-        ref={area}
-        role="group"
-        aria-label={t('focus.textRegion')}
-        tabIndex={overflowing ? 0 : undefined}
-        data-overflowing={overflowing ? '' : undefined}
-        onScroll={(event) => edges(event.currentTarget)}
-        className="focus-area mt-2 min-h-0 flex-1 animate-ayah-in overflow-y-auto overscroll-contain rounded-control"
-      >
-        {/* Centred while it fits; from its beginning, scrolling, once it doesn't. */}
-        <div className="flex min-h-full flex-col justify-center py-4">
-          {ayah === 1 && bismillah && (
-            <BismillahHeading
-              id={bismillahId(surah)}
-              text={bismillah}
-              current={current === 'bismillah'}
-              band={false}
-            />
-          )}
-          <div
-            id={ayahId(surah, ayah)}
-            aria-current={current === 'ayah' ? 'true' : undefined}
-            className="px-2 py-2"
-          >
-            {text === null ? (
-              <p className="text-ink-muted">{tStates('loading')}</p>
-            ) : (
-              <p
-                lang="ar"
-                dir="rtl"
-                className="quran-text [--quran-size:max(1.25rem,var(--quran-user-size,1.6rem)*1.25*var(--focus-fit,1))] md:[--quran-size:max(1.25rem,var(--quran-user-size,2rem)*1.25*var(--focus-fit,1))]"
-              >
-                <AyahText text={text} />{' '}
-                <span aria-hidden="true" className="ayah-end whitespace-nowrap">
-                  {ayahEnd(ayah)}
-                </span>
-              </p>
+      {/* The turn to another Ayah (the owner's seventeenth pass): a crossfade in this area alone. */}
+      <AyahSwap at={surah * 1000 + ayah} className="relative mt-2 flex min-h-0 flex-1 flex-col">
+        {/* biome-ignore lint/a11y/useSemanticElements: the Ayah's text, not form fields; a fieldset would need a legend and form styling */}
+        <div
+          key={`${surah}:${ayah}`}
+          ref={area}
+          role="group"
+          aria-label={t('focus.textRegion')}
+          tabIndex={overflowing ? 0 : undefined}
+          data-overflowing={overflowing ? '' : undefined}
+          data-swap-area
+          onScroll={(event) => edges(event.currentTarget)}
+          className="focus-area min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-control"
+        >
+          {/* Centred while it fits; from its beginning, scrolling, once it doesn't. */}
+          <div className="flex min-h-full flex-col justify-center py-4">
+            {ayah === 1 && bismillah && (
+              <BismillahHeading
+                id={bismillahId(surah)}
+                text={bismillah}
+                current={current === 'bismillah'}
+                band={false}
+              />
             )}
-            {translation ? (
-              <p
-                lang={translation.lang}
-                dir={translation.dir}
-                className="focus-translation mx-auto mt-4 max-w-[40rem] text-translation text-ink-muted"
-              >
-                {translation.text}
-              </p>
-            ) : (
-              translationNote && <div className="mx-auto mt-4 max-w-prose">{translationNote}</div>
-            )}
+            <div
+              id={ayahId(surah, ayah)}
+              aria-current={current === 'ayah' ? 'true' : undefined}
+              className="px-2 py-2"
+            >
+              {text === null ? (
+                <p className="text-ink-muted">{tStates('loading')}</p>
+              ) : (
+                <p
+                  lang="ar"
+                  dir="rtl"
+                  className="quran-text [--quran-size:max(1.25rem,var(--quran-user-size,1.6rem)*1.25*var(--focus-fit,1))] md:[--quran-size:max(1.25rem,var(--quran-user-size,2rem)*1.25*var(--focus-fit,1))]"
+                >
+                  <AyahText text={text} />{' '}
+                  <span aria-hidden="true" className="ayah-end whitespace-nowrap">
+                    {ayahEnd(ayah)}
+                  </span>
+                </p>
+              )}
+              {translation ? (
+                <p
+                  lang={translation.lang}
+                  dir={translation.dir}
+                  className="focus-translation mx-auto mt-4 max-w-[40rem] text-translation text-ink-muted"
+                >
+                  {translation.text}
+                </p>
+              ) : (
+                translationNote && <div className="mx-auto mt-4 max-w-prose">{translationNote}</div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </AyahSwap>
       {actions && (
         <div className="mt-2 flex shrink-0 justify-center gap-1">
           <AyahActions actions={actions} onAction={onAction} bookmarked={bookmarked} />

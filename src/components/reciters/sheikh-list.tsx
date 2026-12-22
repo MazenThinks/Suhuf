@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ReciterAvatar } from '@/components/reciters/reciter-avatar';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import type { Locale } from '@/i18n/routing';
@@ -187,6 +188,7 @@ export function SheikhList({
         onFocus={() => setActive(option)}
         className="group flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-control px-3 py-1.5 text-start transition-colors duration-150 hover:bg-paper-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-selected:bg-accent-soft"
       >
+        <ReciterAvatar code={sheikh.code} name={name} size="xs" fallback="space" />
         <span className="min-w-0 flex-1">
           <span className="block group-aria-selected:font-semibold">
             {locale === 'ar' ? sheikh.ar : <bdi lang="en">{sheikh.en}</bdi>}

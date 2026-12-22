@@ -54,13 +54,13 @@ test.describe('wide screens', () => {
     const html = page.locator('html');
     await expect(html).not.toHaveAttribute('data-header-hidden');
 
-    // Down: the header slides away (the owner's eleventh pass), and the toolbar and the column
-    // move up to the top of the window, so one bar stays, not two.
+    // Down: the header slides away (the owner's eleventh pass), and the toolbar's notch and the
+    // column move up to the top of the window (the notch floating half a rem below it).
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 1500);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(5000);
     await expect(html).toHaveAttribute('data-header-hidden', '');
     await expect(header(page)).toHaveCSS('opacity', '0');
-    await expect.poll(async () => (await box(toolbar(page))).y).toBe(0);
+    await expect.poll(async () => (await box(toolbar(page))).y).toBe(8);
     const start = await box(page.locator('#surahs-panel'));
     expect(start.x).toBe(0);
     expect(Math.abs(start.y)).toBeLessThan(1);
@@ -77,7 +77,7 @@ test.describe('wide screens', () => {
       header(page).getByRole('navigation', { name: message('en', 'Header.nav') }),
     ).toBeInViewport();
     const below = top.y + top.height;
-    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(below);
+    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(below + 8);
     await expect
       .poll(async () => Math.round((await box(page.locator('#surahs-panel'))).y))
       .toBe(below);
@@ -224,7 +224,7 @@ test.describe('wide screens', () => {
     expect(problems).toEqual([]);
   });
 
-  test("at rest the toolbar holds the reading settings and the mode's own switches; the settings never move", async ({
+  test("at rest the toolbar is a notch: the reading settings and the mode's own switches, centred", async ({
     page,
     context,
   }) => {
@@ -238,11 +238,10 @@ test.describe('wide screens', () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/en/quran/67/');
       await hydrated(page);
-      const places = new Set<string>();
       const heights = new Set<number>();
       for (const mode of ['lines', 'focus', 'flow'] as const) {
         await chooseMode(page, mode);
-        // The display switch is in the settings, closed again by the click: none on the bar.
+        // The display switch is in the settings, closed again by the click: none on the notch.
         await expect(toolbar(page).getByRole('radio')).toHaveCount(0);
         const names = await toolbar(page)
           .getByRole('button')
@@ -257,24 +256,159 @@ test.describe('wide screens', () => {
           'Reading settings',
           ...switches,
         ]);
-        // Where the settings button is in the bar (the bar itself rises as the header steps
-        // aside, as the page scrolls: both measured in one frame).
-        const { x, y, height } = await settingsButton(page).evaluate((button) => {
-          const own = button.getBoundingClientRect();
-          const bar = (button.closest('section') as HTMLElement).getBoundingClientRect();
-          return { x: own.x, y: own.y - bar.y, height: bar.height };
+        // A notch, not a bar (the owner's seventeenth pass): a round-ended pill as wide as its
+        // icons, centred on the text's column, the same height in every mode; icons only.
+        const { notch, column, radius, text } = await settingsButton(page).evaluate((button) => {
+          const pill = button.closest('[data-reader-notch]') as HTMLElement;
+          const section = pill.closest('section') as HTMLElement;
+          return {
+            notch: pill.getBoundingClientRect().toJSON() as DOMRect,
+            column: section.getBoundingClientRect().toJSON() as DOMRect,
+            radius: Number.parseFloat(getComputedStyle(pill).borderTopLeftRadius),
+            text: [...pill.querySelectorAll('button')]
+              .filter((b) => b.checkVisibility())
+              .map((b) => b.getBoundingClientRect().width),
+          };
         });
-        places.add(`${Math.round(x)},${Math.round(y)}`);
-        heights.add(Math.round(height));
+        expect(notch.width, `${mode} at ${width}px`).toBeLessThan(4 * 40 + 12);
+        expect(radius).toBeGreaterThanOrEqual(notch.height / 2);
+        expect(
+          Math.abs(notch.x + notch.width / 2 - (column.x + column.width / 2)),
+        ).toBeLessThanOrEqual(1);
+        for (const w of text) expect(w).toBeLessThanOrEqual(36);
+        heights.add(Math.round(notch.height));
       }
-      expect([...places], `at ${width}px`).toHaveLength(1);
       expect([...heights], `at ${width}px`).toHaveLength(1);
     }
+  });
+
+  test('the reading settings float over the text: nothing moves; a click outside, Escape or Tab closes them', async ({
+    page,
+    context,
+  }) => {
+    await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+    await page.goto('/en/quran/67/');
+    await hydrated(page);
+    // Once the page has settled (the saved mode on screen, its fonts): the same box twice running.
+    await expect(page.locator('[data-reader-view="lines"]')).toHaveCount(1);
+    const ayah = page.locator('#ayah-67-2');
+    let before = await box(ayah);
+    await expect
+      .poll(
+        async () => {
+          const now = await box(ayah);
+          const same = JSON.stringify(now) === JSON.stringify(before);
+          before = now;
+          return same;
+        },
+        { intervals: [300] },
+      )
+      .toBe(true);
+    const panel = await openSettings(page);
+    const button = settingsButton(page);
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // Over the text, under the notch, a rounded card inside the window: the text stays put.
+    const card = await box(panel);
+    expect(await box(ayah)).toEqual(before);
+    const notch = await box(page.locator('[data-reader-notch]'));
+    expect(card.y).toBeGreaterThan(notch.y + notch.height);
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.width).toBeLessThanOrEqual(1920);
+    expect(
+      Number.parseFloat(await panel.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)),
+    ).toBeGreaterThanOrEqual(16);
+    // A click on the text outside them closes them.
+    await page.mouse.click(card.x + card.width + 40, card.y + card.height + 40);
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel).toBeHidden();
+    // Escape closes them, focus back on the button.
+    await openSettings(page);
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+    // Tab out of them (past their last field) closes them too.
+    await openSettings(page);
+    const goTo = panel.getByRole('button', { name: 'Go', exact: true });
+    await goTo.focus();
+    await page.keyboard.press('Tab');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    // Clicking inside them keeps them open.
+    await openSettings(page);
+    await panel.getByText('Quran typeface').click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 });
 
 test.describe('One Ayah', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('the turn to another Ayah is a short crossfade in the Ayah alone; none with reduced motion', async ({
+    page,
+    context,
+  }) => {
+    await savePreferences(context, { translation: null, ayahDisplay: 'focus' });
+    await page.goto('/en/quran/67/');
+    await hydrated(page);
+    const next = page.getByRole('button', { name: message('en', 'Quran.focus.next') });
+    const previous = page.getByRole('button', { name: message('en', 'Quran.focus.previous') });
+    const line = page.locator('[data-focus-view] > p').first();
+    await expect(line).toContainText('Ayah 1 of 30');
+    const chrome = async () =>
+      (await Promise.all([next, previous, line, toolbar(page)].map(box)))
+        .map((b) => `${Math.round(b.x)},${Math.round(b.y)}`)
+        .join(' ');
+    const still = await chrome();
+    // Mid-turn: the Ayah that leaves is a picture laid over the area (hidden from assistive
+    // technology, inert, no ids), fading as it drifts; the next rises in. Around them nothing moves.
+    const turn = await page.evaluate(async () => {
+      const button = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Next Ayah',
+      ) as HTMLButtonElement;
+      button.click();
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 40)));
+      const ghost = document.querySelector<HTMLElement>('[data-swap-ghost]');
+      const area = document.querySelector<HTMLElement>('[data-swap-area]');
+      return {
+        ghost: Boolean(ghost),
+        hidden:
+          ghost?.closest('[aria-hidden="true"]') !== null && ghost?.closest('[inert]') !== null,
+        ids: ghost ? ghost.querySelectorAll('[id]').length + (ghost.id ? 1 : 0) : -1,
+        ghostMoving: ghost ? ghost.getAnimations().length : 0,
+        areaMoving: area ? area.getAnimations().length : 0,
+        current: area?.querySelector('[id^="ayah-"]')?.id,
+      };
+    });
+    expect(turn).toEqual({
+      ghost: true,
+      hidden: true,
+      ids: 0,
+      ghostMoving: 1,
+      areaMoving: 1,
+      current: 'ayah-67-2',
+    });
+    expect(await chrome()).toBe(still);
+    // Gone once its fade ends: one Ayah on the page again, read by screen readers once.
+    await expect(page.locator('[data-swap-ghost]')).toHaveCount(0);
+    await expect(line).toContainText('Ayah 2 of 30');
+    expect(await chrome()).toBe(still);
+
+    // With reduced motion the Ayah is simply replaced.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reduced = await page.evaluate(async () => {
+      const button = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Previous Ayah',
+      ) as HTMLButtonElement;
+      button.click();
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 40)));
+      const area = document.querySelector<HTMLElement>('[data-swap-area]');
+      return {
+        ghosts: document.querySelectorAll('[data-swap-ghost]').length,
+        moving: area ? area.getAnimations().length : -1,
+      };
+    });
+    expect(reduced).toEqual({ ghosts: 0, moving: 0 });
+    await expect(line).toContainText('Ayah 1 of 30');
+  });
 
   for (const locale of ['en', 'ar'] as const) {
     test(`(${locale}) the arrow keys step like the buttons, never while a field or a switch has focus`, async ({
@@ -644,7 +778,7 @@ test.describe("reading focus (the owner's thirteenth pass)", () => {
 });
 
 test.describe('tablets and phones', () => {
-  test('the Surahs button is named on screen; the volume stays with the full player', async ({
+  test('the Surahs button is in the notch, named for screen readers; the volume stays with the full player', async ({
     page,
     context,
   }) => {
@@ -653,27 +787,32 @@ test.describe('tablets and phones', () => {
     await page.setViewportSize({ width: 768, height: 1000 });
     await page.goto('/en/quran/112/');
     await hydrated(page);
-    await expect(toolbar(page).getByRole('button', { name: 'Surahs' })).toHaveText('Surahs');
+    // In the notch, its icon alone (the owner's seventeenth pass): its name for screen readers
+    // and as a tooltip.
+    const surahsButton = toolbar(page).getByRole('button', { name: 'Surahs' });
+    await expect(surahsButton).toHaveAttribute('title', 'Surahs');
+    expect((await box(surahsButton.getByText('Surahs'))).width).toBeLessThanOrEqual(1);
     await playSurah(page, 112);
     await expect(bar(page)).toBeVisible();
     // Below 900px no volume in the bar: phones keep their own buttons.
     await expect(bar(page).getByRole('group', { name: 'Volume' })).toBeHidden();
 
-    // A phone: the name under the icon; the smallest phones keep it for screen readers only.
-    await page.setViewportSize({ width: 390, height: 800 });
-    const surahsButton = toolbar(page).getByRole('button', { name: 'Surahs' });
-    await expect(surahsButton.getByText('Surahs')).toBeVisible();
+    // The smallest phones too.
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(surahsButton).toBeVisible();
-    // Screen-reader only: a 1px box, not a name on screen.
-    expect((await box(surahsButton.getByText('Surahs'))).width).toBeLessThanOrEqual(1);
-    // Still in one row, stuck at the top once the text scrolls down and the header steps aside.
+    // Stuck near the top once the text scrolls down and the header steps aside.
     await page.evaluate(() => window.scrollBy(0, 1200));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
-    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(0);
-    const strip = await box(toolbar(page));
-    expect(strip.height).toBeLessThan(64);
+    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(8);
+    const strip = await box(page.locator('[data-reader-notch]'));
+    expect(strip.height).toBeLessThan(48);
+    // The settings fit the phone's window, under the notch.
+    const panel = await openSettings(page);
+    const card = await box(panel);
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.width).toBeLessThanOrEqual(320);
+    await page.keyboard.press('Escape');
     // Every control fits inside the window.
     for (const control of await toolbar(page).locator('fieldset, button').all()) {
       if (!(await control.isVisible())) continue;

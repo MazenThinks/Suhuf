@@ -85,21 +85,24 @@ export function selectionSegments(selection: Selection): Segment[] {
 const comesAfter = (a: Place, b: Place) => a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
 
 /**
- * The kinds of place a range can start or end at (spec §4.4, the owner's sixth pass): an Ayah, a
- * Surah, or one of Tanzil's divisions. Each end has its own kind: "from page 554 to the end of
- * Surah 64", "from Al-Mulk 3 to the end of Juz' 29".
+ * The range's Division choices (spec §4.4, the owner's sixth pass): an Ayah, a Surah or one of
+ * Tanzil's divisions, chosen for From and To ("from page 554 to page 560", "from Al-Mulk 3 to
+ * Al-Haaqqa 52"); or the end of the Quran (the owner's seventeenth pass, in place of the half
+ * Hizb), which has neither: from where the listener is, straight through to the end of An-Naas.
  */
-export const RANGE_KINDS = ['ayah', 'surah', 'page', 'juz', 'hizb', 'half'] as const;
+export const RANGE_KINDS = ['ayah', 'surah', 'page', 'juz', 'hizb', 'toEnd'] as const;
 export type RangeKind = (typeof RANGE_KINDS)[number];
+/** The kinds a range's From and To are chosen in. */
+export type EndKind = Exclude<RangeKind, 'toEnd'>;
 /** The kinds that are numbered divisions (or Surahs), chosen by number. */
-export type NumberedKind = Exclude<RangeKind, 'ayah'>;
+export type NumberedKind = Exclude<EndKind, 'ayah'>;
 
 /** One end of a range: an Ayah of a Surah, or a numbered Surah or division. */
 export type RangeEnd =
   | { kind: 'ayah'; surah: number; ayah: number }
   | { kind: NumberedKind; n: number };
 
-/** How many of a kind there are: 114 Surahs, 604 pages, 30 Juz', 60 Hizb, 120 half Hizb. */
+/** How many of a kind there are: 114 Surahs, 604 pages, 30 Juz', 60 Hizb. */
 export const rangeCount = (kind: NumberedKind) => (kind === 'surah' ? 114 : unitCount(kind));
 
 /**
@@ -123,7 +126,7 @@ export function endPlace(end: RangeEnd, side: 'start' | 'end'): Place | null {
 }
 
 /** The end of a kind that holds a place: its Ayah, its Surah, or the division it is in. */
-export function endAt(kind: RangeKind, [surah, ayah]: Place): RangeEnd {
+export function endAt(kind: EndKind, [surah, ayah]: Place): RangeEnd {
   if (kind === 'ayah') return { kind, surah, ayah };
   if (kind === 'surah') return { kind, n: surah };
   return { kind, n: unitOf(kind, surah, ayah) };
@@ -150,12 +153,20 @@ export const rangeFrom = ([surah, ayah]: Place): { from: RangeEnd; to: RangeEnd 
 });
 
 /**
+ * The range "to the end of the Quran" from a place: from that Ayah to the last Ayah of An-Naas.
+ */
+export const rangeToEnd = ([surah, ayah]: Place): { from: RangeEnd; to: RangeEnd } => ({
+  from: { kind: 'ayah', surah, ayah },
+  to: { kind: 'ayah', surah: 114, ayah: ayahCountOf(114) },
+});
+
+/**
  * Both ends of a range in another kind of division (the range's one "Division" choice): From
  * becomes the division its first Ayah is in, To the one its last Ayah is in. null when an end
  * does not exist.
  */
 export function rangeInKind(
-  kind: RangeKind,
+  kind: EndKind,
   from: RangeEnd,
   to: RangeEnd,
 ): { from: RangeEnd; to: RangeEnd } | null {

@@ -3,6 +3,7 @@
 import { AudioLines, LoaderCircle, Pause, Play, SkipForward } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
+  type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
@@ -15,6 +16,7 @@ import {
 } from 'react';
 import { IconButton } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
+import type { ReciterPhoto } from '@/lib/reciter-photos';
 import { useEdge } from '@/stores/workspace';
 
 const icon = 'size-5';
@@ -75,6 +77,7 @@ export function PlayerBar({
   playLabel,
   volume,
   more,
+  photo = null,
   open = false,
   onToggle,
   onNext,
@@ -100,6 +103,8 @@ export function PlayerBar({
   volume?: ReactNode;
   /** The further controls (PlayerControls), revealed when the bar expands. */
   more?: ReactNode;
+  /** The reciter's photo, faded into the bar's lower end (none: the bar alone). */
+  photo?: ReciterPhoto | null;
   /** Held open whatever the pointer, focus or Escape do (the design review's specimen). */
   open?: boolean;
   onToggle?: () => void;
@@ -235,7 +240,7 @@ export function PlayerBar({
         if ((event.target as Element).matches('select')) setChoosing(false);
       }}
       className={cx(
-        'flex border border-rule bg-paper-raised/95 shadow-float backdrop-blur-sm',
+        'isolate flex border border-rule bg-paper-raised/95 shadow-float backdrop-blur-sm',
         // Quiet: without its shadow, and fainter.
         'quiet:border-rule/60 quiet:bg-paper/90 quiet:shadow-none',
         'motion-safe:transition-[background-color,border-color,box-shadow,max-width] motion-safe:duration-300',
@@ -256,6 +261,9 @@ export function PlayerBar({
             ),
       )}
     >
+      {/* The reciter, faintly, at the bar's lower end (the owner's seventeenth pass): in the rail,
+          in its card instead. */}
+      {!edge && <PlayerPhoto photo={photo} />}
       {/* The bar's own row: first for the keyboard and screen readers, drawn at the bottom (in the
           rail, the rail itself). */}
       <div
@@ -377,7 +385,8 @@ export function PlayerBar({
           }
         >
           {edge ? (
-            <div className="flex max-h-[calc(100dvh-2*var(--header-shown)-1rem)] flex-col overflow-hidden rounded-sheet border border-rule bg-paper-raised shadow-float">
+            <div className="relative isolate flex max-h-[calc(100dvh-2*var(--header-shown)-1rem)] flex-col overflow-hidden rounded-sheet border border-rule bg-paper-raised shadow-float">
+              <PlayerPhoto photo={photo} />
               {/* What plays, at the top of its controls (the rail's button names it already). */}
               <div className="flex shrink-0 items-center gap-2 border-b border-rule ps-5 pe-3 py-2.5">
                 <div aria-hidden="true" className="min-w-0 flex-1">
@@ -406,5 +415,28 @@ export function PlayerBar({
         </fieldset>
       )}
     </section>
+  );
+}
+
+/**
+ * The reciter's photo behind the bar (the owner's seventeenth pass): a faint, cinematic picture in
+ * its lower end corner, fading up and toward the start into the bar's own surface (globals.css,
+ * `.player-photo`), under every control and word, so they keep their contrast. Gone while the bar
+ * is quiet, and where the reciter has no photo.
+ */
+function PlayerPhoto({ photo }: { photo: ReciterPhoto | null }) {
+  if (!photo) return null;
+  return (
+    <div
+      aria-hidden="true"
+      data-player-photo
+      className="player-photo"
+      style={
+        {
+          '--photo': `url("${photo.large}")`,
+          '--photo-focus': photo.focus,
+        } as CSSProperties
+      }
+    />
   );
 }

@@ -1,0 +1,183 @@
+{
+  "$comment": "Reciters' photos: each a freely licensed file on Wikimedia Commons, chosen and checked by hand (the owner's seventeenth pass). scripts/reciter-photos.py downloads each original, checks its SHA-256, crops the square (left, top, side, in the original's pixels) and writes public/reciter-photos/ and content/reciter-photos.json. The About page credits each photographer and licence. 'review' notes what the owner should look at before launch.",
+  "photos": [
+    {
+      "reciter": "abdulaziz-ahmad",
+      "file": "صورة شخصية عبد العزيز الأحمد.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:%D8%B5%D9%88%D8%B1%D8%A9_%D8%B4%D8%AE%D8%B5%D9%8A%D8%A9_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B9%D8%B2%D9%8A%D8%B2_%D8%A7%D9%84%D8%A3%D8%AD%D9%85%D8%AF.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/a/a0/%D8%B5%D9%88%D8%B1%D8%A9_%D8%B4%D8%AE%D8%B5%D9%8A%D8%A9_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B9%D8%B2%D9%8A%D8%B2_%D8%A7%D9%84%D8%A3%D8%AD%D9%85%D8%AF.jpg",
+      "sha256": "7be7fdeaa1645cc0fd25637710ebdc6cb9482bfd44acfb1aaa8fe8af5d53936e",
+      "author": "Ayman dhū al-Ghanā",
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      },
+      "wikidata": "Q12222949",
+      "crop": [200, 80, 1000],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/Creator:Ayman_Dh%C5%AB_al-Ghan%C4%81"
+    },
+    {
+      "reciter": "abdullah-juhani",
+      "file": "Abdullah Al Juhany (Cropped).png",
+      "page": "https://commons.wikimedia.org/wiki/File:Abdullah_Al_Juhany_(Cropped).png",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/2/25/Abdullah_Al_Juhany_%28Cropped%29.png",
+      "sha256": "93b30627324008e4b76f32d235b937be787a6bc7aed8b28a740c6e1d90ab1707",
+      "author": "Haitham Al-Dukhain (الشيخ هيثم الدخين)",
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      },
+      "wikidata": "Q12223339",
+      "crop": [205, 80, 610],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/User:%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D9%87%D9%8A%D8%AB%D9%85_%D8%A7%D9%84%D8%AF%D8%AE%D9%8A%D9%86"
+    },
+    {
+      "reciter": "abdulmohsen-qasim",
+      "file": "Abdulmohsen Al-Qasim 3.png",
+      "page": "https://commons.wikimedia.org/wiki/File:Abdulmohsen_Al-Qasim_3.png",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/a/a7/Abdulmohsen_Al-Qasim_3.png",
+      "sha256": "8a59d71e5bda564940db32a55f30f3fc92e71ec0516b7eeced687f4dc1c71320",
+      "author": "Lectures from Al-Masjid Al-Haram",
+      "license": {
+        "name": "CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "wikidata": "Q6156088",
+      "crop": [165, 60, 420],
+      "focus": "50% 35%",
+      "review": "A still from a YouTube video published under CC BY by the channel \"Lectures from Al-Masjid Al-Haram\"; Commons has not had the licence reviewed: check the video is still marked CC BY."
+    },
+    {
+      "reciter": "abdulrahman-sudais",
+      "file": "Abdul-Rahman Al-Sudais (Cropped, 2011).jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Abdul-Rahman_Al-Sudais_(Cropped,_2011).jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/1/18/Abdul-Rahman_Al-Sudais_%28Cropped%2C_2011%29.jpg",
+      "sha256": "d1d6a747ce735b2f26e338ad5267ed26e4595335d3115494468b2fddf9fff476",
+      "author": "Prime Minister's Office, Government of India",
+      "license": {
+        "name": "GODL-India",
+        "url": "https://www.data.gov.in/Godl"
+      },
+      "wikidata": "Q317948",
+      "crop": [105, 80, 400],
+      "focus": "50% 35%",
+      "authorUrl": "https://en.wikipedia.org/wiki/en:Prime_Minister%27s_Office_(India)",
+      "review": "Cropped from a 2011 photo of a meeting with the Prime Minister of India (Press Information Bureau); Commons' licence review confirmed the source on 2018-08-19."
+    },
+    {
+      "reciter": "adel-kalbani",
+      "file": "Kalbani.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Kalbani.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/8/82/Kalbani.jpg",
+      "sha256": "bb8db065fce7fb0fa2c142fd8fee69393ff4f687b68b3049cb491688787c6aca",
+      "author": "I3bdulghani",
+      "license": {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0/"
+      },
+      "wikidata": "Q12222190",
+      "crop": [105, 110, 560],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/User:I3bdulghani"
+    },
+    {
+      "reciter": "ahmad-humaid",
+      "file": "أحمد بن طالب.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:%D8%A3%D8%AD%D9%85%D8%AF_%D8%A8%D9%86_%D8%B7%D8%A7%D9%84%D8%A8.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/7/74/%D8%A3%D8%AD%D9%85%D8%AF_%D8%A8%D9%86_%D8%B7%D8%A7%D9%84%D8%A8.jpg",
+      "sha256": "6cad85bbe1aa1707ea7c72c19e4d4a7990a1ebbc37f966c342fd5f6ffdd0284b",
+      "author": "SirAbdulbarr",
+      "license": {
+        "name": "CC0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+      },
+      "wikidata": "Q16119485",
+      "crop": [130, 440, 1020],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/User:SirAbdulbarr"
+    },
+    {
+      "reciter": "ahmad-naina",
+      "file": "DrAhmedNeinaa.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:DrAhmedNeinaa.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/a/a9/DrAhmedNeinaa.jpg",
+      "sha256": "9a70ce86645db099aefc03e0f91627c9ea824d2963c228edc7944fe95c81566e",
+      "author": "NeinaaQari",
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      },
+      "wikidata": "Q20386256",
+      "crop": [110, 0, 380],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/User:NeinaaQari",
+      "review": "Uploaded as own work by \"NeinaaQari\", apparently the reciter's own account."
+    },
+    {
+      "reciter": "bandar-baleela",
+      "file": "Bandar Baleela.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Bandar_Baleela.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/8/87/Bandar_Baleela.jpg",
+      "sha256": "1b99d603d894de7755212b7ec1e888f9d2d0f638cfe82b34c75c7f8ad9cae303",
+      "author": "محبين يحيى الزعبي",
+      "license": {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0/"
+      },
+      "wikidata": "Q12199312",
+      "crop": [1440, 200, 1040],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/User:%D9%85%D8%AD%D8%A8%D9%8A%D9%86_%D9%8A%D8%AD%D9%8A%D9%89_%D8%A7%D9%84%D8%B2%D8%B9%D8%A8%D9%8A"
+    },
+    {
+      "reciter": "saad-ghamdi",
+      "file": "Saad al Ghamdi.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Saad_al_Ghamdi.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/4/43/Saad_al_Ghamdi.jpg",
+      "sha256": "932304ba3e6b457f750b01e7fc7df6dd98181079ff1fab0b667007dec5c141e8",
+      "author": "Haitham Al-Dukhain (الشيخ هيثم الدخين)",
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      },
+      "wikidata": "Q3082522",
+      "crop": [60, 0, 1360],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/User:%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D9%87%D9%8A%D8%AB%D9%85_%D8%A7%D9%84%D8%AF%D8%AE%D9%8A%D9%86"
+    },
+    {
+      "reciter": "saleh-talib",
+      "file": "صورة شخصية صالح آل طالب.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:%D8%B5%D9%88%D8%B1%D8%A9_%D8%B4%D8%AE%D8%B5%D9%8A%D8%A9_%D8%B5%D8%A7%D9%84%D8%AD_%D8%A2%D9%84_%D8%B7%D8%A7%D9%84%D8%A8.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/b/b7/%D8%B5%D9%88%D8%B1%D8%A9_%D8%B4%D8%AE%D8%B5%D9%8A%D8%A9_%D8%B5%D8%A7%D9%84%D8%AD_%D8%A2%D9%84_%D8%B7%D8%A7%D9%84%D8%A8.jpg",
+      "sha256": "c9d0f39cc628b359985dba22b8c12380d63fec0223e6cae7454cb8d3acdc21b0",
+      "author": "Ayman dhū al-Ghanā",
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      },
+      "wikidata": "Q12219545",
+      "crop": [70, 20, 520],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/Creator:Ayman_Dh%C5%AB_al-Ghan%C4%81"
+    },
+    {
+      "reciter": "yasser-dosari",
+      "file": "Yasser Al-Dosari (cropped).jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Yasser_Al-Dosari_(cropped).jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Yasser_Al-Dosari_%28cropped%29.jpg",
+      "sha256": "2ec21d8d9e5a7eda851f70d68bdbbf8f4a640666e217fede17e39cfc8e0784d1",
+      "author": "MAL MALDIVE",
+      "license": {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+      },
+      "wikidata": "Q12251502",
+      "crop": [130, 60, 820],
+      "focus": "50% 35%",
+      "authorUrl": "https://commons.wikimedia.org/wiki/User:MAL_MALDIVE"
+    }
+  ]
+}

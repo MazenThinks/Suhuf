@@ -11,8 +11,18 @@ import { type Panel, togglePanel, useWorkspace } from '@/stores/workspace';
  * QuranWorkspace's SurahsDock; the owner's thirteenth pass): it opens the drawer. It says what it
  * opens: the panel's name beside its icon from 640px, under it on phones (from 388px; below that
  * the name is for screen readers only), and a numbered list, as in the phone's section bar.
+ * `compact` (the reader's notch, the owner's seventeenth pass): the icon alone, in a round button
+ * the size of the notch's others, the name for screen readers and as a tooltip.
  */
-export function PanelToggle({ panel, className }: { panel: Panel; className?: string }) {
+export function PanelToggle({
+  panel,
+  compact = false,
+  className,
+}: {
+  panel: Panel;
+  compact?: boolean;
+  className?: string;
+}) {
   const t = useTranslations('Workspace');
   const open = useWorkspace((s) => s.drawer === panel);
   return (
@@ -21,15 +31,18 @@ export function PanelToggle({ panel, className }: { panel: Panel; className?: st
       aria-expanded={open}
       aria-haspopup="dialog"
       onClick={() => togglePanel(panel)}
+      title={compact ? t('surahsTitle') : undefined}
       className={cx(
-        'inline-flex min-h-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-control px-1.5 text-xs font-semibold text-ink-muted transition-colors duration-150',
+        'inline-flex shrink-0 items-center justify-center text-ink-muted transition-colors duration-150',
         'hover:bg-paper-sunken hover:text-ink aria-expanded:text-accent',
-        'sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm',
+        compact
+          ? 'size-9 rounded-full @max-[19.5rem]:size-8'
+          : 'min-h-10 flex-col gap-0.5 rounded-control px-1.5 text-xs font-semibold sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm',
         className,
       )}
     >
       <ListOrdered aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0" />
-      <span className="max-[24.25rem]:sr-only">{t('surahsTitle')}</span>
+      <span className={compact ? 'sr-only' : 'max-[24.25rem]:sr-only'}>{t('surahsTitle')}</span>
     </button>
   );
 }

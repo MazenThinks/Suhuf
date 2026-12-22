@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { IconButton } from '@/components/ui/button';
 import type { Locale } from '@/i18n/routing';
 import {
+  type EndKind,
   RANGE_KINDS,
   type RangeEnd,
   type RangeKind,
@@ -20,7 +21,7 @@ import { canFindAyah, coversSurah } from '@/lib/reciters';
 import { surahs } from '@/lib/surah-list';
 import { westernDigits } from '@/lib/surah-search';
 import { currentItem, REPEAT_COUNTS, usePlayer, withEngine } from '@/stores/player';
-import { clearRange, setRange } from '@/stores/range';
+import { clearRange, setRange, setRangeToEnd } from '@/stores/range';
 import type { RangePlan } from './use-range-plan';
 
 type Side = 'start' | 'end';
@@ -41,15 +42,17 @@ const numberOf = (end: RangeEnd) => (end.kind === 'ayah' ? end.ayah : end.n);
 const maxOf = (end: RangeEnd) =>
   end.kind === 'ayah' ? ayahCountOf(end.surah) : rangeCount(end.kind);
 /** Kinds chosen by typing a number (too many to list): an Ayah of its Surah, a page. */
-const typed = (kind: RangeKind) => kind === 'ayah' || kind === 'page';
+const typed = (kind: EndKind) => kind === 'ayah' || kind === 'page';
 
 /**
  * The player's range (spec §4.4; the owner's sixth pass, 2026-12-18, in place of "Play from this
  * Ayah"): where playing starts and where it stops. Laid out as the Reciters panel's range was (the
- * owner's seventh pass): one Division (Ayah, Surah, page, Juz', Hizb or half Hizb), then From and
- * To in it, so a range runs across Surahs and divisions alike ("from Al-Mulk, Ayah 13, to the end
- * of Al-Haaqqa"). Until the listener changes it, it runs from where they are reading to the end of
- * that Surah and follows them as they read. The exact Ayahs and the recording that recites them
+ * owner's seventh pass): one Division (Ayah, Surah, page, Juz' or Hizb), then From and To in it, so
+ * a range runs across Surahs and divisions alike ("from Al-Mulk, Ayah 13, to the end of
+ * Al-Haaqqa"); or "End of Quran" (the owner's seventeenth pass, in place of the half Hizb), with
+ * neither: from where they are straight through to the end of An-Naas, following them as they
+ * read. Until the listener changes it, it runs from where they are reading to the end of that Surah
+ * and follows them as they read. The exact Ayahs and the recording that recites them
  * are said before anything plays. Under them, how many times the range plays and each Ayah in it
  * (the owner's tenth pass, in place of "After the range", "Play range" and "Add to queue"): the
  * bar's own Play plays the range, and a change the listener makes here applies to what is playing.
@@ -62,7 +65,6 @@ export function RangeEditor({ plan }: { plan: RangePlan }) {
 function RangeFields({ plan, from, to }: { plan: RangePlan; from: RangeEnd; to: RangeEnd }) {
   const t = useTranslations('Range');
   const ts = useTranslations('Surah');
-  const tPlayer = useTranslations('Player');
   const tReader = useTranslations('Reader');
   const locale = useLocale() as Locale;
   const id = useId();
@@ -136,23 +138,27 @@ function RangeFields({ plan, from, to }: { plan: RangePlan; from: RangeEnd; to: 
     }
   }
 
-  // A range the listener changes is said once it settles (not the reader's place as they scroll).
+  // A range the listener changes is said once it settles (not the reader's place as they scroll:
+  // a range that follows them is said when its Division is chosen, not as it moves).
+  const { kind, follows } = plan;
   const message = [problem ?? span, note].filter(Boolean).join(' ');
   const [spoken, setSpoken] = useState('');
-  const said = useRef(message);
+  const said = useRef({ message, kind });
   useEffect(() => {
-    if (said.current === message) return;
-    said.current = message;
-    if (!plan.set) return;
+    const before = said.current;
+    if (before.message === message && before.kind === kind) return;
+    said.current = { message, kind };
+    if (!plan.set || (follows && before.kind === kind)) return;
     const timer = window.setTimeout(() => setSpoken(message), 600);
     return () => window.clearTimeout(timer);
-  }, [message, plan.set]);
+  }, [message, kind, follows, plan.set]);
 
   // One kind of division for both ends, as the Reciters panel's range had (the owner's seventh
-  // pass): changing it keeps the range where it was, in the new kind's divisions.
-  const kind = from.kind;
+  // pass): changing it keeps the range where it was, in the new kind's divisions. "End of Quran"
+  // keeps where it starts: the listener's place.
   const setKind = (next: RangeKind) => {
     setDrafts({ start: null, end: null });
+    if (next === 'toEnd') return setRangeToEnd();
     const converted = rangeInKind(next, from, to);
     if (converted) setRange(converted.from, converted.to);
   };
@@ -217,24 +223,18 @@ function RangeFields({ plan, from, to }: { plan: RangePlan; from: RangeEnd; to: 
               className={cx(fieldClasses, end.kind === 'ayah' ? 'w-16 shrink-0' : 'w-24')}
             />
           ) : (
-            (end.kind === 'juz' || end.kind === 'hizb' || end.kind === 'half') && (
+            (end.kind === 'juz' || end.kind === 'hizb') && (
               <select
                 aria-label={t(`numberLabels.${end.kind}`)}
                 aria-invalid={wrong || undefined}
                 aria-describedby={problemId}
                 value={end.n}
                 onChange={(event) => setNumber(Number(event.target.value))}
-                className={cx(fieldClasses, end.kind === 'half' ? 'min-w-0 flex-1' : 'w-24')}
+                className={cx(fieldClasses, 'w-24')}
               >
                 {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
                   <option key={n} value={n}>
-                    {end.kind === 'half'
-                      ? tPlayer('units.half', {
-                          number: number(n),
-                          hizb: number(Math.ceil(n / 2)),
-                          half: n % 2 === 1 ? 'first' : 'second',
-                        })
-                      : number(n)}
+                    {number(n)}
                   </option>
                 ))}
               </select>
@@ -256,7 +256,8 @@ function RangeFields({ plan, from, to }: { plan: RangePlan; from: RangeEnd; to: 
         <h3 id={`${id}-heading`} className="text-sm font-semibold">
           {t('heading')}
         </h3>
-        {plan.set && here && (
+        {/* "End of Quran" already starts where the reader is. */}
+        {plan.set && here && kind !== 'toEnd' && (
           <IconButton
             size="sm"
             label={t('here')}
@@ -287,8 +288,13 @@ function RangeFields({ plan, from, to }: { plan: RangePlan; from: RangeEnd; to: 
             ))}
           </select>
         </div>
-        {row('start')}
-        {row('end')}
+        {/* "End of Quran": nothing to choose, the summary says from where. */}
+        {kind !== 'toEnd' && (
+          <>
+            {row('start')}
+            {row('end')}
+          </>
+        )}
       </div>
       <div id={`${id}-summary`} className="space-y-1 text-sm text-ink-muted">
         {problem ? (

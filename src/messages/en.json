@@ -140,6 +140,10 @@
     "sourcesIntro": "Suhuf is built only on free sources, and each one is credited here.",
     "typefacesTitle": "Fonts and icons",
     "license": "License:",
+    "photosTitle": "Reciters' photos",
+    "photosIntro": "Where a reciter has a freely licensed photo on Wikimedia Commons, Suhuf shows it, cropped to the face and resized; each copy keeps the license of its original. A reciter without one is shown by the first letter of their name.",
+    "photoBy": "Photo:",
+    "photoFile": "Original on Wikimedia Commons",
     "privacyTitle": "Privacy",
     "privacy": "Suhuf has no accounts, no ads and no analytics. Your choices of language, appearance and reading settings are saved in your browser only.",
     "translationsTitle": "Translations",
@@ -288,15 +292,14 @@
       "page": "Page",
       "juz": "Juz'",
       "hizb": "Hizb",
-      "half": "Half Hizb"
+      "toEnd": "End of Quran"
     },
     "surahLabel": "Surah",
     "ayahLabel": "Ayah",
     "numberLabels": {
       "page": "Page",
       "juz": "Juz'",
-      "hizb": "Hizb",
-      "half": "Half Hizb"
+      "hizb": "Hizb"
     },
     "limits": "1 to {max}",
     "numberInvalid": "Enter a number from 1 to {max}.",

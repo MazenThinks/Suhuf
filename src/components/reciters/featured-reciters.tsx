@@ -2,7 +2,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import type { ReciterSummary } from '@/lib/reciter-library';
-import { followingKey, ReciterMonogram } from './reciter-row';
+import { ReciterAvatar } from './reciter-avatar';
+import { followingKey } from './reciter-row';
 
 /**
  * The owner's featured reciters (content/featured.json, design system §10): one row of tiles, in
@@ -40,7 +41,7 @@ export function FeaturedReciters({
               href={`/reciters/${reciter.code}`}
               className="flex h-full items-center gap-3 rounded-sheet border border-rule bg-paper-raised p-3 transition-colors duration-150 hover:border-accent"
             >
-              <ReciterMonogram name={locale === 'ar' ? reciter.ar : reciter.en} />
+              <ReciterAvatar code={reciter.code} name={locale === 'ar' ? reciter.ar : reciter.en} />
               <span className="min-w-0">
                 <span className="block font-semibold leading-snug wrap-break-word">
                   {locale === 'ar' ? reciter.ar : <bdi lang="en">{reciter.en}</bdi>}

@@ -65,10 +65,11 @@ export function ReaderSettings({
   };
 
   return (
-    <div className="grid gap-x-6 gap-y-5 py-4 sm:grid-cols-2">
-      <div className="sm:col-span-2">{display}</div>
+    // One column: the popup under the reader's notch is narrow (the owner's seventeenth pass).
+    <div className="grid gap-y-5 py-4">
+      <div>{display}</div>
 
-      <div className="sm:col-span-2">
+      <div>
         <label htmlFor={`${id}-translation`} className="block text-sm font-semibold">
           {t('translationLabel')}
         </label>
@@ -96,6 +97,7 @@ export function ReaderSettings({
       <SegmentedControl<QuranFont>
         legend={t('fontLegend')}
         showLegend
+        fill
         name="quran-font"
         value={quranFont}
         onChange={(value) => update({ quranFont: value })}
@@ -144,7 +146,6 @@ export function ReaderSettings({
           event.preventDefault();
           goTo();
         }}
-        className="sm:col-span-2"
       >
         <label htmlFor={`${id}-goto`} className="block text-sm font-semibold">
           {t('goToLabel', { surah: surahName })}

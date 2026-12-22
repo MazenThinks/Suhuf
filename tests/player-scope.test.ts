@@ -16,6 +16,7 @@ import {
   rangeFrom,
   rangeInKind,
   rangeSelection,
+  rangeToEnd,
   selectionItems,
   selectionSegments,
   unplayableSegments,
@@ -225,16 +226,40 @@ describe('a range the listener sets', () => {
     expect(endPlace({ kind: 'juz', n: 2 }, 'end')).toEqual([2, 252]);
     expect(endPlace({ kind: 'surah', n: 2 }, 'end')).toEqual([2, 286]);
     expect(endPlace({ kind: 'ayah', surah: 2, ayah: 255 }, 'end')).toEqual([2, 255]);
-    // Half Hizb 2 is quarters 3 and 4: Al-Baqarah 44 to 74 (Hizb 2 begins at 75).
-    expect(rangeSelection({ kind: 'half', n: 1 }, { kind: 'half', n: 2 })).toEqual({
+    // Hizb 1 is quarters 1 to 4: Al-Fatiha 1 to Al-Baqarah 74 (Hizb 2 begins at 75).
+    expect(rangeSelection({ kind: 'hizb', n: 1 }, { kind: 'hizb', n: 1 })).toEqual({
       kind: 'range',
       from: [1, 1],
       to: [2, 74],
     });
-    expect((['surah', 'page', 'juz', 'hizb', 'half'] as const).map(rangeCount)).toEqual([
-      114, 604, 30, 60, 120,
+    expect((['surah', 'page', 'juz', 'hizb'] as const).map(rangeCount)).toEqual([114, 604, 30, 60]);
+    // The half Hizb gave way to the end of the Quran (the owner's seventeenth pass).
+    expect(RANGE_KINDS).toEqual(['ayah', 'surah', 'page', 'juz', 'hizb', 'toEnd']);
+  });
+
+  it('to the end of the Quran: from where the listener is through the last Ayah of An-Naas', () => {
+    const { from, to } = rangeToEnd([110, 2]);
+    expect(from).toEqual({ kind: 'ayah', surah: 110, ayah: 2 });
+    expect(to).toEqual({ kind: 'ayah', surah: 114, ayah: 6 });
+    const selection = rangeSelection(from, to);
+    expect(selection).toEqual({ kind: 'range', from: [110, 2], to: [114, 6] });
+    if (!selection) throw new Error('no range');
+    // One item per Surah, as one selection: the rest of An-Nasr, then four whole Surahs.
+    const items = selectionItems(timed, selection);
+    expect(items.map((item) => [item.surah, item.from, item.to])).toEqual([
+      [110, 2, 3],
+      [111, undefined, undefined],
+      [112, undefined, undefined],
+      [113, undefined, undefined],
+      [114, undefined, undefined],
     ]);
-    expect(RANGE_KINDS).toEqual(['ayah', 'surah', 'page', 'juz', 'hizb', 'half']);
+    // From the last Ayah, just that one.
+    const last = rangeToEnd([114, 6]);
+    expect(rangeSelection(last.from, last.to)).toEqual({
+      kind: 'range',
+      from: [114, 6],
+      to: [114, 6],
+    });
   });
 
   it('an end of another kind is the one that holds the same place', () => {
@@ -288,7 +313,7 @@ describe('a range the listener sets', () => {
     expect(rangeSelection({ kind: 'juz', n: 4 }, { kind: 'page', n: 42 })).toBeNull();
     expect(rangeSelection({ kind: 'page', n: 605 }, { kind: 'page', n: 605 })).toBeNull();
     expect(rangeSelection({ kind: 'surah', n: 0 }, { kind: 'surah', n: 2 })).toBeNull();
-    expect(rangeSelection({ kind: 'half', n: 121 }, { kind: 'half', n: 121 })).toBeNull();
+    expect(rangeSelection({ kind: 'hizb', n: 61 }, { kind: 'hizb', n: 61 })).toBeNull();
     expect(
       rangeSelection({ kind: 'ayah', surah: 112, ayah: 5 }, { kind: 'surah', n: 114 }),
     ).toBeNull();
