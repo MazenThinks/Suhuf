@@ -30,6 +30,7 @@ export async function SiteHeader() {
           </Link>
           <nav aria-label={t('nav')} className="hidden items-center sm:flex">
             <NavLink href="/quran">{t('quran')}</NavLink>
+            <NavLink href="/hadith">{t('hadith')}</NavLink>
             <NavLink href="/reciters">{t('reciters')}</NavLink>
             <NavLink href="/library">{t('library')}</NavLink>
           </nav>

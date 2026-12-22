@@ -14,18 +14,26 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   return (
     <main id="main" className="mx-auto max-w-content px-4 py-12 sm:px-6 md:py-16">
       <h1 className="max-w-reading text-xl font-semibold md:text-2xl">{t('title')}</h1>
-      <Link
-        href="/quran"
-        className="mt-6 inline-flex h-10 items-center rounded-control bg-accent px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:bg-accent/90"
-      >
-        {t('readQuran')}
-      </Link>
-      <Link
-        href="/quran/surahs"
-        className="ms-4 mt-6 inline-flex h-10 items-center text-sm font-semibold text-accent underline underline-offset-4"
-      >
-        {t('allSurahs')}
-      </Link>
+      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link
+          href="/quran"
+          className="inline-flex h-10 items-center rounded-control bg-accent px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:bg-accent/90"
+        >
+          {t('readQuran')}
+        </Link>
+        {[
+          { href: '/quran/surahs', label: t('allSurahs') },
+          { href: '/hadith', label: t('hadith') },
+        ].map(({ href, label }) => (
+          <Link
+            key={href}
+            href={href}
+            className="inline-flex h-10 items-center text-sm font-semibold text-accent underline underline-offset-4"
+          >
+            {label}
+          </Link>
+        ))}
+      </div>
 
       <FeaturedReciters
         title={t('featuredTitle')}

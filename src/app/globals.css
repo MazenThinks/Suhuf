@@ -85,6 +85,11 @@
   /* Translation under an Ayah: 17px */
   --text-translation: 1.0625rem;
   --text-translation--line-height: 1.7;
+  /* Arabic Hadith texts: an explanation at 20px, and the Hadith itself at 25px */
+  --text-hadith: 1.25rem;
+  --text-hadith--line-height: 1.95;
+  --text-hadith-matn: 1.5625rem;
+  --text-hadith-matn--line-height: 2.1;
 
   /* Breakpoints: 640 (large phone), 900 (tablet), 1200 (desktop), 1440 (room for the Quran
      workspace's columns beside the centered text) */
@@ -1133,6 +1138,9 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   --font-quran: var(--quran-face), serif;
   /* Surah names: always Thuluth ("Suhuf Surah Names", a renamed subset of Layla Thuluth). */
   --font-surah: var(--font-face-surah), var(--font-face-ui-ar), sans-serif;
+  /* Hadith and its explanations in Arabic: a reading Naskh, whatever the reader's Quran face. The few
+     presentation forms it lacks come from the interface's Arabic face. */
+  --font-hadith: var(--font-face-scheherazade), var(--font-face-ui-ar), serif;
   /* The wordmark: always Amiri Quran, whatever the reader's Quran face. */
   --font-wordmark: var(--font-face-amiri), serif;
 }

@@ -306,7 +306,11 @@ test.describe('/design review page', () => {
       };
       const ayahOne = quran.surahs[111]![0]!;
       for (const mode of ['Ayah per line', 'Mushaf flow', 'One Ayah']) {
-        await preview.getByRole('radio', { name: mode, exact: true }).check({ force: true });
+        // By its label, as a reader does: a forced click on the hidden input itself lands wherever the
+        // page has moved to meanwhile.
+        const radio = page.getByRole('radio', { name: mode, exact: true });
+        await preview.locator('label').filter({ has: radio }).click();
+        await expect(preview.getByRole('radio', { name: mode, exact: true })).toBeChecked();
         const heading = preview.locator('#bismillah-112');
         await expect(heading).toHaveAttribute('aria-current', 'true');
         const text = (await heading.textContent()) ?? '';

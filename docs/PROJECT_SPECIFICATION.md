@@ -8,7 +8,7 @@
 
 ## 1. Vision
 
-Suhuf (صُحُف, "pages") is a free, non-commercial, modern web platform for Quran recitations and Islamic Dawah content. It is Arabic-first, English-complete, and designed to feel peaceful, distraction-free, and trustworthy. Visitors can browse all 114 Surahs, discover reciters, listen with a professional persistent player, follow the currently-recited Ayah, bookmark, build playlists, and watch curated Dawah videos without leaving the site.
+Suhuf (صُحُف, "pages") is a free, non-commercial, modern web platform for Quran recitations, Hadith with its explanation (added 2026-12-22, the owner's twenty-third pass, §4.12) and Islamic Dawah content. It is Arabic-first, English-complete, and designed to feel peaceful, distraction-free, and trustworthy. Visitors can browse all 114 Surahs, discover reciters, listen with a professional persistent player, follow the currently-recited Ayah, bookmark, build playlists, and watch curated Dawah videos without leaving the site.
 
 Everyone is welcome — Muslims deepening their practice and non-Muslims exploring Islam alike.
 
@@ -17,7 +17,7 @@ Everyone is welcome — Muslims deepening their practice and non-Muslims explori
 ## 2. Principles
 
 1. **Free, forever.** The platform must run on free-tier infrastructure indefinitely. If a free resource vanishes, we must have a documented fallback or we remove the feature cleanly.
-2. **Respect the text.** The Quran is bundled from Tanzil (CC BY 3.0) exactly as published. Never AI-translated, never "cleaned up". Translations come from verifiable sources with attribution.
+2. **Respect the text.** The Quran is bundled from Tanzil (CC BY 3.0) exactly as published. Never AI-translated, never "cleaned up". Translations come from verifiable sources with attribution. The same holds for Hadith (§4.12): text, grading and explanation are quoted from a named source, unchanged, and never generated or machine-translated.
 3. **Local-first.** Bookmarks, playlists, listening history, and the player's state live in the browser (IndexedDB) — no mandatory account, no server. Accounts become optional later only if they're free to operate.
 4. **Owner-curated Dawah.** The owner personally selects every Sheikh and every video. No automated channel ingestion.
 5. **Honesty over polish.** Where a feature isn't reliably possible (e.g. a reciter has no timing data), the UI must say so and degrade gracefully, not fake it.
@@ -44,6 +44,7 @@ Everyone is welcome — Muslims deepening their practice and non-Muslims explori
 5. Download an available Surah recitation for offline use → fly on a plane → play it from the installed PWA.
 6. Open a Sheikh's page → watch a lecture embedded → go back → scroll position preserved.
 7. Toggle dark/light theme and English/Arabic → all three combinations look designed, not auto-generated.
+8. Search for a Hadith in Arabic or English → open it → read its text, narrator, source, grading and explanation → follow a link to the same Hadith on another site to verify it → go back to the same place in the results.
 
 ---
 
@@ -227,6 +228,16 @@ Sync depends on the kind of recording, and the UI is truthful about which kind i
 - Arabic (RTL) and English (LTR), selectable; auto-detected from `navigator.language` on first visit.
 - Theme and language persist.
 
+### 4.12 Hadith
+
+*Added 2026-12-22 (the owner's twenty-third pass).* A section beside Quran and Reciters, in the top bar and the phone's tab bar, at `/hadith/`. Its content is HadeethEnc.com's: 3,582 Hadiths in Arabic, 2,328 of them also in English (architecture §3, Hadith).
+
+- **Finding a Hadith.** One search field: words of the Hadith in Arabic (marks, letter variants and punctuation ignored) or in English, a narrator's name, or a collection and number in either language and either digits ("bukhari 1258", "صحيح البخاري ١٢٥٨"). Three filters: collection (the nine compilers named most, and the others), grading, narrator (those named in two Hadiths or more). The source's topics, seven with those under them, are the way in without a search. A search and its filters are in the address, so they can be shared and "back" returns to them. *The source has no list of the collections' own books* ("Book of Prayer"); its topics stand in their place, and nothing is made up to fill them.
+- **One Hadith.** Its text in Arabic, then in English; a reference card with the narrator, the source's attribution (التخريج), the numbers in the collections where its references give them, the grading (الحكم) in the source's own words, and its topics; the explanation (الشرح), the lessons drawn from it and the meanings of its words; the books cited. On the English pages the Arabic explanation is one press away. Previous and next go through the results it was opened from.
+- **Honest states.** A Hadith without an English version says so on the English pages and is shown in Arabic; nothing is translated by machine. A text that opens without naming a narrator says "As the text of the Hadith names them". An attribution naming none of the nine compilers is "Other compilers"; a grading that isn't simply sahih or hasan is "Other or detailed grading", and is always shown whole.
+- **Verifying it.** Links to the same Hadith on HadeethEnc.com; on sunnah.com by its number, where that number was checked against the collection's text; and to a search for its first words on Dorar.net (الموسوعة الحديثية) and sunnah.com. Links only: nothing is read from those two sites (architecture §3).
+- **Not in this version:** saving a Hadith in My Library, sharing one as a picture, a Hadith's isnad drawn as a chain, other languages (HadeethEnc has 70 more), and Hadiths in the global search (§4.9).
+
 ---
 
 ## 5. Non-functional requirements
@@ -252,6 +263,12 @@ content/
   translations.json    # the translation and Tafsir editions offered: a snapshot of Al-Quran Cloud's list; the texts are fetched when read
   reciters.json        # normalized merged list with source+slug mapping
   featured.json        # featured reciters, surahs, videos
+  hadith/              # a snapshot of HadeethEnc.com, never edited by hand (§4.12)
+    ar.json, en.json   # its texts, one Hadith a line, with its version blocks
+    topics.json
+    source.json        # versions, dates and checksums
+    confirmed-numbers.json  # the numbers in the collections that were checked
+    narrators.json     # the names one companion goes by, joined by hand
   dawah/
     speakers.json      # owner-curated speakers and their channels
     categories.json
@@ -271,7 +288,7 @@ All of these are flat, versioned, typed on load. Adding a reciter or a video is 
 ## 7. Out of scope for v1
 
 - User accounts and cloud sync.
-- Prayer times, Qibla, Hadith library, Duas, Islamic calendar.
+- Prayer times, Qibla, Duas, Islamic calendar. (*A Hadith library was on this list until the owner's twenty-third pass, 2026-12-22: §4.12.*)
 - Native mobile apps (PWA covers the mobile case).
 - Comments, forums, reviews, ratings.
 - Donations / Zakat flows.
@@ -295,6 +312,7 @@ Explicitly keeping v1 small is how we ship it.
 8. **Tafsir licensing** — Phase 1 found Arabic Tafsir (al-Muyassar and five others) but no verified free source for Ibn Kathir or English Tafsir. Mitigation: ship only owner-confirmed sources; hide the panel otherwise.
 9. **The Complex's calligraphy in shared pictures** — a picture or video a reader makes carries the Surah's title in the King Fahd Complex's calligraphy, away from the site. Its published terms allow websites and software and keep printing to the Complex; whether they cover files people pass on (and may print) isn't stated. Mitigation: the owner reads the terms before launch (roadmap, Phase 11); if they don't allow it, the banner's title is drawn in the Layla Thuluth face already on the site (OFL).
 10. **Making a video depends on the browser** — MP4 with AAC sound, H.264 and the system's share sheet differ between Safari, Firefox, Chrome and the phones' versions, and only Chromium on Linux could be tested during development. Mitigation: the dialog looks at what the browser can do and says so beforehand; a manual pass on real devices before launch (roadmap, Phase 11).
+11. **Hadith from one source** — HadeethEnc is a selection, not the whole Sunnah, and its gradings are the ones it chose. Mitigation: the page names the source and its version, says it is a selection when a search finds nothing, and links to other sites for comparison. New versions are taken by hand (architecture §3), so the site can lag behind the source.
 
 ---
 

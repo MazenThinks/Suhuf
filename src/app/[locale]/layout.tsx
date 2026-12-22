@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { PlayerHost } from '@/components/player/player-host';
 import { PreferencesScript, PreferencesSync } from '@/components/preferences-sync';
@@ -43,6 +43,8 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
   const t = await getTranslations('Layout');
   const tHeader = await getTranslations('Header');
+  // The Hadith section's words go to its own pages (hadith/layout.tsx), not to every page.
+  const { Hadith: _, ...messages } = await getMessages();
 
   return (
     <html
@@ -63,7 +65,7 @@ export default async function LocaleLayout({
         >
           {t('skipToContent')}
         </a>
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={messages}>
           <PreferencesSync />
           <SiteHeader />
           <div className="flex-1">{children}</div>
@@ -74,6 +76,7 @@ export default async function LocaleLayout({
             label={tHeader('nav')}
             home={tHeader('homeTab')}
             quran={tHeader('quran')}
+            hadith={tHeader('hadith')}
             reciters={tHeader('reciters')}
             library={tHeader('library')}
           />

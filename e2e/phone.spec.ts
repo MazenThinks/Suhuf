@@ -194,6 +194,11 @@ for (const locale of ['en', 'ar'] as const) {
         for (const path of [
           '',
           'quran/surahs/',
+          'hadith/',
+          'hadith/?topic=5&grade=hasan',
+          'hadith/?q=zzqx',
+          'hadith/read/?id=1751',
+          'hadith/read/?id=3057',
           'reciters/',
           'reciters/mishary-alafasy/',
           'library/',
@@ -201,6 +206,15 @@ for (const locale of ['en', 'ar'] as const) {
         ]) {
           await page.goto(`/${locale}/${path}`);
           await hydrated(page, 'button');
+          // Hadiths arrive after the page: a list, one of them, or word that none matches.
+          if (path.includes('?')) {
+            await expect(
+              page
+                .locator('main li > a[href*="/read/"], main dl')
+                .or(page.getByText(message(locale, 'Hadith.empty')))
+                .first(),
+            ).toBeVisible();
+          }
           expect(await problemsIn(page), path).toEqual([]);
         }
       });

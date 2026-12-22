@@ -1,6 +1,6 @@
 'use client';
 
-import { AudioLines, BookOpen, House, Library } from 'lucide-react';
+import { AudioLines, BookOpen, House, Library, ScrollText } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
 
@@ -9,9 +9,9 @@ type Tab = { href: string; label: string; icon: ReactNode };
 /**
  * The phone's section bar (design system §4, Navigation): fixed along the bottom below 640px, where
  * the header keeps only the wordmark and settings. Sections join as they are built: Home, Quran,
- * Reciters and My Library so far. Its height is --tabbar-height (globals.css); the player bar docks above it.
+ * Hadith, Reciters and My Library so far. Its height is --tabbar-height (globals.css); the player bar docks above it.
  */
-export function TabBar({ label, home, quran, reciters, library }: Record<string, string>) {
+export function TabBar({ label, home, quran, hadith, reciters, library }: Record<string, string>) {
   const pathname = usePathname();
   const icon = 'size-6';
   const tabs: Tab[] = [
@@ -24,6 +24,11 @@ export function TabBar({ label, home, quran, reciters, library }: Record<string,
       href: '/quran',
       label: quran ?? '',
       icon: <BookOpen aria-hidden="true" strokeWidth={1.5} className={icon} />,
+    },
+    {
+      href: '/hadith',
+      label: hadith ?? '',
+      icon: <ScrollText aria-hidden="true" strokeWidth={1.5} className={icon} />,
     },
     {
       href: '/reciters',

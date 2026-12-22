@@ -13,6 +13,11 @@
       "!content/quran-uthmani.json",
       "!content/surahs.json",
       "!content/raw",
+      "!content/hadith/ar.json",
+      "!content/hadith/en.json",
+      "!content/hadith/topics.json",
+      "!content/hadith/source.json",
+      "!content/hadith/confirmed-numbers.json",
       "!content/surah-calligraphy.json",
       "!public/surah-names"
     ]

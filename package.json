@@ -10,7 +10,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/fix-export-segments.mjs && node scripts/verify-quran-export.mjs",
+    "build": "next build && node scripts/fix-export-segments.mjs && node scripts/verify-quran-export.mjs && node scripts/verify-hadith-export.mjs",
     "serve": "node scripts/serve-out.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "biome check",
@@ -23,7 +23,9 @@
     "content:translations": "node scripts/snapshot-translations.mjs",
     "content:reciters": "node scripts/snapshot-reciters.mjs",
     "smoke:reciters": "playwright test -c playwright.smoke.config.ts",
-    "content:reciters-timings": "node scripts/verify-reciter-timings.mjs"
+    "content:reciters-timings": "node scripts/verify-reciter-timings.mjs",
+    "content:hadith": "python3 -I scripts/hadith-snapshot.py",
+    "content:hadith-numbers": "python3 -I scripts/hadith-numbers.py"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",

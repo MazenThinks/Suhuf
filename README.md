@@ -25,6 +25,8 @@ A free, non-commercial platform for Quran recitations and Dawah content. Arabic 
 | `pnpm content:translations` | Refresh `content/translations.json` (the translations and Tafsir offered in the reader) from Al-Quran Cloud's edition list; review the change before using it |
 | `pnpm content:reciters` | Refresh `content/reciters.json` (the recordings offered in the reader: Hafs an Asim only, with timed Surahs, matched EveryAyah folders and VBR files) from mp3quran.net API v4 and EveryAyah, checking every Surah's published timings (about 45 minutes at 8 requests a second); review the change before using it |
 | `pnpm content:reciters-timings` | Check again, without a new snapshot, that every Surah `content/reciters.json` lists as timed has complete, valid timings on mp3quran.net, and drop those that don't (about 45 minutes); review the change |
+| `pnpm content:hadith --files DIR` | Take a new snapshot of HadeethEnc.com into `content/hadith/` from its own Excel files (saved by hand from its downloads page into `DIR`) and its public API (topics, chains, references; about 5 minutes the first time, one request a second); needs Python 3 only. Review the change, then run the next one |
+| `pnpm content:hadith-numbers --cache DIR` | Check again which numbers in the references are right, by comparing the Hadith's words with the text under that number, and write `content/hadith/confirmed-numbers.json` |
 
 ## Layout
 
@@ -35,4 +37,4 @@ A free, non-commercial platform for Quran recitations and Dawah content. Arabic 
 - `src/components/`: primitives (`ui/`), Quran components (`quran/`), the player (`player/`)
 - `src/messages/`: UI text, one file per language with the same keys
 - `src/fonts/`: self-hosted fonts and their licenses (SIL Open Font License)
-- `content/`: Quran text (generated from `content/raw/`, never edited by hand), Surah metadata, credits; reciters and Dawah entries come later
+- `content/`: Quran text (generated from `content/raw/`, never edited by hand), Surah metadata, credits, the Hadiths (`hadith/`, a snapshot of HadeethEnc.com, never edited by hand); reciters and Dawah entries come later

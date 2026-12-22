@@ -16,7 +16,8 @@ export type SearchableSurah = {
 const ARABIC_MARKS = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
 const EASTERN_DIGITS = /[٠-٩۰-۹]/g;
 
-export function normalizeArabic(text: string): string {
+/** One spelling for matching: marks dropped, the letters that are written several ways made one. */
+export function foldArabic(text: string): string {
   return text
     .replace(ARABIC_MARKS, '')
     .replace(/[آأإٱ]/g, 'ا') // alef forms → bare alef
@@ -24,9 +25,13 @@ export function normalizeArabic(text: string): string {
     .replace(/ة/g, 'ه') // teh marbuta → heh
     .replace(/ؤ/g, 'و') // waw with hamza → waw
     .replace(/ئ/g, 'ي') // yeh with hamza → yeh
-    .replace(/^سوره\s*/, '') // a leading "سورة" (after the teh marbuta mapping)
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** A Surah's or a reciter's name for matching: folded, without a leading "سورة". */
+export function normalizeArabic(text: string): string {
+  return foldArabic(text).replace(/^سوره\s*/, '');
 }
 
 /**
