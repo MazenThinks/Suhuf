@@ -19,4 +19,6 @@ python youtube_channel_to_json.py "@amgad_samir" --lang ar -o "YouTubeChannelsJS
 - Run the same command again later to bring a channel up to date: it keeps the dates it has.
 - `pnpm content:dawah` lists the channels without a file here, each with its command. They keep what the site has of them.
 
-Everything else (partial files, adding a scholar, tagging book explanations): `docs/CONTENT_GUIDE.md`.
+Between two exports, `pnpm content:dawah-check` looks for new videos only, and notes what it found here, in `new-videos.log` (not in Git either).
+
+Everything else (partial files, the check on a schedule, adding a scholar, tagging book explanations): `docs/CONTENT_GUIDE.md`.

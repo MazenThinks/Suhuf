@@ -28,6 +28,7 @@ A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. 
 | `pnpm content:hadith --files DIR` | Take a new snapshot of HadeethEnc.com into `content/hadith/` from its own Excel files (saved by hand from its downloads page into `DIR`) and its public API (topics, chains, references; about 5 minutes the first time, one request a second); needs Python 3 only. Review the change, then run the next one |
 | `pnpm content:hadith-numbers --cache DIR` | Check again which numbers in the references are right, by comparing the Hadith's words with the text under that number, and write `content/hadith/confirmed-numbers.json` |
 | `pnpm content:dawah` | Bring the channel exports in `YouTubeChannelsJSONs/` (made with `youtube_channel_to_json.py`, not committed) into `content/dawah/catalog/`, which is. `pnpm build` starts with it too ([docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md)) |
+| `pnpm content:dawah-check` | Look for new videos: each channel's newest alone, written into `content/dawah/catalog/` to be read and committed. `--dry-run` writes nothing, `--every 2h` goes on looking; a scheduler can run it every hour or two. Uses `YOUTUBE_API_KEY` if it is set |
 | `pnpm content:dawah-feeds` | The way without an export: read the channels from YouTube, with `YOUTUBE_API_KEY` set everything they have, without it the latest 15 videos of each. Behind a proxy, set `NODE_USE_ENV_PROXY=1` |
 
 ## Layout

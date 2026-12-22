@@ -27,6 +27,7 @@
     "content:hadith": "python3 -I scripts/hadith-snapshot.py",
     "content:hadith-numbers": "python3 -I scripts/hadith-numbers.py",
     "content:dawah": "node scripts/dawah-import.mjs",
+    "content:dawah-check": "node scripts/dawah-check.mjs",
     "content:dawah-feeds": "node scripts/dawah-refresh.mjs"
   },
   "dependencies": {

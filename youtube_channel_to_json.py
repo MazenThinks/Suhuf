@@ -17,6 +17,9 @@ No API key needed. Only public information is collected.
 Dates are read from each video's own page, one page per video, so they take the longest.
 You can stop with Ctrl+C at any time. Run the same command again and it continues from the
 dates already in the JSON file. To skip dates, add --no-dates.
+
+Inside the Suhuf project, dates the site already knows (content/dawah/catalog/) are not read
+again either: `pnpm content:dawah-check` brings those of new videos.
 """
 
 import argparse
@@ -221,6 +224,8 @@ def video_type(entry):
 
 def scrape(youtube, text, include_saved=False, say=print):
     base = channel_base_url(text)
+    # From before the first page is read: what is published meanwhile is newer than this export
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     problems = []
     info = {}
 
@@ -369,7 +374,7 @@ def scrape(youtube, text, include_saved=False, say=print):
             "description": (info.get("description") or "").strip() or None,
             "total_videos": len(videos),
             "total_playlists": len(playlists),
-            "scraped_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "scraped_at": started,
         },
         "videos": list(videos.values()),
         "playlists": playlists,
@@ -400,6 +405,18 @@ def details_from_file(path):
     try:
         with open(path, encoding="utf-8") as file:
             return {e["id"]: (e["date"], e["type"]) for e in all_entries(json.load(file)) if e.get("date")}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def details_from_catalog(channel_id):
+    """Dates Suhuf's own catalog has, so that those videos' pages need not be opened."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "content", "dawah", "catalog", f"{channel_id}.json")
+    try:
+        with open(path, encoding="utf-8") as file:
+            return {v["id"]: (v["published"][:10], "short" if v.get("vertical") else None)
+                    for v in json.load(file)["videos"] if v.get("published")}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
 
@@ -470,7 +487,7 @@ def main():
         youtube = YouTube(args.delay, args.lang)
         data = scrape(youtube, channel, args.include_saved)
         path = args.output or default_filename(data["channel"])
-        details = details_from_file(path)
+        details = {**details_from_catalog(data["channel"]["id"]), **details_from_file(path)}
 
         def checkpoint():
             fill_details(data, details)

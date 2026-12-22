@@ -1,5 +1,6 @@
 // The way without an export (scripts/dawah-import.mjs is the usual one): reads the Dawah section's
-// channels from YouTube into content/dawah/catalog/, by hand only. Nothing runs it on a schedule.
+// channels from YouTube into content/dawah/catalog/, by hand only. For what is new, day by day,
+// scripts/dawah-check.mjs asks for far less.
 //
 //   pnpm content:dawah-feeds                      every channel and show in content/dawah/
 //   pnpm content:dawah-feeds --only UC…           one source
@@ -15,18 +16,16 @@
 // after the others.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import {
   CHANNEL_ID,
   looksBroken,
   mergeCatalog,
   PLAYLIST_ID,
-  parseFeed,
-  videoFromApi,
   worthWriting,
   writeCatalog,
 } from './dawah-catalog.mjs';
+import { youtube } from './dawah-youtube.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -50,37 +49,9 @@ const readCatalog = (id) => {
 /** No more than this from one source: 100 pages of the API (2 units each) and a file Git can diff. */
 const MAX_VIDEOS = 5000;
 
-let requests = 0;
-async function get(url, headers = {}) {
-  for (let attempt = 1; ; attempt++) {
-    if (requests++ > 0) await wait(150);
-    const problem = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) }).then(
-      async (response) => {
-        if (response.ok) return { body: await response.text() };
-        const { reason, message } =
-          (await response.json().catch(() => null))?.error?.errors?.[0] ?? {};
-        return {
-          // Busy or a passing fault: worth another try. A used-up quota or a bad key isn't.
-          again: response.status === 429 || response.status >= 500,
-          message: `HTTP ${response.status}${reason ? ` (${reason}: ${message})` : ''}`,
-        };
-      },
-      (error) => ({ again: true, message: error.cause?.message ?? error.message }),
-    );
-    if ('body' in problem) return problem.body;
-    if (!problem.again || attempt === 4)
-      throw new Error(`${new URL(url).pathname}: ${problem.message}`);
-    await wait(1000 * 2 ** attempt);
-  }
-}
-
-// The API. The key goes in a header, so that no address, log or error ever holds it.
-const api = async (path, params) =>
-  JSON.parse(
-    await get(`https://youtube.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`, {
-      'X-Goog-Api-Key': key,
-    }),
-  );
+// A long reading by hand: a 429 on the way is waited out.
+const reader = youtube({ key, insist: true });
+const { api, feed, videosById } = reader;
 
 async function allPages(path, params, limit = MAX_VIDEOS) {
   const items = [];
@@ -98,21 +69,6 @@ const idsIn = async (playlistId) =>
   (await allPages('playlistItems', { part: 'contentDetails', playlistId })).map(
     (item) => item.contentDetails.videoId,
   );
-
-async function videosById(ids) {
-  const videos = [];
-  for (let i = 0; i < ids.length; i += 50) {
-    const { items = [] } = await api('videos', {
-      part: 'snippet,contentDetails,status,player',
-      id: ids.slice(i, i + 50).join(','),
-      // With a height asked for, the API says how wide the player is: how a vertical video is told.
-      maxHeight: 720,
-      maxResults: 50,
-    });
-    videos.push(...items.flatMap((item) => videoFromApi(item) ?? []));
-  }
-  return videos;
-}
 
 async function fromApi(source) {
   if (source.type === 'playlist') {
@@ -149,11 +105,6 @@ async function fromApi(source) {
 }
 
 // The feeds.
-const feed = async (kind, id) =>
-  parseFeed(
-    await get(`https://www.youtube.com/feeds/videos.xml?${kind}_id=${encodeURIComponent(id)}`),
-  );
-
 const playlistFeeds = new Map();
 const playlistFeed = (id) => {
   const known =
@@ -244,6 +195,6 @@ for (const id of new Set(shows.flatMap((show) => show.playlists))) {
 }
 
 console.log(
-  `${key ? 'YouTube Data API' : 'YouTube feeds (no key: the latest 15 of each)'}: ${requests} requests`,
+  `${key ? 'YouTube Data API' : 'YouTube feeds (no key: the latest 15 of each)'}: ${reader.requests()} requests`,
 );
 if (failed.length > 0) process.exitCode = 1;

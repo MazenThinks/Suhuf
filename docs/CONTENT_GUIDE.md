@@ -14,7 +14,7 @@ What you choose is *who* is on Suhuf: every video in the export of a channel you
 
 ## Bring in a channel's videos
 
-The channels' videos, playlists and lengths come from files you make on your computer and drop into `YouTubeChannelsJSONs/`. Nothing is read from YouTube by itself, on a schedule or during a build.
+The channels' videos, playlists and lengths come from files you make on your computer and drop into `YouTubeChannelsJSONs/`. The site and its build never ask YouTube for anything. Between two exports, a light check on your computer finds the new videos ([New videos](#new-videos), below).
 
 1. Once: install [Python](https://www.python.org/downloads/), then `pip install -U yt-dlp`.
 2. From the project's folder, one command a channel (the quotes matter in PowerShell):
@@ -34,7 +34,7 @@ The channels' videos, playlists and lengths come from files you make on your com
 4. Commit `content/dawah/catalog/` and push. (`pnpm build` does step 3 too, so a build on your computer always has what you dropped in.)
 
 - **`--lang ar`**: without it YouTube may give the titles translated into English. If three or more known Arabic titles come back that way, the file is refused and the channel keeps what it had.
-- **Up to date again:** run the same command over the same file. The dates already in it are kept, so it takes a fraction of the first time. Nobody is told of new videos until you do this.
+- **Up to date again:** run the same command over the same file. The dates already in it, and those the check for new videos brought, aren't read again, so it takes a fraction of the first time.
 - **Dates take the longest** (one page a video). Stop with Ctrl+C whenever you like; the next run goes on from there. `--no-dates` leaves them out.
 - **An export made before 2026-12-22** has no video lengths: the script didn't write them. Run it once more over the same file.
 - The file's name is free; the channel is known by its id inside. With two files of one channel the newest counts.
@@ -130,13 +130,51 @@ In `videos.json`, by its id (after `v=` in its address): `{ "hidden": true }`, `
 
 ## New videos
 
-They come when you export a channel again (above). Suhuf no longer looks by itself: the workflow that read the channels every six hours was removed on 2026-12-22, when the exports took its place.
+One small question a channel, "what is your newest?", and nothing more of it:
 
-Suhuf has no server, so it can't send anyone a notification. Visitors get a mark on "Dawah" in the menu, a feed for a feed reader (`/feeds/dawah.xml`, and one for each scholar), and YouTube's own bell; the page says that videos are added by hand. "New" is what an export brought that was published since a week before the last reading; a channel's older videos, found late, aren't marked.
+```bash
+pnpm content:dawah-check
+```
+
+It names each new video with its link, writes it into `content/dawah/catalog/`, and leaves the rest as it was: lengths, playlists, your tags. Look through the change, commit `content/dawah/catalog/` and push: until then nobody sees it. It takes under a minute for the nine channels.
+
+- `--dry-run` only says what is new.
+- `--every 2h` goes on looking every two hours until you press Ctrl+C or close the window (`1h` to `24h`).
+- **On a schedule, on Windows:** once, in a terminal, with your own folder in it (one without spaces in its path):
+
+  ```bash
+  schtasks /Create /SC HOURLY /MO 2 /TN "Suhuf new videos" /TR "cmd /c cd /d C:\Projects\Suhuf && pnpm content:dawah-check"
+  ```
+
+  It runs while you are signed in. `schtasks /Delete /TN "Suhuf new videos"` ends it. (Written from Microsoft's documentation, not tried on Windows yet.)
+- **On a Mac or Linux:** a line in `crontab -e`, such as `17 */2 * * * cd ~/Suhuf && pnpm content:dawah-check`.
+- **What it found while nobody watched** is in `YouTubeChannelsJSONs/new-videos.log`, which isn't in Git. The changes wait in `content/dawah/catalog/` until you commit them.
+- **What it doesn't see:** a new playlist, a video's place in one, a deleted video, and (without a key) lengths. The next export brings them. A series gathered by `titles` takes its new lessons in at once.
+- **A premiere** may be listed before it begins; its page then shows YouTube's own countdown. With a key, only once it is out.
+
+**Its limits, and what it does about them**
+
+| | Without a key: the channel's public feed | With a key: the YouTube Data API |
+|---|---|---|
+| Each look | 1 request a channel, about 2 KB: its latest 15 | 1 unit a channel: its latest 50, and 1 more where some are new, for their lengths |
+| A day at every 2 hours, nine channels | 108 requests | about 110 of the 10,000 free units |
+| Allowed | YouTube gives the feeds but publishes no limit for them, and its [robots.txt](https://www.youtube.com/robots.txt) closes them to automated readers | yes |
+| Known trouble | by [users' reports](https://discuss.ai.google.dev/t/youtube-rss-feed-endpoint-returns-404-errors/113379), "not found" for hours at a time for channels that are there | the day's units used up; they come back at midnight, Pacific time |
+
+- Five seconds between channels, never two at a time. YouTube renews a feed every 15 minutes, so looking more often than hourly finds little: `--every` refuses less than an hour.
+- A channel that doesn't answer is tried once more after ten seconds, then named and left as it is. After three in a row the look ends: it is the connection, or YouTube.
+- If YouTube says it is too many (429, 403, or the units are used up), everything stops at once and nothing is asked for an hour, then two, four, up to a day, or for as long as YouTube says. The next runs keep to that too, scheduled ones included, and begin with the channel that was refused.
+- If none of a channel's latest was known (more than 15 new ones since the last look), it says so: there may be more. Export that channel. Until then its page says that not every video is here.
+
+**I recommend the key** for a check that runs by itself: YouTube allows it, and lengths come at once. How to get one is at the end of the next section; the check uses it as soon as `YOUTUBE_API_KEY` is set.
+
+**With the exports.** The two can run in any order. An export in the folder is brought in again by every build; what a later look found stays all the same.
+
+Suhuf has no server, so it can't send anyone a notification. Visitors get a mark on "Dawah" in the menu, a feed for a feed reader (`/feeds/dawah.xml`, and one for each scholar), and YouTube's own bell; the page says that videos are added by hand. "New" is what came with a look or an export and was published since a week before the reading before it; a channel's older videos, found late, aren't marked.
 
 ## Without an export
 
-`pnpm content:dawah-feeds` reads the channels from YouTube directly into the same catalogs, by hand, whenever you want:
+`pnpm content:dawah-feeds` reads the channels from YouTube directly into the same catalogs, by hand. With a key it takes an export's place; it is a long reading, not one for every two hours:
 
 | | Without a key (YouTube's public feeds) | With a key (YouTube Data API) |
 |---|---|---|
@@ -146,7 +184,7 @@ Suhuf has no server, so it can't send anyone a notification. Visitors get a mark
 | A video deleted on YouTube | stays until you hide it, or a whole export comes | goes |
 | Daily limit | none published | 10,000 units; two large channels take a few hundred a run |
 
-The key is free: in the [Google Cloud console](https://console.cloud.google.com/), a project, *APIs & Services*, enable **YouTube Data API v3**, *Credentials*, *Create API key*, and restrict the key to that API. No card is needed. Set it as the environment variable `YOUTUBE_API_KEY` before the command; never put it in a file that is committed, or in a message. What the API gave may be kept 30 days without being read again (YouTube's rule): `pnpm build` warns from the 25th day.
+The key is free: in the [Google Cloud console](https://console.cloud.google.com/), a project, *APIs & Services*, enable **YouTube Data API v3**, *Credentials*, *Create API key*, and restrict the key to that API. No card is needed. Set it as the environment variable `YOUTUBE_API_KEY` (on Windows once: `setx YOUTUBE_API_KEY "the key"`, then open a new terminal); never put it in a file that is committed, or in a message. What the API gave may be kept 30 days without being read again (YouTube's rule): `pnpm build` warns from the 25th day, and `pnpm content:dawah-feeds` reads it all again; the light check doesn't, since it asks for the newest alone.
 
 ## The site's address
 

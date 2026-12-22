@@ -1,5 +1,5 @@
-// The Dawah catalogs' logic, without network or files (scripts/dawah-import.mjs and
-// scripts/dawah-refresh.mjs have those; tests/dawah.test.ts tests this). A catalog is what YouTube
+// The Dawah catalogs' logic, without network or files (scripts/dawah-import.mjs, dawah-check.mjs and
+// dawah-refresh.mjs have those; tests/dawah.test.ts tests this). A catalog is what YouTube
 // says about one source, a channel or a playlist: its videos and its playlists, titles unchanged.
 // What the owner says about them (what a playlist is, what stays hidden, who takes part) is
 // elsewhere, in content/dawah/*.json, and nothing here touches it.
@@ -89,6 +89,9 @@ const newestFirst = (a, b) => {
   return first < second ? 1 : first > second ? -1 : 0;
 };
 
+/** A feed's entries, at most. Asked for its newest alone, a channel gives at least these. */
+const LATEST = 15;
+
 /** A moment as the catalogs write it. */
 export const stampOf = (time) => new Date(time).toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -101,21 +104,26 @@ const publishedOf = (known, next) =>
 /**
  * What a source's catalog becomes. `fetched.via`: 'export' (a file from YouTubeChannelsJSONs/),
  * 'api' or 'feed'. `fetched.complete`: it is all of the source, so what is gone from YouTube goes
- * from here; otherwise (the feeds; an export that stopped halfway) what is known stays and the rest
- * is added. A new upload gets `added`, the moment it came, which is what "new" on the site is
- * measured by. The videos of a source read for the first time don't, nor do old ones found late
- * (`older`: an export has them all, where the feeds gave the latest 15), nor those without a date.
+ * from here; otherwise (the newest alone, by the feeds or the API; an export that stopped halfway)
+ * what is known stays and the rest is added. A new upload gets `added`, the moment it came, which
+ * is what "new" on the site is measured by. The videos of a source read for the first time don't,
+ * nor do old ones found late (`older`: an export has them all, where the feeds gave the latest 15),
+ * nor those without a date.
  */
 export function mergeCatalog(previous, fetched, now) {
   const before = new Map((previous?.videos ?? []).map((video) => [video.id, video]));
   const stamp = stampOf(now);
   const day = stamp.slice(0, 10);
-  // An export made before the latest videos were last read: it adds what was missing, and what is
-  // known since stands.
-  const late = day < (previous?.checked ?? '');
+  // An export made before the newest videos were last read (`latest`: when, and how far back): of
+  // those, what is known since stands, however often the same export is brought in again. For the
+  // rest, the export is right.
+  const { latest } = previous ?? {};
+  const late = latest ? stamp < latest.read : day < (previous?.checked ?? '');
+  const stands = (video) => late && (video.published ?? '') >= (latest?.since ?? '');
   const videos = new Map();
   for (const video of before.values())
-    if (!fetched.complete || late || (video.published ?? '') > stamp) videos.set(video.id, video);
+    if (!fetched.complete || stands(video) || (video.published ?? '') > stamp)
+      videos.set(video.id, video);
   const added = [];
   const older = [];
   const retitled = [];
@@ -126,11 +134,12 @@ export function mergeCatalog(previous, fetched, now) {
     Date.parse(published) > Date.parse(previous.checked) - LATE_DAYS * DAY;
   for (const video of fetched.videos) {
     const known = before.get(video.id);
-    // Only the API says everything about a video: from the others, what they leave out is kept.
+    // Only the API, asked for everything, says all there is of a video: from the others, what they
+    // leave out (a length, that it doesn't play elsewhere) is kept.
     const next = {
-      ...(fetched.via !== 'api' && known),
+      ...(!(fetched.via === 'api' && fetched.complete) && known),
       ...video,
-      ...(late && known && { title: known.title }),
+      ...(known && stands(known) && { title: known.title }),
       published: publishedOf(known, video),
     };
     delete next.added;
@@ -146,7 +155,7 @@ export function mergeCatalog(previous, fetched, now) {
   const removed = [...before.values()].filter((video) => !videos.has(video.id));
 
   const listsBefore = new Map((previous?.playlists ?? []).map((list) => [list.id, list]));
-  const lists = new Map(fetched.complete ? [] : listsBefore);
+  const lists = new Map(fetched.complete && !late ? [] : listsBefore);
   for (const list of fetched.playlists) {
     // A feed has a playlist's latest 15; an export or the API, all of it, in its order.
     const known = listsBefore.get(list.id)?.videos ?? [];
@@ -163,9 +172,21 @@ export function mergeCatalog(previous, fetched, now) {
   }
   const newLists = [...lists.values()].filter((list) => !listsBefore.has(list.id));
 
-  const complete = fetched.complete ? day : previous?.complete;
-  // The API's rule holds for as long as anything it gave is kept (MAX_AGE_DAYS).
-  const api = fetched.via === 'api' ? day : previous?.api;
+  // The newest alone were read. If none of them was known, there may be more between them and the
+  // rest than YouTube gave: until all of it is read again, it isn't known to be whole.
+  const newest = !fetched.complete && fetched.via !== 'export';
+  const gap =
+    newest &&
+    before.size > 0 &&
+    fetched.videos.length >= LATEST &&
+    !fetched.videos.some((video) => before.has(video.id));
+  const complete = fetched.complete ? day : gap ? null : previous?.complete;
+  const readTo = newest
+    ? { read: stamp, since: fetched.videos.map((v) => v.published ?? '').sort()[0] ?? stamp }
+    : late && latest;
+  // The API's rule holds for as long as anything it gave is kept (MAX_AGE_DAYS): asked for the
+  // newest alone, the rest is as old as it was.
+  const api = fetched.via === 'api' && (fetched.complete || !previous?.api) ? day : previous?.api;
   const exported = fetched.via === 'export' ? stamp : previous?.exported;
   const catalog = {
     source: { ...fetched.source, title: fetched.source.title || previous?.source.title || '' },
@@ -176,10 +197,12 @@ export function mergeCatalog(previous, fetched, now) {
     ...(complete && { complete }),
     ...(api && { api }),
     ...(exported && { exported }),
+    // The last time its newest videos alone were read, and the oldest of those.
+    ...(readTo && { latest: readTo }),
     videos: [...videos.values()].sort(newestFirst),
     playlists: [...lists.values()],
   };
-  return { catalog, first: !previous, added, older, removed, retitled, newLists };
+  return { catalog, first: !previous, added, older, removed, retitled, newLists, gap };
 }
 
 /**
@@ -189,9 +212,12 @@ export function mergeCatalog(previous, fetched, now) {
  */
 export function worthWriting(previous, next) {
   if (!previous) return true;
-  const content = ({ $comment, via, checked, complete, api, ...rest }) => JSON.stringify(rest);
+  const content = ({ $comment, via, checked, complete, api, latest, ...rest }) =>
+    JSON.stringify(rest);
   if (content(previous) !== content(next)) return true;
-  return ageInDays(previous.api ?? previous.checked, Date.parse(next.checked)) >= RECHECK_DAYS;
+  // Another date for the API's data only where all of it was asked for again.
+  const since = next.api === previous.api ? previous.checked : (previous.api ?? previous.checked);
+  return ageInDays(since, Date.parse(next.checked)) >= RECHECK_DAYS;
 }
 
 /** A sudden loss is more likely a fault on the way than a scholar emptying a channel. */
@@ -206,7 +232,7 @@ export function writeCatalog({ videos, playlists, ...head }) {
       : `[\n${items.map((i) => `    ${JSON.stringify(i)}`).join(',\n')}\n  ]`;
   const fields = Object.entries({
     $comment:
-      "From YouTube, by pnpm content:dawah (the channel's export) or pnpm content:dawah-feeds; `via` says which was last. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
+      "From YouTube, by pnpm content:dawah (the channel's export), pnpm content:dawah-check (its newest videos) or pnpm content:dawah-feeds; `via` says how it was last read. Do not edit by hand: what you say about a video or a playlist goes in videos.json and playlists.json.",
     ...head,
   }).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
   return `{\n${[...fields, `  "videos": ${lines(videos)}`, `  "playlists": ${lines(playlists)}`].join(',\n')}\n}\n`;
