@@ -1,21 +1,11 @@
-import photoSources from '@content/reciter-photo-sources.json';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { requireLocale } from '@/i18n/locale';
 import type { Locale } from '@/i18n/routing';
 import { type Credit, credits } from '@/lib/credits';
-import { getReciter } from '@/lib/reciter-library';
 import { translationLanguages, translations } from '@/lib/translations';
 
 type Params = Promise<{ locale: string }>;
-
-type PhotoSource = {
-  reciter: string;
-  page: string;
-  author: string;
-  authorUrl?: string;
-  license: { name: string; url: string | null };
-};
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const locale = requireLocale((await params).locale);
@@ -83,8 +73,6 @@ export default async function AboutPage({ params }: { params: Params }) {
         <CreditList items={credits.typefaces} locale={locale} />
       </section>
 
-      <PhotoCredits locale={locale} />
-
       <section aria-labelledby="translations" className="mt-12">
         <h2 id="translations" className="text-lg font-semibold">
           {t('translationsTitle')}
@@ -117,71 +105,5 @@ export default async function AboutPage({ params }: { params: Params }) {
         <p className="mt-2 text-ink-muted">{t('privacy')}</p>
       </section>
     </main>
-  );
-}
-
-/**
- * Who took each reciter's photo, and under which licence (content/reciter-photo-sources.json; the
- * owner's seventeenth pass): CC BY and CC BY-SA require it, and it is owed to the others too.
- */
-async function PhotoCredits({ locale }: { locale: Locale }) {
-  const t = await getTranslations('About');
-  const photos = (photoSources.photos as PhotoSource[])
-    .map((photo) => ({ photo, reciter: getReciter(photo.reciter) }))
-    .filter((entry) => entry.reciter !== null)
-    .sort(
-      (a, b) =>
-        (locale === 'ar' ? a.reciter?.ar : a.reciter?.en)?.localeCompare(
-          (locale === 'ar' ? b.reciter?.ar : b.reciter?.en) ?? '',
-          locale,
-        ) ?? 0,
-    );
-  if (photos.length === 0) return null;
-  return (
-    <section aria-labelledby="photos" className="mt-12">
-      <h2 id="photos" className="text-lg font-semibold">
-        {t('photosTitle')}
-      </h2>
-      <p className="mt-2 text-ink-muted">{t('photosIntro')}</p>
-      <ul className="mt-4 divide-y divide-rule border-y border-rule">
-        {photos.map(({ photo, reciter }) => (
-          <li key={photo.reciter} className="py-3">
-            <p className="font-semibold">
-              {locale === 'ar' ? reciter?.ar : <bdi lang="en">{reciter?.en}</bdi>}
-            </p>
-            <p className="mt-1 text-sm text-ink-muted">
-              {t('photoBy')}{' '}
-              {photo.authorUrl ? (
-                <a
-                  href={photo.authorUrl}
-                  dir="auto"
-                  className="text-accent underline underline-offset-4"
-                >
-                  {photo.author}
-                </a>
-              ) : (
-                <bdi>{photo.author}</bdi>
-              )}
-              {' · '}
-              {photo.license.url ? (
-                <a
-                  href={photo.license.url}
-                  lang="en"
-                  className="text-accent underline underline-offset-4"
-                >
-                  {photo.license.name}
-                </a>
-              ) : (
-                <span lang="en">{photo.license.name}</span>
-              )}
-              {' · '}
-              <a href={photo.page} className="text-accent underline underline-offset-4">
-                {t('photoFile')}
-              </a>
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

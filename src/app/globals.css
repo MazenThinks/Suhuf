@@ -855,6 +855,47 @@ html[data-quran-font='amiri'] {
   font-size: max(0.875rem, var(--text-translation) * var(--focus-fit, 1));
 }
 /*
+ * One Ayah's frame, locked to the window (the owner's thirteenth and eighteenth passes;
+ * mushaf-reader.tsx measures it and sets data-focus-locked where the window holds it whole): the
+ * note above the view and the view are pinned where they stand, as the header and the notch
+ * already are, so however the page is scrolled nothing around the Ayah moves. What comes after
+ * them, the credits and the site's footer, rises over the frame as a sheet. To stay pinned that
+ * far they need their container (<main>'s content, not its padding) to reach the page's end, so it
+ * is made longer below the credits by as much as the workspace gives back, and what runs under the
+ * footer is clipped: the page is exactly as long as it was.
+ */
+[data-focus-locked] {
+  --focus-overrun: 40rem;
+  [data-focus-frame] {
+    position: sticky;
+  }
+  /* clip, not hidden: no scroll container, so what is sticky inside still sticks to the window. */
+  body > div:has(> [data-workspace]) {
+    overflow-y: clip;
+  }
+  [data-workspace] {
+    margin-bottom: calc(-1 * var(--focus-overrun));
+  }
+  [data-reader-credits] {
+    position: relative;
+    z-index: 10;
+    /* Its own box reaches the footer (<main>'s padding, pb-8, now lies past it): a press there is
+       never one on a button beneath. */
+    padding-bottom: 2rem;
+    margin-bottom: calc(var(--focus-overrun) - 2rem);
+    background: var(--paper);
+    /* Painted to the window's edges, the Ayah's area being wider than the column. */
+    box-shadow: 0 0 0 100vmax var(--paper);
+    clip-path: inset(0 -100vmax);
+  }
+  /* Over the Surahs' column too (z-30), which stays with the frame; under the player (z-40). */
+  body > footer {
+    position: relative;
+    z-index: 31;
+    background: var(--paper);
+  }
+}
+/*
  * An Ayah that doesn't fit even at the smallest sizes (the longest, with a long translation, or on
  * a phone) scrolls in its area with no scrollbar drawn: the area fades into the paper at an end
  * with more beyond it, over 2.5rem (two sticky veils, which take no room and leave the area's
@@ -1068,16 +1109,17 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
    * The room the docked player takes at the bottom of the window (components/player): its row's
    * height and gap (--player-row, measured) below 900px, where it floats along the bottom; none from
    * 900px, where it floats along the end edge (the owner's thirteenth pass). The page's end can
-   * still scroll clear of it.
+   * still scroll clear of it. One Ayah keeps it from the first frame, before the player's code has
+   * loaded, so its buttons don't move up when the bar arrives (it waits on every reading page).
    */
-  :root:has([data-player-docked]) {
+  :root:has([data-player-docked], [data-focus-view]) {
     --player-height: var(--player-row, 4.5rem);
   }
   body:has([data-player-docked]) {
     padding-bottom: 5rem;
   }
   @media (width >= 56.25rem) {
-    :root:has([data-player-docked]) {
+    :root:has([data-player-docked], [data-focus-view]) {
       --player-height: 0px;
     }
     body:has([data-player-docked]) {

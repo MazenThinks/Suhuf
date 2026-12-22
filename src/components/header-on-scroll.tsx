@@ -35,7 +35,7 @@ export function headerForJump(target: Element) {
  * owner's eleventh pass): on a reading page the toolbar then sits alone at the top, not under a
  * second bar. It only marks <html> (data-header-hidden); globals.css slides the header away and
  * lets what sticks below it (the reader's toolbar, the Surahs column) move up to the top. Near the
- * top of the page, or with keyboard focus inside it, the header shows.
+ * top of the page, with keyboard focus inside it, or in One Ayah's locked frame, the header shows.
  */
 export function HeaderOnScroll() {
   useEffect(() => {
@@ -49,7 +49,7 @@ export function HeaderOnScroll() {
       const y = Math.max(0, window.scrollY);
       const delta = y - last;
       last = y;
-      if (y < TOP_ZONE) {
+      if (y < TOP_ZONE || document.documentElement.dataset.focusLocked !== undefined) {
         travel = 0;
         return show(true);
       }

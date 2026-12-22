@@ -1,121 +1,132 @@
 """
-Reciters' photos (the owner's seventeenth pass): writes public/reciter-photos/<code>.webp and
-<code>-160.webp, and content/reciter-photos.json, from content/reciter-photo-sources.json.
+Reciters' photos, from the owner's own files (the owner's eighteenth pass): reads
+assets/reciter-photos/<reciter code>.jpg (or .jpeg, .png, .webp), and writes what the site serves,
+public/reciter-photos/<code>.webp and <code>-160.webp, and content/reciter-photos.json, which
+lib/reciter-photos.ts reads. It makes no network request. The originals are never served.
 
-Each photo is a freely licensed file on Wikimedia Commons, the one the reciter's Wikidata item
-names as their image (P18), chosen and checked by hand: its licence (CC0, CC BY, CC BY-SA or
-public domain), its photographer, its size, and that it shows the reciter. The sources file keeps,
-for each, the file, its original's SHA-256, its author and licence, and the square crop (in the
-original's pixels) that frames the face. The script downloads each original (or reads it from the
-cache folder), refuses one with another SHA-256, crops the square, and resizes it, with Lanczos,
-to 640 pixels (or the crop's own size, if smaller: never enlarged; a crop under 320 pixels is
-refused as too coarse) and to 160 pixels, written as WebP without the original's metadata.
-Wikimedia asks automated clients not to fetch many originals at once: the script waits between
-downloads and retries patiently when it is asked to slow down (HTTP 429). A crop and a resize are
-an adaptation: the About page says so, under the original's own licence (CC BY-SA's share-alike
-included).
+Each photo is cropped to a square: as wide as its shorter side, centred, and near the top of a tall
+one, where a portrait has its face; assets/reciter-photos/crops.json can name another square for a
+reciter, {"<code>": [left, top, side]}, in the photo's own pixels. The square is resized, with
+Lanczos, to 640 pixels (or its own size, if smaller: never enlarged) and to 160 pixels, and written
+as WebP without the original's metadata. A square under 320 pixels is too coarse and is left out;
+so is a file whose name is no reciter's. Every file left out is named at the end, and the script
+then exits with 1: that reciter keeps the monogram.
 
 It needs Pillow (pip install pillow) and is run by hand, not by the build:
 
-    python3 -I scripts/reciter-photos.py [cache folder]
+    python3 -I scripts/reciter-photos.py          import every photo in the folder
+    python3 -I scripts/reciter-photos.py --list   rewrite the folder's list of file names
 
-The cache folder (by default node_modules/.cache/reciter-photos) keeps the originals between runs.
-content/reciter-photos.json, read by the site (lib/reciter-photos.ts), holds for each reciter
-the large file's size, and the first characters of its SHA-256, which the site puts in the photo's
-address so a replaced photo is fetched anew; tests/reciter-photos.test.ts checks the files against
-it and every photo against its source.
+The manifest holds, for each reciter, the large file's size, where the face is, and the first
+characters of its SHA-256, which the site puts in the photo's address so a replaced photo is
+fetched anew; tests/reciter-photos.test.ts checks the files against it.
 """
 
 import hashlib
 import io
 import json
+import re
 import sys
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageOps
-
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = ROOT / "content" / "reciter-photo-sources.json"
+FOLDER = ROOT / "assets" / "reciter-photos"
+README = FOLDER / "README.md"
+CROPS = FOLDER / "crops.json"
+CATALOG = ROOT / "content" / "reciters.json"
 OUT = ROOT / "public" / "reciter-photos"
 MANIFEST = ROOT / "content" / "reciter-photos.json"
+TYPES = {".jpg", ".jpeg", ".png", ".webp"}
 LARGE, SMALL, FLOOR = 640, 160, 320
-USER_AGENT = "SuhufReciterPhotos/1.0 (non-commercial Quran website build script; https://github.com/MazenThinks/Suhuf)"
+FOCUS = "50% 35%"
+LIST = re.compile(r"(<!-- list:start -->\n).*?(<!-- list:end -->)", re.S)
 
 
-def original(entry: dict, cache: Path) -> bytes:
-    name = hashlib.sha256(entry["original"].encode()).hexdigest()[:16] + Path(entry["original"]).suffix
-    path = cache / name
-    if path.exists():
-        data = path.read_bytes()
+def reciters() -> dict[str, dict]:
+    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    return {entry["reciter"]["code"]: entry["reciter"] for entry in catalog["recitations"]}
+
+
+def write_list() -> None:
+    rows = [
+        f"| `{code}.jpg` | {reciter['en']} | {reciter['ar']} |\n"
+        for code, reciter in sorted(reciters().items())
+    ]
+    table = "| File | Name | الاسم |\n|---|---|---|\n" + "".join(rows)
+    text = README.read_text(encoding="utf-8")
+    README.write_text(LIST.sub(lambda m: m[1] + table + m[2], text), encoding="utf-8")
+    print(f"{len(rows)} names in {README.relative_to(ROOT)}")
+
+
+def square(width: int, height: int, crop: list[int] | None) -> tuple[int, int, int]:
+    if crop:
+        left, top, side = crop
+        if min(left, top) < 0 or side <= 0 or left + side > width or top + side > height:
+            raise ValueError(f"its crop {crop} is outside the {width}×{height} photo")
     else:
-        request = urllib.request.Request(entry["original"], headers={"User-Agent": USER_AGENT})
-        for attempt in range(30):
-            try:
-                with urllib.request.urlopen(request, timeout=60) as response:
-                    data = response.read()
-                break
-            except urllib.error.HTTPError as error:
-                if error.code != 429 or attempt == 29:
-                    raise
-                time.sleep(60)
-        path.write_bytes(data)
-        time.sleep(5)
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != entry["sha256"]:
-        sys.exit(f"{entry['reciter']}: {entry['original']} has SHA-256 {digest}, not {entry['sha256']}")
-    return data
+        side = min(width, height)
+        left, top = (width - side) // 2, (height - side) // 10
+    if side < FLOOR:
+        raise ValueError(f"its square is {side}px, under {FLOOR}px")
+    return left, top, side
 
 
-def main() -> None:
-    cache = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "node_modules" / ".cache" / "reciter-photos"
-    cache.mkdir(parents=True, exist_ok=True)
-    OUT.mkdir(parents=True, exist_ok=True)
-    sources = json.loads(SOURCES.read_text(encoding="utf-8"))
+def import_photos() -> None:
+    from PIL import Image, ImageOps
+
+    known = reciters()
+    crops = json.loads(CROPS.read_text(encoding="utf-8")) if CROPS.exists() else {}
     manifest: dict[str, dict] = {}
-    written: set[str] = set()
-    for entry in sources["photos"]:
-        code = entry["reciter"]
-        image = Image.open(io.BytesIO(original(entry, cache)))
-        image = ImageOps.exif_transpose(image).convert("RGB")
-        left, top, side = entry["crop"]
-        if left < 0 or top < 0 or left + side > image.width or top + side > image.height:
-            sys.exit(f"{code}: the crop {entry['crop']} is outside the {image.width}×{image.height} photo")
-        if side < FLOOR:
-            sys.exit(f"{code}: the crop is {side}px, under {FLOOR}px")
-        square = image.crop((left, top, left + side, top + side))
+    outputs: dict[str, bytes] = {}
+    left_out: list[str] = [f"crops.json: no reciter has the code {c}" for c in crops if c not in known]
+    for path in sorted(FOLDER.iterdir()):
+        if path.name in {README.name, CROPS.name} or path.name.startswith("."):
+            continue
+        code = path.stem.lower()
+        try:
+            if path.suffix.lower() not in TYPES:
+                raise ValueError(f"not one of {', '.join(sorted(TYPES))}")
+            if code not in known:
+                raise ValueError("no reciter has this name (see the list in README.md)")
+            if code in manifest:
+                raise ValueError(f"a second photo of {code}")
+            with Image.open(path, formats=["JPEG", "PNG", "WEBP"]) as original:
+                image = ImageOps.exif_transpose(original).convert("RGBA")
+            # Transparent parts on white, as a photo on paper.
+            image = Image.alpha_composite(Image.new("RGBA", image.size, "white"), image).convert("RGB")
+            left, top, side = square(image.width, image.height, crops.get(code))
+        except (ValueError, OSError, Image.DecompressionBombError) as problem:
+            left_out.append(f"{path.name}: {problem}")
+            continue
+        face = image.crop((left, top, left + side, top + side))
         large = min(LARGE, side)
-        version = ""
         for size, name, quality in ((large, f"{code}.webp", 80), (SMALL, f"{code}-160.webp", 82)):
             buffer = io.BytesIO()
-            square.resize((size, size), Image.Resampling.LANCZOS).save(
+            face.resize((size, size), Image.Resampling.LANCZOS).save(
                 buffer, "WEBP", quality=quality, method=6
             )
-            (OUT / name).write_bytes(buffer.getvalue())
-            written.add(name)
-            if size == large:
-                version = hashlib.sha256(buffer.getvalue()).hexdigest()[:8]
-        manifest[code] = {"focus": entry["focus"], "size": large, "v": version}
-        print(f"{code}: {image.width}×{image.height}, crop {side}px")
+            outputs[name] = buffer.getvalue()
+        version = hashlib.sha256(outputs[f"{code}.webp"]).hexdigest()[:8]
+        manifest[code] = {"focus": FOCUS, "size": large, "v": version}
+        print(f"{code}: {image.width}×{image.height}, square {side}px")
+
+    OUT.mkdir(parents=True, exist_ok=True)
     for stale in OUT.glob("*.webp"):
-        if stale.name not in written:
+        if stale.name not in outputs:
             stale.unlink()
+    for name, data in outputs.items():
+        (OUT / name).write_bytes(data)
+    if not outputs and not any(OUT.iterdir()):
+        OUT.rmdir()
+    comment = "Generated by scripts/reciter-photos.py from assets/reciter-photos/. Do not edit by hand."
     MANIFEST.write_text(
-        json.dumps(
-            {
-                "$comment": "Generated by scripts/reciter-photos.py from content/reciter-photo-sources.json. Do not edit by hand.",
-                "photos": dict(sorted(manifest.items())),
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-        + "\n",
+        json.dumps({"$comment": comment, "photos": manifest}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    print(f"{len(manifest)} photos")
+    print(f"{len(manifest)} photos of {len(known)} reciters")
+    if left_out:
+        sys.exit("Left out:\n" + "\n".join(f"  {line}" for line in left_out))
 
 
 if __name__ == "__main__":
-    main()
+    write_list() if sys.argv[1:] == ["--list"] else import_photos()

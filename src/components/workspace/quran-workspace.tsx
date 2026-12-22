@@ -95,7 +95,10 @@ export function QuranWorkspace({ children }: { children: ReactNode }) {
     // Full width at every size. In the Mushaf from 1440px the two outer tracks are equal and always
     // there (2026-12-18), so the text stays centered in the window and never moves when the Surahs
     // open or close; the panel, kept open, stands in the first.
-    <div className={cx('w-full', mushaf && 'xl:grid xl:grid-cols-[23rem_minmax(0,1fr)_23rem]')}>
+    <div
+      data-workspace
+      className={cx('w-full', mushaf && 'xl:grid xl:grid-cols-[23rem_minmax(0,1fr)_23rem]')}
+    >
       {surah !== null && (
         <SurahsDock surah={surah} title={t('surahsTitle')} hideLabel={t('hideSurahs')} />
       )}
