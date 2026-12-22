@@ -10,12 +10,22 @@ import {
   type DawahCatalog,
   type DawahList,
   type DawahUpdates,
+  FEED_POSTS,
+  isShort,
   LIST_KINDS,
   type ListEntry,
   type ListKind,
   listEntry,
+  listHref,
   listsByVideo,
+  newestPiece,
+  type PackedCatalog,
+  PROFILE_ROWS,
+  type ProfileTab,
+  packCatalog,
   type Scholar,
+  type SourceChannel,
+  scholarHref,
   type Titled,
   VIDEO_TYPES,
   type Video,
@@ -162,6 +172,7 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
   };
 
   const found = new Map<string, SourceCatalog['videos'][number]>();
+  const on = new Map<string, string>();
   const playlists = new Map<
     string,
     { title: string; videos: string[]; owners: string[]; channel: string }
@@ -186,6 +197,7 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
       const known = found.get(video.id);
       found.set(video.id, { ...known, ...video, ...(known?.added && { added: known.added }) });
       credit(video.id, all);
+      if (source.type === 'channel' && !on.has(video.id)) on.set(video.id, source.id);
     }
     for (const list of lists) playlists.set(list.id, { ...list, owners: all, channel: source.id });
   }
@@ -299,11 +311,25 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
       vertical: video.vertical ?? false,
       embeds: video.embeds ?? true,
       scholars: inOrder(people.get(video.id) ?? []),
+      channel: on.get(video.id) ?? null,
       kind: said?.kind ?? null,
     };
   });
 
+  // One channel may be several scholars', or a show's with several hosts.
+  const channels = new Map<string, SourceChannel>();
+  for (const { channels: own, ids } of [
+    ...content.scholars.map((s) => ({ channels: s.channels, ids: [s.id] })),
+    ...content.shows.map((s) => ({ channels: s.channels, ids: s.hosts })),
+  ])
+    for (const each of own)
+      channels.set(each.id, {
+        ...channel(each),
+        scholars: inOrder([...(channels.get(each.id)?.scholars ?? []), ...ids]),
+      });
+
   return {
+    channels: [...channels.values()],
     scholars: content.scholars.map((s) => ({
       id: s.id,
       name: s.name,
@@ -341,39 +367,75 @@ export function getDawah(): DawahCatalog {
   return library;
 }
 
+/** Someone to follow: a scholar, or a show with a channel of its own. */
+export type Source = {
+  /** The scholar's id; for a show, its channels', which are what is followed. */
+  follow: string[];
+  name: Titled;
+  href: string;
+  videos: number;
+  /** The day of the newest. */
+  latest: string | null;
+};
+
 /** What the hub draws before anything is searched for (the page itself carries it). */
 export type DawahFront = {
   total: number;
   checked: string | null;
-  /** The newest arrival, and the last ones' times: what "new since your last visit" counts. */
+  /** The newest arrival: what "new since your last visit" goes by. */
   latest: string;
-  arrivals: string[];
-  scholars: Scholar[];
-  /** Everyone's and every show's. */
-  channels: Channel[];
+  scholars: Pick<Scholar, 'id' | 'name' | 'videos'>[];
+  channels: SourceChannel[];
+  /** Those who posted last first. */
+  sources: Source[];
   /** Not all of the channels' videos are here. */
   partial: boolean;
-  recent: VideoEntry[];
+  /** The newest videos, enough for the feed's first look. */
+  first: PackedCatalog;
   lists: { kind: ListKind; total: number; first: ListEntry[] }[];
-  types: { value: VideoType; count: number }[];
+  types: VideoType[];
 };
 
-const RECENT_ROWS = 8;
 export const LIST_CARDS = 6;
 
+const newestDay = (catalog: DawahCatalog, videos: number[]) =>
+  catalog.videos[Math.min(...videos)]?.published ?? null;
+const videosOf = (catalog: DawahCatalog, wanted: (video: Video) => boolean) =>
+  catalog.videos.flatMap((video, at) => (wanted(video) ? [at] : []));
+
 export function frontOf(catalog: DawahCatalog): DawahFront {
-  const lists = listsByVideo(catalog);
-  const updates = updatesOf(catalog);
-  const typed = (type: VideoType) => searchDawah(catalog, '', { scholar: null, type });
+  const sources: Source[] = [
+    ...catalog.scholars.map((scholar) => ({
+      follow: [scholar.id],
+      name: scholar.name,
+      href: scholarHref(scholar.id),
+      videos: scholar.videos,
+      latest: newestDay(
+        catalog,
+        videosOf(catalog, (v) => v.scholars.includes(scholar.id)),
+      ),
+    })),
+    ...catalog.lists
+      .filter((list) => list.channels.length > 0)
+      .map((show) => ({
+        follow: show.channels.map((channel) => channel.id),
+        name: show.title,
+        href: listHref(show.id),
+        videos: show.videos.length,
+        latest: newestDay(catalog, show.videos),
+      })),
+  ];
   return {
     total: catalog.videos.length,
     checked: catalog.checked,
-    latest: updates.latest,
-    arrivals: updates.videos.map((v) => v.added),
-    scholars: catalog.scholars,
-    channels: [...catalog.scholars, ...catalog.lists].flatMap((owner) => owner.channels),
+    latest: updatesOf(catalog).latest,
+    scholars: catalog.scholars.map(({ id, name, videos }) => ({ id, name, videos })),
+    channels: catalog.channels,
+    sources: sources
+      .filter((source) => source.videos > 0)
+      .sort((a, b) => (b.latest ?? '').localeCompare(a.latest ?? '')),
     partial: [...catalog.scholars, ...catalog.lists].some((owner) => owner.partial),
-    recent: catalog.videos.slice(0, RECENT_ROWS).flatMap((_, at) => videoEntry(catalog, lists, at)),
+    first: packCatalog(newestPiece(catalog, FEED_POSTS)),
     lists: LIST_KINDS.map((kind) => {
       const all = catalog.lists.filter((list) => list.kind === kind);
       return {
@@ -382,27 +444,88 @@ export function frontOf(catalog: DawahCatalog): DawahFront {
         first: all.slice(0, LIST_CARDS).map((list) => listEntry(catalog, list)),
       };
     }).filter((group) => group.total > 0),
-    types: VIDEO_TYPES.map((value) => ({ value, count: typed(value).videos.length })).filter(
-      (type) => type.count > 0,
+    types: VIDEO_TYPES.filter(
+      (type) => searchDawah(catalog, '', { scholar: null, type }).videos.length > 0,
     ),
   };
 }
 
-const RECENT = 30;
+const HOME_ROWS = 4;
+/** The home page's latest videos: with Shorts among them, and for those who hide them. */
+export function homeOf(catalog: DawahCatalog) {
+  const lists = listsByVideo(catalog);
+  const rows = (wanted: (video: Video) => boolean) =>
+    videosOf(catalog, wanted)
+      .slice(0, HOME_ROWS)
+      .flatMap((at) => videoEntry(catalog, lists, at));
+  return { all: rows(() => true), noShorts: rows((video) => !isShort(video)) };
+}
+
+/** A scholar's page before anything is asked of it: the rest is in their own file. */
+export type ProfileFront = {
+  id: string;
+  name: Scholar['name'];
+  /** Every channel their videos come from, a show's own included. */
+  channels: (Channel & { videos: number })[];
+  all: SourceChannel[];
+  /** The tabs that have something, and how much. */
+  tabs: { tab: ProfileTab; count: number }[];
+  /** Their newest videos, and the first of their lists of each kind. */
+  videos: VideoEntry[];
+  lists: ListEntry[];
+  latest: string | null;
+};
+
+export const PROFILE_CARDS = 12;
+
+export function profileOf(catalog: DawahCatalog, id: string): ProfileFront | null {
+  const scholar = catalog.scholars.find((s) => s.id === id);
+  if (!scholar) return null;
+  const byVideo = listsByVideo(catalog);
+  const theirs = videosOf(catalog, (video) => video.scholars.includes(id));
+  const short = (at: number) => isShort(catalog.videos[at] as Video);
+  const videos = theirs.filter((at) => !short(at));
+  const lists = LIST_KINDS.map((kind) =>
+    catalog.lists.filter((list) => list.kind === kind && list.scholars.includes(id)),
+  );
+  return {
+    id,
+    name: scholar.name,
+    channels: catalog.channels
+      .filter((channel) => channel.scholars.includes(id))
+      .map((channel) => ({
+        id: channel.id,
+        title: channel.title,
+        videos: videosOf(catalog, (video) => video.channel === channel.id).length,
+      })),
+    all: catalog.channels,
+    tabs: [
+      { tab: 'videos' as const, count: videos.length },
+      { tab: 'short' as const, count: theirs.length - videos.length },
+      ...LIST_KINDS.map((tab, i) => ({ tab, count: lists[i]?.length ?? 0 })),
+    ].filter(({ count }) => count > 0),
+    videos: videos.slice(0, PROFILE_ROWS).flatMap((at) => videoEntry(catalog, byVideo, at)),
+    lists: lists.flatMap((group) =>
+      group.slice(0, PROFILE_CARDS).map((list) => listEntry(catalog, list)),
+    ),
+    latest: newestDay(catalog, theirs),
+  };
+}
+
+/** How many of the newest videos the feed has in a small file, before it needs the whole library. */
+export const RECENT_VIDEOS = 300;
+const UPDATES = 30;
 
 /** The newest arrivals: new uploads first seen lately, then the latest published. */
 export function updatesOf({ videos }: DawahCatalog): DawahUpdates {
   const recent = [...videos]
     .sort((a, b) => (a.added < b.added ? 1 : a.added > b.added ? -1 : 0))
-    .slice(0, RECENT);
+    .slice(0, UPDATES);
   return {
     latest: recent[0]?.added ?? '',
-    videos: recent.map(({ id, title, scholars, published, added }) => ({
-      id,
+    videos: recent.map(({ title, scholars: _s, kind: _k, ...video }) => ({
+      ...video,
       title: title.ar,
-      scholars,
-      published,
-      added,
     })),
   };
 }

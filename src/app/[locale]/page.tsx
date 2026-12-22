@@ -1,10 +1,12 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { HomeLatest } from '@/components/dawah/home-latest';
 import { VideoRow } from '@/components/dawah/video-row';
 import { ContinueListening } from '@/components/library/continue-listening';
 import { FeaturedReciters } from '@/components/reciters/featured-reciters';
 import { requireLocale } from '@/i18n/locale';
 import { Link } from '@/i18n/navigation';
-import { frontOf, getDawah } from '@/lib/dawah/data';
+import { getDawah, homeOf } from '@/lib/dawah/data';
+import type { VideoEntry } from '@/lib/dawah/model';
 import { getFeaturedReciters, summarize } from '@/lib/reciter-library';
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
@@ -12,7 +14,15 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   setRequestLocale(locale);
   const t = await getTranslations('Home');
   const tLibrary = await getTranslations('Library');
-  const { recent, scholars } = frontOf(getDawah());
+  const { scholars } = getDawah();
+  const latest = homeOf(getDawah());
+  const rows = (videos: VideoEntry[]) => (
+    <ul className="mt-3 border-t border-rule">
+      {videos.map((video) => (
+        <VideoRow key={video.id} video={video} scholars={scholars} />
+      ))}
+    </ul>
+  );
 
   return (
     <main id="main" className="mx-auto max-w-content px-4 py-12 sm:px-6 md:py-16">
@@ -47,7 +57,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
       <ContinueListening title={tLibrary('continueTitle')} more={tLibrary('title')} />
 
-      {recent.length > 0 && (
+      {latest.all.length > 0 && (
         <section aria-labelledby="home-dawah" className="mt-12">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="home-dawah" className="text-lg font-semibold">
@@ -60,11 +70,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
               {t('allDawah')}
             </Link>
           </div>
-          <ul className="mt-3 border-t border-rule">
-            {recent.slice(0, 4).map((video) => (
-              <VideoRow key={video.id} video={video} scholars={scholars} />
-            ))}
-          </ul>
+          <HomeLatest all={rows(latest.all)} noShorts={rows(latest.noShorts)} />
         </section>
       )}
 

@@ -1,23 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import { withArrivals } from '@/lib/dawah/arrivals';
 import {
   type DawahContent,
   frontOf,
   getDawah,
+  homeOf,
   problemsIn,
+  profileOf,
   readContent,
   resolveDawah,
   type SourceCatalog,
   updatesOf,
 } from '@/lib/dawah/data';
 import { dawahFeed } from '@/lib/dawah/feed';
+import { followsVideo, isFollowed, withFollow } from '@/lib/dawah/follows';
 import {
+  type Arrival,
   hubHref,
+  isShort,
+  kindOf,
+  listEntry,
   listPiece,
   listsByVideo,
   mainList,
   NO_FILTERS,
+  NO_PROFILE_FILTERS,
+  newestPiece,
   packCatalog,
+  profileHref,
   readHub,
+  readProfile,
+  scholarPiece,
   unpackCatalog,
   VIDEO_FILES,
   videoEntry,
@@ -25,6 +38,7 @@ import {
   videoPieces,
   watchHref,
 } from '@/lib/dawah/model';
+import { searchDawah } from '@/lib/dawah/search';
 import {
   looksBroken,
   mergeCatalog,
@@ -352,7 +366,195 @@ describe('scholars, channels and shows', () => {
   });
 });
 
+describe('what is a Short', () => {
+  const short = (title: string, seconds: number | null, vertical = false) =>
+    isShort({ title: { ar: title, en: null }, seconds, vertical });
+
+  it('goes by the length where it is known', () => {
+    expect(short('درس', 60)).toBe(true);
+    expect(short('درس', 61)).toBe(false);
+    // Up to three minutes, when YouTube says so or its title does; never longer.
+    expect(short('درس', 180, true)).toBe(true);
+    expect(short('درس', 181, true)).toBe(false);
+    expect(short('خاطرة #shorts', 170)).toBe(true);
+    expect(short('خاطرة #shorts', 600)).toBe(false);
+  });
+
+  it("goes by YouTube's word or the title's until then, and is an ordinary video without either", () => {
+    expect(short('درس', null, true)).toBe(true);
+    expect(short('خاطرة #Shorts', null)).toBe(true);
+    expect(short('#short خاطرة', null)).toBe(true);
+    expect(short('درس', null)).toBe(false);
+    expect(short('#shortsighted', null)).toBe(false);
+    expect(short('shorts', null)).toBe(false);
+  });
+
+  it('is what the filter, the label and the home page go by', () => {
+    const at = library.videos.findIndex((v) => v.id === video('a2'));
+    expect(searchDawah(library, '', { scholar: null, type: 'short' }).videos).toEqual([at]);
+    expect(kindOf(videoEntry(library, listsByVideo(library), at)[0]!)).toBe('short');
+    const { all, noShorts } = homeOf(library);
+    expect(all.map((v) => v.id)).toEqual(library.videos.slice(0, 4).map((v) => v.id));
+    expect(noShorts).toHaveLength(4);
+    expect(noShorts.some(isShort)).toBe(false);
+  });
+});
+
+describe('the feed and the pages of scholars', () => {
+  it('knows the channel of every video, and whose the videos of a channel are', () => {
+    expect(of('a2')?.channel).toBe(channel('a'));
+    expect(of('s1')?.channel).toBe(channel('s'));
+    expect(library.channels).toEqual([
+      { id: channel('a'), title: 'Channel a', scholars: ['first'] },
+      { id: channel('b'), title: 'Channel b', scholars: ['first'] },
+      { id: channel('c'), title: 'Channel c', scholars: ['second'] },
+      { id: channel('s'), title: 'Channel s', scholars: ['first', 'second'] },
+    ]);
+  });
+
+  it('starts with the newest, each named with its list as in the whole library', () => {
+    const lists = listsByVideo(library);
+    for (const count of [1, 3, library.videos.length]) {
+      const piece = newestPiece(library, count);
+      expect(unpackCatalog(packCatalog(piece))).toEqual(piece);
+      const here = listsByVideo(piece);
+      expect(piece.videos.flatMap((_, at) => videoEntry(piece, here, at))).toEqual(
+        library.videos.slice(0, count).flatMap((_, at) => videoEntry(library, lists, at)),
+      );
+    }
+    expect(unpackCatalog(frontOf(library).first)).toEqual(newestPiece(library, 10));
+  });
+
+  it("gives a scholar's page everything of theirs, and lists whole", () => {
+    for (const { id } of library.scholars) {
+      const piece = scholarPiece(library, id);
+      const theirs = (catalog: typeof library) =>
+        catalog.videos.filter((v) => v.scholars.includes(id)).map((v) => v.id);
+      expect(theirs(piece)).toEqual(theirs(library));
+      expect(piece.lists.map((l) => listEntry(piece, l))).toEqual(
+        library.lists.filter((l) => l.scholars.includes(id)).map((l) => listEntry(library, l)),
+      );
+    }
+    const front = profileOf(library, 'first');
+    expect(front?.tabs).toEqual([
+      { tab: 'videos', count: 5 },
+      { tab: 'short', count: 1 },
+      { tab: 'book-explanation', count: 1 },
+      { tab: 'podcast', count: 2 },
+    ]);
+    // The show's channel too, which is theirs with someone else.
+    expect(front?.channels.map((c) => [c.title, c.videos])).toEqual([
+      ['Channel a', 3],
+      ['Channel b', 1],
+      ['Channel s', 2],
+    ]);
+    expect(front?.videos.some(isShort)).toBe(false);
+    expect(profileOf(library, 'nobody')).toBeNull();
+  });
+
+  it('offers scholars and shows with a channel of their own, the latest to post first', () => {
+    expect(frontOf(library).sources.map((s) => [s.href, s.follow, s.videos])).toEqual([
+      ['/dawah/scholars/first/', ['first'], 6],
+      ['/dawah/scholars/second/', ['second'], 4],
+      ['/dawah/scholars/guest/', ['guest'], 1],
+      // With an episode from a playlist on a host's channel.
+      ['/dawah/list/?id=shared-show', [channel('s')], 3],
+    ]);
+  });
+});
+
+describe('following', () => {
+  const { channels } = library;
+  const [a, b, c, s] = channels.map(({ id }) => id) as [string, string, string, string];
+  const follow = (follows: string[], id: string) => withFollow(follows, id, true, channels).sort();
+  const leave = (follows: string[], id: string) => withFollow(follows, id, false, channels).sort();
+  const seen = (follows: string[]) =>
+    library.videos.filter((v) => followsVideo(follows, v)).map((v) => v.id);
+
+  it('a scholar brings every channel of theirs, a guest appearance too', () => {
+    expect(seen(['first'])).toEqual(
+      library.videos.filter((v) => v.scholars.includes('first')).map((v) => v.id),
+    );
+    expect(seen(['guest'])).toEqual([video('s2')]);
+    for (const id of [a, b, s]) expect(isFollowed(['first'], id, channels)).toBe(true);
+    expect(isFollowed(['first'], c, channels)).toBe(false);
+    expect(isFollowed(['first'], 'second', channels)).toBe(false);
+  });
+
+  it('a channel brings that one alone', () => {
+    expect(seen([s])).toEqual(ids(['s2', 's1']));
+    expect(isFollowed([s], 'first', channels)).toBe(false);
+  });
+
+  it('one channel left out of a scholar leaves the others; the last one makes the scholar', () => {
+    expect(leave(['first'], b)).toEqual([a, s].sort());
+    expect(follow([a, s], b)).toEqual(['first']);
+    // Shared with someone followed: leaving it leaves it for both.
+    expect(leave(['first', 'second'], s)).toEqual([a, b, c].sort());
+  });
+
+  it('the scholar replaces their channels, and leaving them leaves none behind', () => {
+    expect(follow([b, c], 'first')).toEqual([c, 'first'].sort());
+    expect(leave(['first', c], 'first')).toEqual([c]);
+    expect(leave([a, c], 'first')).toEqual([c]);
+    expect(follow(['first'], 'first')).toEqual(['first']);
+  });
+});
+
+describe('what came after the pages were made', () => {
+  const arrival = (id: string, from: string, day: string, title = 'جديد'): Arrival => ({
+    id: video(id),
+    title,
+    published: day,
+    added: `${day}T10:00:00Z`,
+    seconds: null,
+    vertical: false,
+    embeds: true,
+    channel: channel(from),
+  });
+
+  it('takes its place by date, and everything else keeps its own', () => {
+    const now = withArrivals(library, [arrival('new', 'c', '2026-05-15')]);
+    expect(now.videos.map((v) => v.id)).toEqual(
+      ids(['s2', 's1', 'new', 'b1', 'c1', 'a2', 'old-ep', 'a1']),
+    );
+    expect(now.videos[2]).toMatchObject({
+      title: { ar: 'جديد', en: null },
+      scholars: ['second'],
+      kind: null,
+    });
+    const names = (catalog: typeof library) =>
+      catalog.lists.map((l) => [l.id, l.videos.map((at) => catalog.videos[at]?.id)]);
+    expect(names(now)).toEqual(names(library));
+  });
+
+  it("is the show's latest where the channel is a show's", () => {
+    const now = withArrivals(library, [arrival('ep', 's', '2026-12-21')]);
+    const at = now.lists.find((l) => l.id === 'shared-show')?.videos ?? [];
+    expect(at.map((i) => now.videos[i]?.id)).toEqual(ids(['ep', 's2', 's1', 'old-ep']));
+    expect(videoEntry(now, listsByVideo(now), 0)[0]?.list?.id).toBe('shared-show');
+    expect(now.videos[0]?.scholars).toEqual(['first', 'second']);
+  });
+
+  it('changes nothing for a video it has, a channel it lacks, or the same one twice', () => {
+    expect(withArrivals(library, [])).toBe(library);
+    expect(withArrivals(library, updatesOf(library).videos)).toBe(library);
+    expect(withArrivals(library, [arrival('z2', 'z', '2026-12-21')])).toBe(library);
+    const twice = [arrival('new', 'c', '2026-12-21'), arrival('new', 'c', '2026-12-21')];
+    expect(withArrivals(library, twice).videos).toHaveLength(library.videos.length + 1);
+  });
+});
+
 describe('addresses', () => {
+  it("holds a scholar's tab, search, channel and order", () => {
+    const filters = { tab: 'short', channel: channel('a'), oldest: true } as const;
+    const href = profileHref('first', ' شرح ', filters);
+    expect(href.startsWith('/dawah/scholars/first/?tab=short&q=')).toBe(true);
+    expect(readProfile(new URLSearchParams(href.split('?')[1]))).toEqual({ query: 'شرح', filters });
+    expect(profileHref('first', '', NO_PROFILE_FILTERS)).toBe('/dawah/scholars/first/');
+    expect(readProfile(new URLSearchParams('tab=other')).filters).toEqual(NO_PROFILE_FILTERS);
+  });
+
   it('holds a search and its filters, and nothing it does not know', () => {
     const href = hubHref(' شرح ', { scholar: 'first', type: 'book-explanation' });
     expect(readHub(new URLSearchParams(href.split('?')[1]))).toEqual({

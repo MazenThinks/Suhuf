@@ -1,6 +1,12 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { type DawahContent, resolveDawah, type SourceCatalog } from '../src/lib/dawah/data';
-import { listPiece, packCatalog, videoPieces } from '../src/lib/dawah/model';
+import {
+  listPiece,
+  newestPiece,
+  packCatalog,
+  scholarPiece,
+  videoPieces,
+} from '../src/lib/dawah/model';
 
 /*
  * A made-up Dawah library for the tests, so that they don't change with what a channel posts: two
@@ -74,6 +80,12 @@ export const library = resolveDawah(content);
 export async function mockLibrary(context: BrowserContext) {
   await context.route('**/data/dawah/catalog.json', (route) =>
     route.fulfill({ json: packCatalog(library) }),
+  );
+  await context.route('**/data/dawah/recent.json', (route) =>
+    route.fulfill({ json: packCatalog(newestPiece(library, 40)) }),
+  );
+  await context.route('**/data/dawah/scholars/*.json', (route) =>
+    route.fulfill({ json: packCatalog(scholarPiece(library, 'amgad-samir')) }),
   );
   const videos = videoPieces(library);
   await context.route('**/data/dawah/videos/*.json', (route) => {

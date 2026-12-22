@@ -48,7 +48,7 @@ The channels' videos, playlists and lengths come from files you make on your com
 | No file for a channel | It keeps what the site has of it. Today that is the latest 15 videos of each, read once from YouTube's feeds on 2026-12-22; the page says that not every video is here |
 | A tab or a playlist couldn't be read (`problems` in the file) | What came is added, **nothing is removed**, and the known version of an unread playlist stays. The page says that not every video is here until a whole export comes |
 | Dates missing | The videos are shown without a date, after the dated ones, never as "New" |
-| Lengths missing | No length is shown. YouTube's list of Shorts never gives them |
+| Lengths missing | No length is shown. YouTube's list of Shorts never gives them; how a Short is known then: [below](#shorts) |
 | The file is cut off, or isn't an export | Named and left alone; the channel keeps what it had |
 | Over half of the channel's videos gone | Refused as a likely fault. If it is right: `pnpm content:dawah --accept` |
 | A channel that is in neither `scholars.json` nor `shows.json` | Named, with its id, and left out |
@@ -124,6 +124,18 @@ Playlists come by themselves, as plain playlists. In `playlists.json`, by the pl
 
 A video says which playlist it belongs to by itself. In several, the one that says most is named first: a book explanation, then a podcast, then a playlist.
 
+## What a scholar's page holds
+
+Everything Suhuf has of them, from all their channels, in tabs: videos, Shorts, book explanations, podcasts and playlists. With an export dropped in, that is their whole archive; without one, the latest 15 of each channel, and the page says that not every video is here. Nothing needs to be set: the tabs follow from `shows.json`, `playlists.json` and the catalogs, and a tab with nothing in it isn't shown.
+
+## Shorts
+
+Visitors can hide Shorts from the feed. Suhuf decides what is one, in this order:
+
+1. 60 seconds or less: a Short. Over three minutes: never.
+2. Between the two, or **no length known**: a Short if YouTube gave it as vertical (an export's Shorts tab, or the API) or if its title holds `#shorts` or `#short`.
+3. No length and neither of those: an ordinary video, until an export or the API brings its length. New videos found by the check without a key are such cases.
+
 ## One video
 
 In `videos.json`, by its id (after `v=` in its address): `{ "hidden": true }`, `{ "scholars": ["guest-id"] }`, `{ "kind": "podcast" }` or `{ "title": { "en": "…" } }`.
@@ -170,7 +182,7 @@ It names each new video with its link, writes it into `content/dawah/catalog/`, 
 
 **With the exports.** The two can run in any order. An export in the folder is brought in again by every build; what a later look found stays all the same.
 
-Suhuf has no server, so it can't send anyone a notification. Visitors get a mark on "Dawah" in the menu, a feed for a feed reader (`/feeds/dawah.xml`, and one for each scholar), and YouTube's own bell; the page says that videos are added by hand. "New" is what came with a look or an export and was published since a week before the reading before it; a channel's older videos, found late, aren't marked.
+Suhuf has no server, so it can't send anyone a notification. Visitors can follow scholars and channels (kept on their device) and get a mark on "Dawah" in the menu, a feed for a feed reader (`/feeds/dawah.xml`, and one for each scholar), and YouTube's own bell; the page says that videos are added by hand. "New" is what came with a look or an export and was published since a week before the reading before it; a channel's older videos, found late, aren't marked.
 
 ## Without an export
 

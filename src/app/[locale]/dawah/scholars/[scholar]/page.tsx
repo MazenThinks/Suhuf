@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { ChannelLinks, Follow } from '@/components/dawah/follow';
-import { ListCards } from '@/components/dawah/list-card';
-import { VideoRow } from '@/components/dawah/video-row';
-import { BackLink } from '@/components/dawah/watch';
+import { FollowButton } from '@/components/dawah/follow-button';
+import { KeepUp } from '@/components/dawah/keep-up';
+import { BackLink } from '@/components/dawah/links';
+import { Profile } from '@/components/dawah/profile';
+import { Day } from '@/components/dawah/video-row';
 import { Monogram } from '@/components/ui/monogram';
 import { requireLocale } from '@/i18n/locale';
-import { Link } from '@/i18n/navigation';
-import { getDawah } from '@/lib/dawah/data';
-import { hubHref, LIST_KINDS, listEntry, listsByVideo, videoEntry } from '@/lib/dawah/model';
+import { getDawah, profileOf } from '@/lib/dawah/data';
 import { formatNumber } from '@/lib/format';
 
 type Params = Promise<{ locale: string; scholar: string }>;
@@ -17,8 +16,6 @@ type Params = Promise<{ locale: string; scholar: string }>;
 export const dynamicParams = false;
 
 export const generateStaticParams = () => getDawah().scholars.map(({ id }) => ({ scholar: id }));
-
-const ROWS = 12;
 
 function scholarFromParam(param: string) {
   const scholar = getDawah().scholars.find((s) => s.id === param);
@@ -42,22 +39,10 @@ export default async function ScholarPage({ params }: { params: Params }) {
   setRequestLocale(locale);
   const t = await getTranslations('Dawah');
   const scholar = scholarFromParam(param);
-  const catalog = getDawah();
+  const front = profileOf(getDawah(), scholar.id);
+  if (!front) notFound();
   const name = scholar.name[locale];
   const bio = scholar.bio[locale];
-  const byVideo = listsByVideo(catalog);
-  const theirs = catalog.videos.flatMap((video, at) =>
-    video.scholars.includes(scholar.id) ? [at] : [],
-  );
-  const groups = LIST_KINDS.map((kind) => ({
-    kind,
-    lists: catalog.lists.filter((l) => l.kind === kind && l.scholars.includes(scholar.id)),
-  })).filter((group) => group.lists.length > 0);
-  const titles = {
-    'book-explanation': t('book-explanations'),
-    podcast: t('podcasts'),
-    playlist: t('playlists'),
-  };
   const feed = `/feeds/dawah-${scholar.id}.xml`;
 
   return (
@@ -69,76 +54,42 @@ export default async function ScholarPage({ params }: { params: Params }) {
         title={t('feedTitleScholar', { name: scholar.name.ar })}
       />
       <BackLink href="/dawah">{t('backToHub')}</BackLink>
-      <header className="mt-6 flex items-center gap-4">
-        <Monogram name={name} size="lg" />
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold wrap-break-word md:text-2xl">{name}</h1>
-          <p className="flex flex-wrap gap-x-3 text-ink-muted">
-            <span>
-              {t('videosCount', {
-                count: scholar.videos,
-                formatted: formatNumber(scholar.videos, locale),
-              })}
-            </span>
-            {scholar.lists > 0 && (
+      <header className="star-ground star-ground-end relative mt-5 overflow-hidden rounded-sheet border border-rule bg-paper-raised">
+        <div className="relative flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-6">
+          <Monogram name={name} size="lg" />
+          <div className="min-w-0 flex-1 basis-48">
+            <h1 className="text-xl font-semibold wrap-break-word md:text-2xl">{name}</h1>
+            <p className="dotted-list mt-0.5 flex flex-wrap text-ink-muted">
               <span>
-                {t('listsCount', {
-                  count: scholar.lists,
-                  formatted: formatNumber(scholar.lists, locale),
+                {t('videosCount', {
+                  count: scholar.videos,
+                  formatted: formatNumber(scholar.videos, locale),
                 })}
               </span>
-            )}
-          </p>
+              {scholar.lists > 0 && (
+                <span>
+                  {t('listsCount', {
+                    count: scholar.lists,
+                    formatted: formatNumber(scholar.lists, locale),
+                  })}
+                </span>
+              )}
+              {front.latest && (
+                <span>{t.rich('lastVideo', { date: () => <Day day={front.latest ?? ''} /> })}</span>
+              )}
+            </p>
+          </div>
+          <FollowButton ids={[scholar.id]} name={name} channels={front.all} primary />
         </div>
       </header>
+      {bio && <p className="mt-5 max-w-reading">{bio}</p>}
       {scholar.partial && scholar.videos > 0 && (
         <p className="mt-4 max-w-reading text-sm text-ink-muted">{t('partial')}</p>
       )}
-      {bio && <p className="mt-4 max-w-reading">{bio}</p>}
-      <div className="mt-4">
-        <ChannelLinks channels={scholar.channels} />
-      </div>
 
-      {theirs.length > 0 && (
-        <section aria-labelledby="scholar-videos" className="mt-10">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="scholar-videos" className="text-lg font-semibold">
-              {t('scholarVideos')}
-            </h2>
-            {theirs.length > ROWS && (
-              <Link
-                href={hubHref('', { scholar: scholar.id, type: null })}
-                className="touch-area text-sm text-accent underline underline-offset-4"
-              >
-                {t('allFrom', { name })}
-              </Link>
-            )}
-          </div>
-          <ul className="mt-3 border-t border-rule">
-            {theirs
-              .slice(0, ROWS)
-              .flatMap((at) =>
-                videoEntry(catalog, byVideo, at).map((video) => (
-                  <VideoRow key={video.id} video={video} scholars={catalog.scholars} />
-                )),
-              )}
-          </ul>
-        </section>
-      )}
+      <Profile front={front} />
 
-      {groups.map(({ kind, lists }) => (
-        <section key={kind} aria-labelledby={`scholar-${kind}`} className="mt-10">
-          <h2 id={`scholar-${kind}`} className="text-lg font-semibold">
-            {titles[kind]}
-          </h2>
-          <ListCards
-            lists={lists.map((list) => listEntry(catalog, list))}
-            scholars={catalog.scholars}
-          />
-        </section>
-      ))}
-
-      <Follow feed={feed} channels={scholar.channels} checked={scholar.checked} />
+      <KeepUp feed={feed} checked={scholar.checked} />
     </main>
   );
 }

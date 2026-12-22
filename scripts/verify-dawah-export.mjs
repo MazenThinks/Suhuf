@@ -72,6 +72,27 @@ if (packed) {
     if (order(packed, videos) !== order(piece, piece.lists[0]?.[4] ?? []))
       failures.push(`lists/${id}.json: not the list's videos in its order`);
   }
+  // What a scholar's page loads: every video and list of theirs, none missing.
+  for (const { id: scholar } of scholars) {
+    const piece = json(`out/data/dawah/scholars/${scholar}.json`);
+    if (!piece) continue;
+    checkTitles(`scholars/${scholar}.json`, piece);
+    const theirs = ({ scholars: named, videos, lists }) => {
+      const at = named.findIndex(({ id }) => id === scholar);
+      const ids = (rows) => rows.filter((row) => row[3].includes(at)).map(([id]) => id);
+      return JSON.stringify([ids(videos), ids(lists)]);
+    };
+    if (theirs(packed) !== theirs(piece))
+      failures.push(`scholars/${scholar}.json: not all of the scholar's videos, newest first`);
+  }
+  // What the feed loads first: the beginning of the library.
+  const recent = json('out/data/dawah/recent.json');
+  if (recent) {
+    checkTitles('recent.json', recent);
+    const ids = ({ videos }) => videos.map(([id]) => id);
+    if (ids(recent).join() !== ids(packed).slice(0, recent.videos.length).join())
+      failures.push('recent.json: not the newest videos');
+  }
   const size = gzipSync(JSON.stringify(packed)).length;
   if (size > HEAVY)
     warnings.push(

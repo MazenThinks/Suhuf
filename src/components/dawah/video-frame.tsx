@@ -13,21 +13,36 @@ const PLAYER = 'https://www.youtube-nocookie.com';
 /** YouTube's name for "playing" in what its player says of itself. */
 const PLAYING = 1;
 
+/** Pauses the video playing now, whichever frame of the page it is in (the feed has many). */
+let pausePlaying: (() => void) | null = null;
+
 const tell = (frame: HTMLIFrameElement | null, message: object) =>
   frame?.contentWindow?.postMessage(JSON.stringify(message), PLAYER);
 
 /**
  * YouTube's own player, put on the page only when Play is pressed: until then nothing is asked of
- * Google. One sound at a time: starting the video pauses a recitation, and starting a recitation
- * pauses the video, by the messages YouTube's player exchanges with the page that holds it. No
- * script of YouTube's runs in Suhuf's page; should those messages ever change, the video still
- * plays, and both can be paused by hand.
+ * Google. One sound at a time: starting the video pauses a recitation or another video, and starting
+ * a recitation pauses the video, by the messages YouTube's player exchanges with the page that holds
+ * it. No script of YouTube's runs in Suhuf's page; should those messages ever change, the video
+ * still plays, and both can be paused by hand.
  */
-export function VideoFrame({ video, title }: { video: Video; title: string }) {
+export function VideoFrame({
+  video,
+  title,
+  note: said,
+}: {
+  video: Video;
+  title: string;
+  /**
+   * In a post, which is its card and its ground: the id of the words, elsewhere on the page, that
+   * say where it plays from. Without it the frame stands by itself and says so.
+   */
+  note?: string;
+}) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
   const [started, setStarted] = useState(false);
-  const note = useId();
+  const own = useId();
   const frame = useRef<HTMLIFrameElement>(null);
   const reciting = usePlayer((s) => s.status === 'playing' || s.status === 'loading');
 
@@ -54,20 +69,35 @@ export function VideoFrame({ video, title }: { video: Video; title: string }) {
         return;
       }
       if (typeof state !== 'number') return;
-      if (state === PLAYING && !playing) pauseRecitation();
+      if (state === PLAYING && !playing) {
+        pauseRecitation();
+        if (pausePlaying !== pause) pausePlaying?.();
+        pausePlaying = pause;
+      }
       playing = state === PLAYING;
     };
+    const pause = () => tell(frame.current, { event: 'command', func: 'pauseVideo', args: [] });
     window.addEventListener('message', hear);
-    return () => window.removeEventListener('message', hear);
+    return () => {
+      window.removeEventListener('message', hear);
+      if (pausePlaying === pause) pausePlaying = null;
+    };
   }, [started]);
 
-  const box = cx(
-    'relative w-full overflow-hidden rounded-sheet border border-rule bg-paper-sunken',
-    // YouTube asks for 200 pixels each way at least.
-    video.vertical
-      ? 'mx-auto aspect-9/16 max-h-[75dvh] min-h-80 max-w-md'
-      : 'aspect-video min-h-50',
-  );
+  // YouTube asks for 200 pixels each way at least.
+  const box = said
+    ? cx(
+        'relative overflow-hidden',
+        video.vertical
+          ? 'mx-auto aspect-9/16 h-[clamp(22.5rem,70dvh,34rem)] max-w-full'
+          : 'aspect-video min-h-50 w-full',
+      )
+    : cx(
+        'relative w-full overflow-hidden rounded-sheet border border-rule bg-paper-sunken',
+        video.vertical
+          ? 'mx-auto aspect-9/16 max-h-[75dvh] min-h-80 max-w-md'
+          : 'aspect-video min-h-50',
+      );
   if (started) {
     return (
       <div className={box}>
@@ -89,19 +119,23 @@ export function VideoFrame({ video, title }: { video: Video; title: string }) {
     );
   }
   return (
-    <div className={cx(box, 'flex flex-col items-center justify-center gap-4 p-4 text-center')}>
+    <div className={cx(box, !said && 'star-ground')}>
       <button
         type="button"
         aria-label={t('play', { title })}
-        aria-describedby={note}
+        aria-describedby={said ?? own}
         onClick={() => {
           pauseRecitation();
+          pausePlaying?.();
           setStarted(true);
         }}
-        className="group absolute inset-0 rounded-sheet focus-visible:-outline-offset-4"
+        className={cx(
+          'group absolute inset-0 focus-visible:-outline-offset-4',
+          !said && 'rounded-sheet',
+        )}
       >
         <Picture video={video.id} className="size-full" />
-        <span className="absolute inset-0 flex items-center justify-center pb-14">
+        <span className={cx('absolute inset-0 flex items-center justify-center', !said && 'pb-14')}>
           <span className="flex size-16 items-center justify-center rounded-full bg-accent text-paper shadow-md transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none">
             <Play
               aria-hidden="true"
@@ -112,12 +146,14 @@ export function VideoFrame({ video, title }: { video: Video; title: string }) {
           </span>
         </span>
       </button>
-      <p
-        id={note}
-        className="pointer-events-none absolute inset-x-3 bottom-3 mx-auto w-fit rounded-control bg-paper px-3 py-1 text-sm text-ink-muted"
-      >
-        {t('playNote')}
-      </p>
+      {!said && (
+        <p
+          id={own}
+          className="pointer-events-none absolute inset-x-3 bottom-3 mx-auto w-fit rounded-control bg-paper px-3 py-1 text-center text-sm text-ink-muted"
+        >
+          {t('playNote')}
+        </p>
+      )}
     </div>
   );
 }

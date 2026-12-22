@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
-import { kindOf, type ScholarName, type VideoEntry, watchHref } from '@/lib/dawah/model';
+import { isShort, kindOf, type ScholarName, type VideoEntry, watchHref } from '@/lib/dawah/model';
 import { formatDay, formatDuration } from '@/lib/format';
 import { startAtTop } from '@/lib/start-at-top';
 import { Picture } from './picture';
@@ -43,6 +43,7 @@ export function VideoRow({
   number,
   isNew = false,
   current = false,
+  own,
 }: {
   video: VideoEntry;
   scholars: readonly ScholarName[];
@@ -53,10 +54,12 @@ export function VideoRow({
   isNew?: boolean;
   /** It is the video being shown. */
   current?: boolean;
+  /** Shown on this scholar's page: they are named only beside others. */
+  own?: string;
 }) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
-  const kind = list ? (video.vertical ? 'short' : null) : kindOf(video);
+  const kind = list ? (isShort(video) ? 'short' : null) : kindOf(video);
   return (
     <li className="border-b border-rule">
       <Link
@@ -77,9 +80,11 @@ export function VideoRow({
           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
             {isNew && <Tag accent>{t('new')}</Tag>}
             {kind && <Tag>{t(`kinds.${kind}`)}</Tag>}
-            <span>
-              <ScholarNames ids={video.scholars} scholars={scholars} />
-            </span>
+            {(video.scholars.length !== 1 || video.scholars[0] !== own) && (
+              <span>
+                <ScholarNames ids={video.scholars} scholars={scholars} />
+              </span>
+            )}
             {video.published && <Day day={video.published} />}
             {video.seconds !== null && (
               <span>

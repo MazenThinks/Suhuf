@@ -20,10 +20,12 @@ import {
 } from '@/lib/dawah/model';
 import { formatNumber } from '@/lib/format';
 import { useStartAtTop } from '@/lib/start-at-top';
+import { FollowButton } from './follow-button';
+import { BackLink, OutLink } from './links';
 import { LoadFailed } from './load-failed';
-import { ScholarNames, TitleText } from './titles';
+import { plainTitle, ScholarNames, TitleText } from './titles';
 import { Day, Tag, VideoRow } from './video-row';
-import { BackLink, OutLink, plainTitle, useDocumentTitle } from './watch';
+import { useDocumentTitle } from './watch';
 
 const PAGE = 50;
 
@@ -55,6 +57,13 @@ function ListView({ catalog, list }: { catalog: DawahCatalog; list: DawahList })
         </span>
         {last && (
           <span className="text-sm">{t.rich('lastVideo', { date: () => <Day day={last} /> })}</span>
+        )}
+        {list.channels.length > 0 && (
+          <FollowButton
+            ids={list.channels.map((channel) => channel.id)}
+            name={plainTitle(list.title, locale)}
+            channels={catalog.channels}
+          />
         )}
         {!list.show && <OutLink href={youtubeList(list.id)}>{t('listOnYoutube')}</OutLink>}
         {list.channels.map((channel) => (

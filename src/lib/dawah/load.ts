@@ -17,6 +17,14 @@ export function useListFile(id: string | null) {
   return { ...file, missing: file.missing || (id !== null && !known) };
 }
 
+/** The newest videos (`newestPiece`): what the feed reads before it needs them all. */
+export const useRecentVideos = (needed: boolean) =>
+  useCatalogFile(needed ? '/data/dawah/recent.json' : null);
+
+/** Everything of a scholar's (`scholarPiece`). */
+export const useScholarFile = (id: string, needed: boolean) =>
+  useCatalogFile(needed ? `/data/dawah/scholars/${id}.json` : null);
+
 /** Every video, playlist and show (/data/dawah/catalog.json), once something needs them all. */
 export const useDawahCatalog = (needed = true) =>
   useCatalogFile(needed ? '/data/dawah/catalog.json' : null);

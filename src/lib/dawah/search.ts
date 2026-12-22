@@ -8,6 +8,7 @@ import {
   type DawahCatalog,
   type DawahFilters,
   type DawahList,
+  isShort,
   LIST_KINDS,
   listsByVideo,
   type Titled,
@@ -83,7 +84,7 @@ export function searchDawah(
   const videos: { at: number; score: number }[] = [];
   catalog.videos.forEach((video, at) => {
     if (scholar !== null && !video.scholars.includes(scholar)) return;
-    if (type === 'short' && !video.vertical) return;
+    if (type === 'short' && !isShort(video)) return;
     if (
       kind !== null &&
       video.kind !== kind &&

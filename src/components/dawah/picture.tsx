@@ -26,15 +26,13 @@ export function Picture({ video, className }: { video: string; className?: strin
   );
 }
 
+/** Beside words that say where they come from (the feed's `feedNote`). */
 export function PicturesSwitch() {
   const t = useTranslations('Dawah');
   const { pictures } = useDawahChoices();
   return (
-    <div>
-      <Switch checked={pictures} onChange={(on) => choose({ pictures: on })}>
-        {t('pictures')}
-      </Switch>
-      <p className="mt-1 text-sm text-ink-muted">{t('picturesNote')}</p>
-    </div>
+    <Switch checked={pictures} onChange={(on) => choose({ pictures: on })}>
+      {t('pictures')}
+    </Switch>
   );
 }

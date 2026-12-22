@@ -17,6 +17,10 @@ export function TitleText({ title }: { title: Titled }) {
   );
 }
 
+/** The same as plain text: for a label or the window's title. */
+export const plainTitle = (title: Titled, locale: string) =>
+  locale === 'ar' ? title.ar : (title.en ?? title.ar);
+
 const nameOf = (scholar: ScholarName, locale: string) =>
   locale === 'ar' ? scholar.name.ar : scholar.name.en;
 
@@ -28,8 +32,8 @@ export function ScholarNames({
 }: {
   ids: readonly string[];
   scholars: readonly ScholarName[];
-  /** Each to their page; not inside a row that is a link itself. */
-  links?: boolean;
+  /** Each to their page, `quiet` without the look of a link; not inside a row that is one itself. */
+  links?: boolean | 'quiet';
 }) {
   const locale = useLocale();
   const named = scholars.filter((s) => ids.includes(s.id));
@@ -39,7 +43,11 @@ export function ScholarNames({
       {links ? (
         <Link
           href={scholarHref(scholar.id)}
-          className="touch-area inline-block text-accent underline underline-offset-4"
+          className={
+            links === 'quiet'
+              ? 'touch-area inline-block hover:text-accent'
+              : 'touch-area inline-block text-accent underline underline-offset-4'
+          }
         >
           {nameOf(scholar, locale)}
         </Link>

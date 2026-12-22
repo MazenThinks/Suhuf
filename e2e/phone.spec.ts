@@ -205,6 +205,7 @@ for (const locale of ['en', 'ar'] as const) {
           'dawah/?type=all',
           'dawah/?q=zzqx',
           'dawah/scholars/amgad-samir/',
+          'dawah/scholars/amgad-samir/?tab=short',
           'dawah/list/?id=PLtest-book-1',
           `dawah/watch/?v=${videoId('a', 11)}`,
           `dawah/watch/?v=${videoId('a', 3)}`,
@@ -227,6 +228,19 @@ for (const locale of ['en', 'ar'] as const) {
           }
           expect(await problemsIn(page), path).toEqual([]);
         }
+        // The feed of someone who follows others.
+        await page.evaluate(() =>
+          localStorage.setItem(
+            'suhuf.dawah',
+            JSON.stringify({ follows: ['amgad-samir', 'mohamed-elghaleez', 'ibrahem-emam'] }),
+          ),
+        );
+        await page.goto(`/${locale}/dawah/`);
+        await expect(
+          page.getByRole('region', { name: message(locale, 'Dawah.mine') }),
+        ).toBeVisible();
+        await expect(page.locator('main article').first()).toBeVisible();
+        expect(await problemsIn(page), 'dawah/ with follows').toEqual([]);
       });
 
       for (const mode of ['flow', 'lines', 'focus'] as const) {

@@ -21,7 +21,7 @@ export function ListCards({
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
   return (
-    <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
       {lists.map((list) => (
         <li key={list.id}>
           <Link

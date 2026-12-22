@@ -18,18 +18,20 @@ export default async function DawahPage({ params }: { params: Params }) {
   const t = await getTranslations('Dawah');
 
   return (
-    <main id="main" className="mx-auto max-w-content px-4 py-10 sm:px-6 md:py-14">
+    <main id="main" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 md:py-10">
       <link
         rel="alternate"
         type="application/atom+xml"
         href="/feeds/dawah.xml"
         title={t('feedTitle')}
       />
-      <h1 className="text-xl font-semibold md:text-2xl">{t('title')}</h1>
-      <p className="mt-3 max-w-reading text-ink-muted">{t('intro')}</p>
-      <noscript>
-        <p className="mt-4 text-ink-muted">{t('noScript')}</p>
-      </noscript>
+      <div className="mx-auto max-w-160">
+        <h1 className="text-xl font-semibold md:text-2xl">{t('title')}</h1>
+        <p className="mt-2 text-ink-muted">{t('intro')}</p>
+        <noscript>
+          <p className="mt-4 text-ink-muted">{t('noScript')}</p>
+        </noscript>
+      </div>
       <DawahHub front={frontOf(getDawah())} />
     </main>
   );

@@ -97,6 +97,7 @@
   --breakpoint-sm: 40rem;
   --breakpoint-md: 56.25rem;
   --breakpoint-lg: 75rem;
+  --breakpoint-rails: 80rem; /* the Dawah feed with a column on each side */
   --breakpoint-xl: 90rem;
 
   --container-content: 70rem; /* 1120px, index pages */
@@ -449,6 +450,46 @@
 }
 .seek-slider:disabled::-moz-range-thumb {
   background: var(--ink-faint);
+}
+
+/*
+ * Behind a video that has no picture (the pictures are YouTube's, and off at first), and at the end
+ * of a scholar's heading: eight-pointed stars and the crosses between them, in the accent colour,
+ * clear where something stands on them (`--star-fade`; by default the middle, where Play is).
+ */
+@utility star-ground {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: var(--accent);
+    opacity: 0.26;
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23000'%3E%3Cpath d='M56 28L47.8 36.2L47.8 47.8L36.2 47.8L28 56L19.8 47.8L8.2 47.8L8.2 36.2L0 28L8.2 19.8L8.2 8.2L19.8 8.2L28 0L36.2 8.2L47.8 8.2L47.8 19.8z'/%3E%3C/svg%3E")
+      center / 3.5rem,
+      var(--star-fade, radial-gradient(farthest-side, transparent 20%, #000 125%));
+    mask-composite: intersect;
+  }
+}
+
+@utility star-ground-end {
+  --star-fade: linear-gradient(to right, transparent 50%, #000 130%);
+  &:dir(rtl) {
+    --star-fade: linear-gradient(to left, transparent 50%, #000 130%);
+  }
+}
+
+/* A few short facts in a row, a dot between them. */
+@utility dotted-list {
+  & > :not(:last-child)::after {
+    content: '·';
+    margin-inline: 0.5rem;
+  }
+}
+
+/* A visitor's own Dawah feed, while the page starts with everyone's (components/dawah/feed.tsx). */
+[data-own-feed] [data-feed-first] {
+  visibility: hidden;
 }
 
 @utility quran-text {

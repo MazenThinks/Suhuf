@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import type { DawahUpdates } from './model';
+import type { Follows } from './follows';
+import type { Arrival, DawahUpdates } from './model';
 
 /**
  * What this visitor has seen of the Dawah section and what they chose there, on this device only
@@ -15,27 +16,36 @@ type Choices = {
   mark: boolean;
   /** The videos' pictures, which come from YouTube: only for those who ask. */
   pictures: boolean;
+  /** Shorts among the others: in the section's feed and on the home page. */
+  shorts: boolean;
+  /** Who they follow: scholars and channels by their ids (follows.ts). */
+  follows: Follows;
 };
 
-const KEY = 'suhuf.dawah';
-const DEFAULTS: Choices = { seen: null, mark: true, pictures: false };
+export const DAWAH_KEY = 'suhuf.dawah';
+const DEFAULTS: Choices = { seen: null, mark: true, pictures: false, shorts: true, follows: [] };
 let choices: Choices | null = null;
 const listeners = new Set<() => void>();
 
 function read(): Choices {
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    const stored = JSON.parse(localStorage.getItem(DAWAH_KEY) ?? '{}') as Record<string, unknown>;
     return {
       seen: typeof stored.seen === 'string' ? stored.seen : null,
       mark: stored.mark !== false,
       pictures: stored.pictures === true,
+      shorts: stored.shorts !== false,
+      follows: Array.isArray(stored.follows)
+        ? stored.follows.filter((id): id is string => typeof id === 'string')
+        : [],
     };
   } catch {
     return DEFAULTS;
   }
 }
 
-const current = () => {
+/** As they are now; `useDawahChoices` in a component. */
+export const current = () => {
   choices ??= read();
   return choices;
 };
@@ -43,7 +53,7 @@ const current = () => {
 export function choose(change: Partial<Choices>) {
   choices = { ...current(), ...change };
   try {
-    localStorage.setItem(KEY, JSON.stringify(choices));
+    localStorage.setItem(DAWAH_KEY, JSON.stringify(choices));
   } catch {
     // Not kept; it holds for this visit.
   }
@@ -53,7 +63,7 @@ export function choose(change: Partial<Choices>) {
 function subscribe(listener: () => void) {
   // Another tab saw it, or chose.
   const changed = (event: StorageEvent) => {
-    if (event.key !== KEY) return;
+    if (event.key !== DAWAH_KEY) return;
     choices = null;
     listener();
   };
@@ -83,22 +93,41 @@ export function useSeenBefore(latest: string): string | null {
 
 /** The newest arrival known: the page's own, or a later one found while the page stays open. */
 let newest = '';
+/** The videos that came with it. */
+let arrivals: readonly Arrival[] = [];
 let asked = Date.now();
 const HOUR = 3_600_000;
 
 async function look() {
   if (document.visibilityState !== 'visible' || Date.now() - asked < HOUR) return;
-  if (current().seen === null || !current().mark) return;
+  if (current().seen === null) return;
   asked = Date.now();
   try {
     const response = await fetch('/data/dawah/updates.json', { cache: 'no-cache' });
     if (!response.ok) return;
-    const { latest } = (await response.json()) as DawahUpdates;
-    if (latest > newest) newest = latest;
+    const { latest, videos } = (await response.json()) as DawahUpdates;
+    if (latest > newest) [newest, arrivals] = [latest, videos];
     for (const listener of listeners) listener();
   } catch {
     // Offline, most likely: the next look is an hour away.
   }
+}
+
+const NONE: readonly Arrival[] = [];
+/**
+ * What came since the page was made, once a tab left open has looked again (`look`, which the mark
+ * in the header sets going on every page).
+ */
+export const useArrivals = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => arrivals,
+    () => NONE,
+  );
+
+/** The section shows them now: nothing is left to mark. */
+export function sawArrivals() {
+  if (newest > (current().seen ?? '')) choose({ seen: newest });
 }
 
 /**

@@ -1,9 +1,9 @@
 'use client';
 
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, Suspense, useEffect, useMemo, useRef } from 'react';
 import { Notice } from '@/components/ui/notice';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
@@ -18,37 +18,18 @@ import {
   kindOf,
   listHref,
   listsByVideo,
-  type Titled,
   videoEntry,
   watchHref,
   youtubeVideo,
 } from '@/lib/dawah/model';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { startAtTop, useStartAtTop } from '@/lib/start-at-top';
+import { FollowButton } from './follow-button';
+import { BackLink, OutLink } from './links';
 import { LoadFailed } from './load-failed';
-import { ScholarNames, TitleText } from './titles';
+import { plainTitle, ScholarNames, TitleText } from './titles';
 import { VideoFrame } from './video-frame';
 import { Day, Tag, VideoRow } from './video-row';
-
-export const plainTitle = (title: Titled, locale: string) =>
-  locale === 'ar' ? title.ar : (title.en ?? title.ar);
-
-/** Out to YouTube, in a new tab. */
-export function OutLink({ href, children }: { href: string; children: ReactNode }) {
-  const t = useTranslations('Dawah');
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="touch-area inline-flex items-center gap-2 text-sm text-accent underline underline-offset-4"
-    >
-      <span className="min-w-0 wrap-break-word">{children}</span>
-      <ExternalLink aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
-      <span className="sr-only">{t('newTab')}</span>
-    </a>
-  );
-}
 
 /** The page's title, while it is this page. */
 export function useDocumentTitle(title: string | null) {
@@ -61,18 +42,6 @@ export function useDocumentTitle(title: string | null) {
       document.title = before;
     };
   }, [t, title]);
-}
-
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="touch-area inline-flex items-center gap-2 text-sm text-accent underline underline-offset-4"
-    >
-      <ArrowLeft aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0 rtl:rotate-180" />
-      <span className="min-w-0 wrap-break-word">{children}</span>
-    </Link>
-  );
 }
 
 /** Previous and next in the list it is watched in, in that list's own order. */
@@ -246,6 +215,13 @@ function VideoPage({
         <span>
           <ScholarNames ids={video.scholars} scholars={catalog.scholars} links />
         </span>
+        {scholar && video.scholars.length === 1 && (
+          <FollowButton
+            ids={[scholar.id]}
+            name={scholar.name[locale]}
+            channels={catalog.channels}
+          />
+        )}
         {video.published && (
           <span className="text-sm">
             {t.rich('published', { date: () => <Day day={video.published ?? ''} /> })}
@@ -292,7 +268,7 @@ function VideoPage({
       {more.length > 0 && scholar && (
         <section aria-labelledby="more-from" className="mt-10">
           <h2 id="more-from" className="text-lg font-semibold">
-            {t('moreFrom', { name: locale === 'ar' ? scholar.name.ar : scholar.name.en })}
+            {t('moreFrom', { name: scholar.name[locale] })}
           </h2>
           <ul className="mt-3 border-t border-rule">
             {more.flatMap((i) =>

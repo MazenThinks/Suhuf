@@ -12,8 +12,8 @@ import {
   useState,
 } from 'react';
 import { Button } from '@/components/ui/button';
+import { type Chip, Chips } from '@/components/ui/chips';
 import { FilterSelect } from '@/components/ui/filter-select';
-import { Monogram } from '@/components/ui/monogram';
 import { Notice } from '@/components/ui/notice';
 import { SearchField } from '@/components/ui/search-field';
 import { SkeletonLines } from '@/components/ui/skeleton';
@@ -30,18 +30,17 @@ import {
   listsByVideo,
   NO_FILTERS,
   readHub,
-  scholarHref,
   type VideoType,
   videoEntry,
 } from '@/lib/dawah/model';
 import { type DawahFound, searchDawah } from '@/lib/dawah/search';
-import { useSeenBefore } from '@/lib/dawah/seen';
 import { formatNumber } from '@/lib/format';
 import { startAtTop } from '@/lib/start-at-top';
 import { useAddressSearch } from '@/lib/use-address-search';
-import { Follow } from './follow';
+import { Feed } from './feed';
+import { KeepUp } from './keep-up';
 import { ListCards } from './list-card';
-import { PicturesSwitch } from './picture';
+import { LoadFailed } from './load-failed';
 import { VideoRow } from './video-row';
 
 const PAGE = 30;
@@ -85,102 +84,24 @@ function Part({
   );
 }
 
-/** The way in without a search: the latest, the scholars, then each kind of playlist. */
-function Front({ front }: { front: DawahFront }) {
+/** Each kind of playlist, under the feed. */
+function Collections({ front }: { front: DawahFront }) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
-  const before = useSeenBefore(front.latest);
-  const arrived = before === null ? 0 : front.arrivals.filter((added) => added > before).length;
-  const number = (value: number) => formatNumber(value, locale);
-  return (
-    <>
-      {front.total === 0 ? (
-        <div className="mt-8">
-          <Notice kind="empty">{t('emptyLibrary')}</Notice>
-        </div>
-      ) : (
-        <Part
-          title={t('latest')}
-          more={
-            front.total > front.recent.length && {
-              href: hubHref('', { scholar: null, type: 'all' }),
-              label: t('allVideos'),
-            }
-          }
-        >
-          {arrived > 0 && (
-            <p className="mt-1 text-sm text-accent">
-              {t('newSince', {
-                formatted: `${number(arrived)}${arrived === front.arrivals.length ? '+' : ''}`,
-              })}
-            </p>
-          )}
-          <ul className="mt-3 border-t border-rule">
-            {front.recent.map((video) => (
-              <VideoRow
-                key={video.id}
-                video={video}
-                scholars={front.scholars}
-                isNew={before !== null && video.added > before}
-              />
-            ))}
-          </ul>
-        </Part>
-      )}
-
-      <Part title={t('scholars')}>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {front.scholars.map((scholar) => {
-            const name = locale === 'ar' ? scholar.name.ar : scholar.name.en;
-            return (
-              <li key={scholar.id}>
-                <Link
-                  href={scholarHref(scholar.id)}
-                  className="flex h-full items-center gap-3 rounded-sheet border border-rule bg-paper-raised p-4 transition-colors duration-150 hover:border-accent"
-                >
-                  <Monogram name={name} />
-                  <span className="min-w-0">
-                    <span className="block font-semibold wrap-break-word">{name}</span>
-                    <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted">
-                      <span>
-                        {t('videosCount', {
-                          count: scholar.videos,
-                          formatted: number(scholar.videos),
-                        })}
-                      </span>
-                      {scholar.lists > 0 && (
-                        <span>
-                          {t('listsCount', {
-                            count: scholar.lists,
-                            formatted: number(scholar.lists),
-                          })}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </Part>
-
-      {front.lists.map(({ kind, total, first }) => (
-        <Part
-          key={kind}
-          title={t(groupTitle[kind])}
-          more={
-            total > first.length && {
-              href: hubHref('', { scholar: null, type: kind }),
-              label: t('allOf', { count: number(total) }),
-            }
-          }
-        >
-          <ListCards lists={first} scholars={front.scholars} />
-        </Part>
-      ))}
-    </>
-  );
+  return front.lists.map(({ kind, total, first }) => (
+    <Part
+      key={kind}
+      title={t(groupTitle[kind])}
+      more={
+        total > first.length && {
+          href: hubHref('', { scholar: null, type: kind }),
+          label: t('allOf', { count: formatNumber(total, locale) }),
+        }
+      }
+    >
+      <ListCards lists={first} scholars={front.scholars} />
+    </Part>
+  ));
 }
 
 /** What a search found: the playlists, then the videos, a page at a time. */
@@ -272,15 +193,19 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
     search.clear(NO_FILTERS);
     input.current?.focus();
   };
-  const option = (label: string, count: number) =>
-    t('option', { name: label, count: formatNumber(count, locale) });
   const total = found?.videos.length ?? 0;
   const address = hubHref(asked, filters);
+  const types: Chip<VideoType | 'any'>[] = [
+    { value: 'any', label: t('anyType') },
+    ...front.types.map((value) => ({ value, label: t(`types.${value}`) })),
+  ];
+  // One column for the feed and for what a search finds, in the middle of the page.
+  const column = 'mx-auto w-full max-w-160';
 
   return (
     <>
       {front.total > 0 && (
-        <div className="mt-8">
+        <div className={`${column} mt-6 space-y-4`}>
           <SearchField
             ref={input}
             label={t('searchLabel')}
@@ -290,73 +215,64 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
             onChange={search.setQuery}
             onFocus={() => setTouched(true)}
           />
-          <fieldset
-            className="mt-4 grid max-w-reading grid-cols-2 gap-3"
-            onFocus={() => setTouched(true)}
-          >
-            <legend className="sr-only">{t('filtersLegend')}</legend>
-            <FilterSelect
-              label={t('scholar')}
-              any={t('anyScholar')}
-              value={filters.scholar}
-              onChange={(scholar) => search.set({ scholar })}
-              options={front.scholars.map((s) => ({
-                value: s.id,
-                label: option(locale === 'ar' ? s.name.ar : s.name.en, s.videos),
-              }))}
-            />
-            <FilterSelect<VideoType>
-              label={t('type')}
-              any={t('anyType')}
-              value={filters.type === 'all' ? null : filters.type}
-              onChange={(type) => search.set({ type })}
-              options={front.types.map(({ value, count }) => ({
-                value,
-                label: option(t(`types.${value}`), count),
-              }))}
-            />
-          </fieldset>
-          <div className="mt-5">
-            <PicturesSwitch />
-          </div>
+          <Chips
+            legend={t('type')}
+            name="dawah-type"
+            value={filters.type === null || filters.type === 'all' ? 'any' : filters.type}
+            onChange={(type) => search.set({ type: type === 'any' ? null : type })}
+            options={types}
+          />
         </div>
       )}
 
-      {!active ? (
-        <Front front={front} />
-      ) : (
+      {front.total === 0 ? (
+        <div className={`${column} mt-8`}>
+          <Notice kind="empty">{t('emptyLibrary')}</Notice>
+        </div>
+      ) : !active ? (
         <>
-          <div className="mt-6 flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p role="status" className="text-sm text-ink-muted">
-              {/* While it searches, the lines in the results' place say so. */}
-              {found && (
-                <>
-                  {t('found', { count: total, formatted: formatNumber(total, locale) })}
-                  {found.lists.length > 0 &&
-                    `${locale === 'ar' ? '، ' : ', '}${t('listsCount', {
-                      count: found.lists.length,
-                      formatted: formatNumber(found.lists.length, locale),
-                    })}`}
-                </>
-              )}
-            </p>
+          <Feed front={front} />
+          <Collections front={front} />
+        </>
+      ) : (
+        <div className={column}>
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <div className="w-full max-w-72">
+              <FilterSelect
+                label={t('scholar')}
+                any={t('anyScholar')}
+                value={filters.scholar}
+                onChange={(scholar) => search.set({ scholar })}
+                options={front.scholars.map((s) => ({
+                  value: s.id,
+                  label: t('option', {
+                    name: s.name[locale],
+                    count: formatNumber(s.videos, locale),
+                  }),
+                }))}
+              />
+            </div>
             {(found === null || total > 0) && (
               <Button size="sm" variant="ghost" onClick={clear}>
                 {t('clear')}
               </Button>
             )}
           </div>
+          <p role="status" className="mt-3 mb-3 min-h-5 text-sm text-ink-muted">
+            {/* While it searches, the lines in the results' place say so. */}
+            {found && (
+              <>
+                {t('found', { count: total, formatted: formatNumber(total, locale) })}
+                {found.lists.length > 0 &&
+                  `${locale === 'ar' ? '، ' : ', '}${t('listsCount', {
+                    count: found.lists.length,
+                    formatted: formatNumber(found.lists.length, locale),
+                  })}`}
+              </>
+            )}
+          </p>
           {catalog.failed ? (
-            <Notice
-              kind="error"
-              action={
-                <Button size="sm" onClick={catalog.retry}>
-                  {t('retry')}
-                </Button>
-              }
-            >
-              {t('loadFailed')}
-            </Notice>
+            <LoadFailed retry={catalog.retry} />
           ) : !found || !catalog.data ? (
             <SkeletonLines label={t('searching')} />
           ) : total === 0 ? (
@@ -373,16 +289,18 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
           ) : (
             <Found key={address} catalog={catalog.data} found={found} address={address} />
           )}
-        </>
+        </div>
       )}
 
-      <Follow
-        feed="/feeds/dawah.xml"
-        channels={front.channels}
-        checked={front.checked}
-        each
-        partial={front.partial}
-      />
+      <div className={column}>
+        <KeepUp
+          feed="/feeds/dawah.xml"
+          channels={front.channels}
+          checked={front.checked}
+          each
+          partial={front.partial}
+        />
+      </div>
     </>
   );
 }
@@ -392,8 +310,8 @@ function HubAtAddress({ front }: { front: DawahFront }) {
 }
 
 /**
- * The Dawah section (spec §4.8): search and filters held in the address, the latest videos, the
- * scholars and their playlists. The page itself holds what is seen first; the whole library loads
+ * The Dawah section (spec §4.8): search and filters held in the address, the feed, who else there is
+ * to follow, and the playlists. The page itself holds what is seen first; the whole library loads
  * when it is first needed.
  */
 export function DawahHub({ front }: { front: DawahFront }) {
