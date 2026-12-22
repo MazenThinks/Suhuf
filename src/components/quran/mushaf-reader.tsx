@@ -28,13 +28,14 @@ import { Notice } from '@/components/ui/notice';
 import { say } from '@/components/ui/toast';
 import { PanelToggle } from '@/components/workspace/panel-toggle';
 import type { Locale } from '@/i18n/routing';
-import { ayahCopyText, ayahPath, type ReaderTarget, targetFromHash } from '@/lib/ayah-share';
+import type { AyahSpan } from '@/lib/ayah-selection';
+import { ayahCopyText, type ReaderTarget, targetFromHash } from '@/lib/ayah-share';
 import { cx } from '@/lib/cx';
 import { ayahCountOf, type Place, unitBounds } from '@/lib/divisions';
 import { focusInPlace, ownsArrowKeys } from '@/lib/focus';
 import { formatNumber, surahName } from '@/lib/format';
 import { createGlide } from '@/lib/glide';
-import { bookmarkKey } from '@/lib/library/model';
+import { bookmarkKey, highlightKey } from '@/lib/library/model';
 import {
   ayahId,
   ayahOnPage,
@@ -61,6 +62,7 @@ import {
   useSpread,
   useWorkspace,
 } from '@/stores/workspace';
+import type { AyahMenuRequest } from './ayah-menu';
 import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
 import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
 import { SurahTitle } from './surah-banner';
@@ -68,6 +70,10 @@ import type { SurahTexts, TranslationReport } from './translation-source';
 
 // Loaded the first time a reader opens a Tafsir.
 const TafsirDialog = dynamic(() => import('./tafsir-dialog'), { ssr: false });
+// Loaded after the page: the menu for the text selected (highlight, play, share).
+const AyahMenu = dynamic(() => import('./ayah-menu'), { ssr: false });
+// Loaded the first time some Ayahs are shared.
+const ShareDialog = dynamic(() => import('./share-dialog'), { ssr: false });
 // Loaded only for a reader who shows a translation (it brings TanStack Query).
 const TranslationSource = dynamic(() => import('./translation-source'), { ssr: false });
 // The settings panel (with the translations catalog) loads when first opened, or when the pointer
@@ -91,10 +97,10 @@ type Catalog = typeof import('@/lib/reciters-catalog');
 
 /**
  * Offered on every Ayah, in the spec's order; "play from here" joins them when the recording can be
- * followed, and the bookmark is left out when this browser can't keep My Library.
+ * followed, and the highlight and bookmark are left out when this browser can't keep My Library.
  */
-const ACTIONS: AyahAction[] = ['copy', 'share', 'bookmark', 'tafsir'];
-const WITHOUT_LIBRARY = ACTIONS.filter((action) => action !== 'bookmark');
+const ACTIONS: AyahAction[] = ['copy', 'share', 'highlight', 'bookmark', 'tafsir'];
+const WITHOUT_LIBRARY = ACTIONS.filter((action) => action !== 'bookmark' && action !== 'highlight');
 
 /** Keys that scroll the page when nothing focusable has them. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -1033,6 +1039,10 @@ export function MushafReader({
   const toggleBookmark = useToggleBookmark();
   const bookmarked = (surah: number, ayah: number) =>
     bookmarkKey({ kind: 'ayah', surah, ayah }) in bookmarks;
+  const highlights = useLibrary((s) => s.highlights);
+  const markOf = (surah: number, ayah: number) => highlights[highlightKey(surah, ayah)]?.color;
+  const [menuRequest, setMenuRequest] = useState<AyahMenuRequest>(null);
+  const forgetMenuRequest = useCallback(() => setMenuRequest(null), []);
 
   const reference = (surah: number, ayah: number) =>
     t('copyReference', {
@@ -1055,29 +1065,14 @@ export function MushafReader({
       say(t('copyFailed'));
     }
   };
-  const shareAyah = async (surah: number, ayah: number) => {
-    const url = new URL(ayahPath(locale, surah, ayah), window.location.origin).href;
-    // Phones get the system share sheet; elsewhere the link is copied.
-    if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
-      try {
-        await navigator.share({ title: reference(surah, ayah), url });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      say(t('linkCopied', { ayah: formatNumber(ayah, locale) }));
-    } catch {
-      say(t('copyFailed'));
-    }
-  };
+  const [sharing, setSharing] = useState<AyahSpan | null>(null);
 
   const [tafsir, setTafsir] = useState<Place | null>(null);
-  const onAction = (action: AyahAction, surah: number, ayah: number) => {
+  const onAction = (action: AyahAction, surah: number, ayah: number, button: HTMLElement) => {
+    const span: AyahSpan = { from: [surah, ayah], to: [surah, ayah] };
     if (action === 'copy') void copyAyah(surah, ayah);
-    else if (action === 'share') void shareAyah(surah, ayah);
+    else if (action === 'share') setSharing(span);
+    else if (action === 'highlight') setMenuRequest({ span, anchor: button });
     else if (action === 'tafsir') setTafsir([surah, ayah]);
     else if (action === 'bookmark') toggleBookmark({ kind: 'ayah', surah, ayah });
   };
@@ -1147,6 +1142,8 @@ export function MushafReader({
   // The Surah the reader is in: for the reciter line and "Go to Ayah".
   const place = useWorkspace((s) => s.place);
   const placeSurah = mode === 'focus' ? focusPlace[0] : (place?.surah ?? position[0]);
+  // In the settings, the Surah they were opened in: the text can still settle under them.
+  const settingsSurah = settingsPlace.current?.[0] ?? placeSurah;
   const alternative =
     playing && player.sync === 'none' && catalog
       ? catalog.followableAlternative(playing.recitation, playing.surah)
@@ -1276,12 +1273,12 @@ export function MushafReader({
           {settingsOpen && (
             <ReaderSettings
               display={<AyahDisplaySwitch value={mode} onChange={pickMode} showLegend />}
-              surahName={nameOf(placeSurah, locale)}
-              ayahCount={ayahCountOf(placeSurah)}
+              surahName={nameOf(settingsSurah, locale)}
+              ayahCount={ayahCountOf(settingsSurah)}
               onGoTo={(ayah) => {
                 setSettingsOpen(false);
                 if (reciting) setFollowing(false);
-                goTo({ kind: 'ayah', surah: placeSurah, ayah }, { smooth: true });
+                goTo({ kind: 'ayah', surah: settingsSurah, ayah }, { smooth: true });
               }}
             />
           )}
@@ -1367,8 +1364,9 @@ export function MushafReader({
             }}
             onStep={step}
             actions={offered}
-            onAction={(action) => onAction(action, ...focusPlace)}
+            onAction={(action, button) => onAction(action, ...focusPlace, button)}
             bookmarked={bookmarked(...focusPlace)}
+            mark={markOf(...focusPlace)}
           />
         ) : (
           <div>
@@ -1387,6 +1385,7 @@ export function MushafReader({
                     actionsFor,
                     onAction,
                     bookmarked,
+                    markOf,
                     translationOf,
                     surahHead,
                     segmentNote,
@@ -1417,6 +1416,18 @@ export function MushafReader({
         </div>
       )}
 
+      {hydrated && (
+        <AyahMenu
+          view={viewRef}
+          top={below}
+          bottom={readingBottom}
+          request={menuRequest}
+          onClosed={forgetMenuRequest}
+          onShare={setSharing}
+          scope={mode === 'focus' ? `focus ${focusPlace.join(':')}` : mode}
+        />
+      )}
+      {sharing && <ShareDialog span={sharing} onClose={() => setSharing(null)} />}
       {tafsir && (
         <TafsirDialog
           surah={tafsir[0]}

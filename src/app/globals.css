@@ -36,6 +36,10 @@
   --accent-soft: #e3eeec;
   --gilt: #a9874a;
   --danger: #a3392b;
+  --mark-gold: #f3dfa2;
+  --mark-green: #cde3bd;
+  --mark-blue: #c8dcee;
+  --mark-rose: #f3d0cb;
 }
 
 [data-theme='dark'] {
@@ -51,6 +55,10 @@
   --accent-soft: #1d2e2c;
   --gilt: #c9a867;
   --danger: #e08a7e;
+  --mark-gold: #4f3f16;
+  --mark-green: #2b4524;
+  --mark-blue: #213f59;
+  --mark-rose: #562f2d;
 }
 
 /* Only Suhuf's own scales exist: Tailwind's default palette, sizes and weights are removed. */
@@ -104,6 +112,15 @@
   @keyframes ayah-in {
     from {
       opacity: 0;
+    }
+  }
+
+  /* The menu for the text selected fades in where it stands (ayah-menu.tsx). */
+  --animate-menu-in: menu-in 140ms var(--ease-enter);
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      scale: 0.97;
     }
   }
 
@@ -218,7 +235,8 @@
     opacity: 1;
   }
 }
-[data-band='inline'] {
+[data-band='inline'],
+[data-mark] {
   --stroke: 0.66;
   position: relative;
   font-size: calc(var(--stroke) * 1em);
@@ -239,6 +257,42 @@
   background-color: var(--accent-soft);
   box-shadow: 0 0 0 0.2em var(--accent-soft);
   transition-duration: 200ms, 200ms, 0s;
+}
+
+/*
+ * Highlighted Ayahs (components/quran/ayah-menu.tsx; the owner's twenty-first pass): the reader's own
+ * highlighter, in one of four colours, the same in the three modes: a stroke behind each line of the
+ * Ayah's words, made as Mushaf flow's (above): shorter than the line, beneath all the text of its
+ * paragraph (which is isolated), so it covers no mark, its own or the next line's, and moves nothing.
+ * Recited, a highlighted Ayah keeps its colour: in Mushaf flow an accent line runs around its
+ * strokes; elsewhere the card (or nothing, in One Ayah) shows it as before.
+ */
+[data-mark] {
+  z-index: -1;
+  background-color: var(--mark);
+  box-shadow: 0 0 0 0.12em var(--mark);
+  cursor: pointer;
+}
+:is([data-mark='gold'], [data-swatch='gold']) {
+  --mark: var(--mark-gold);
+}
+:is([data-mark='green'], [data-swatch='green']) {
+  --mark: var(--mark-green);
+}
+:is([data-mark='blue'], [data-swatch='blue']) {
+  --mark: var(--mark-blue);
+}
+:is([data-mark='rose'], [data-swatch='rose']) {
+  --mark: var(--mark-rose);
+}
+[data-swatch] {
+  background-color: var(--mark);
+}
+[data-mark][data-band='inline'][aria-current='true'] {
+  background-color: var(--mark);
+  box-shadow:
+    0 0 0 0.12em var(--mark),
+    0 0 0 calc(0.12em + 1.5px) var(--accent);
 }
 
 /*
@@ -990,6 +1044,13 @@ html[data-quran-font='amiri'] {
  * field and the cartouche take the page's, and the frame the system's.
  */
 @media (forced-colors: active) {
+  /* A highlighted Ayah is outlined, since its colour is gone; the menu's swatches keep theirs. */
+  [data-mark] {
+    outline: 1px dotted CanvasText;
+  }
+  [data-swatch] {
+    forced-color-adjust: none;
+  }
   .surah-calligraphy,
   .surah-banner-cap::after,
   .surah-banner-middle::after,

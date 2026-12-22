@@ -7,6 +7,8 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { PlayerBar } from '@/components/player/player-bar';
 import { PlayerControls } from '@/components/player/player-controls';
+import { SeekSlider } from '@/components/player/seek-slider';
+import { VolumeControl } from '@/components/player/volume-control';
 import { QuranCredits } from '@/components/quran/ayah-block';
 import { SurahRow } from '@/components/quran/surah-row';
 import { Button, IconButton } from '@/components/ui/button';
@@ -14,6 +16,7 @@ import { Notice } from '@/components/ui/notice';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { requireLocale } from '@/i18n/locale';
 import type { Locale } from '@/i18n/routing';
+import { formatNumber } from '@/lib/format';
 import { getSurah, getSurahText } from '@/lib/quran';
 import { AyahDisplayPreview, type PreviewSurah } from './_ayah-preview';
 import { playerSpecimens } from './_fixtures';
@@ -111,6 +114,19 @@ export default async function DesignPage({ params }: { params: Params }) {
     return {
       title: tPlayer('surahTitle', { name: locale === 'ar' ? surah.name : surah.transliteration }),
       subtitle: `${specimen.reciter[locale]} · ${specimen.riwayah[locale]}`,
+      mini: {
+        form: 'pill' as const,
+        code: specimen.recitation.split('/')[0] ?? '',
+        reciter: specimen.reciter[locale],
+        surah: locale === 'ar' ? surah.name : surah.transliteration,
+        range: tPlayer('ayahRange', {
+          count: surah.ayahCount,
+          from: formatNumber(1, locale),
+          to: formatNumber(surah.ayahCount, locale),
+        }),
+        seek: <SeekSlider position={specimen.position} duration={specimen.duration} />,
+      },
+      volume: <VolumeControl volume={0.8} muted={false} className="flex" sliderClassName="w-18" />,
     };
   };
   const synced = playerSpecimens.withTimings;
@@ -238,11 +254,7 @@ export default async function DesignPage({ params }: { params: Params }) {
                 {t('playing')} · {t('withSync')}
               </figcaption>
               <div className="overflow-hidden rounded-sheet border border-rule">
-                <PlayerBar
-                  {...playerText(synced)}
-                  playing
-                  progress={synced.position / synced.duration}
-                />
+                <PlayerBar {...playerText(synced)} playing />
               </div>
             </figure>
             <figure>
@@ -250,11 +262,7 @@ export default async function DesignPage({ params }: { params: Params }) {
                 {t('paused')} · {t('withoutSync')}
               </figcaption>
               <div className="overflow-hidden rounded-sheet border border-rule">
-                <PlayerBar
-                  {...playerText(unsynced)}
-                  playing={false}
-                  progress={unsynced.position / unsynced.duration}
-                />
+                <PlayerBar {...playerText(unsynced)} playing={false} />
               </div>
             </figure>
           </div>
@@ -268,7 +276,6 @@ export default async function DesignPage({ params }: { params: Params }) {
               <PlayerBar
                 {...playerText(synced)}
                 playing
-                progress={synced.position / synced.duration}
                 open
                 more={
                   <PlayerControls
@@ -286,7 +293,6 @@ export default async function DesignPage({ params }: { params: Params }) {
               <PlayerBar
                 {...playerText(unsynced)}
                 playing={false}
-                progress={unsynced.position / unsynced.duration}
                 open
                 more={
                   <PlayerControls
@@ -315,12 +321,7 @@ export default async function DesignPage({ params }: { params: Params }) {
         </Section>
       </main>
 
-      <PlayerBar
-        {...playerText(synced)}
-        playing
-        progress={synced.position / synced.duration}
-        docked
-      />
+      <PlayerBar {...playerText(synced)} playing docked />
     </>
   );
 }

@@ -247,7 +247,7 @@ test('a backup: saved, loaded again; a file that is not one is refused and chang
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^suhuf-library-\d{4}-\d{2}-\d{2}\.json$/);
   const saved = JSON.parse(readFileSync(await file.path(), 'utf8'));
-  expect(saved).toMatchObject({ format: 'suhuf-library', version: 1 });
+  expect(saved).toMatchObject({ format: 'suhuf-library', version: 2, highlights: [] });
   expect(saved.bookmarks).toEqual([
     expect.objectContaining({ key: 'ayah:1:5', kind: 'ayah', surah: 1, ayah: 5 }),
   ]);
@@ -280,7 +280,7 @@ test('a backup: saved, loaded again; a file that is not one is refused and chang
   await expect(page.getByRole('link', { name: 'Al-Faatiha 1:5' })).toHaveCount(0);
   await load('backup.json', JSON.stringify(saved));
   await expect(status).toHaveText(
-    message('en', 'Library.imported', { bookmarks: '1', playlists: '0' }),
+    message('en', 'Library.imported', { bookmarks: '1', highlights: '0', playlists: '0' }),
   );
   await expect(page.getByRole('link', { name: 'Al-Faatiha 1:5' })).toBeVisible();
 });

@@ -22,10 +22,12 @@ import {
 } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
 import { useRange } from '@/stores/range';
-import { useWorkspace } from '@/stores/workspace';
+import { useCardRoom, useEdge, useWorkspace } from '@/stores/workspace';
+import type { MiniForm } from './mini-player';
 import { PlayerBar } from './player-bar';
 import { PlayerControls, type SyncStatus } from './player-controls';
 import { RangeEditor } from './range-editor';
+import { AyahSlider, SeekSlider } from './seek-slider';
 import { rangeItems, useRangeActions, useRangePlan } from './use-range-plan';
 import { VolumeControl } from './volume-control';
 
@@ -98,6 +100,9 @@ export default function PlayerDock() {
     })),
   );
   const updatePreferences = usePreferences((s) => s.update);
+  const edge = useEdge();
+  const cardRoom = useCardRoom();
+  const form: MiniForm = !edge ? 'pill' : cardRoom ? 'card' : 'stack';
   const barRef = useRef<HTMLElement>(null);
 
   // The catalog, once there is something to play: a recitation, or a reading page (its range).
@@ -169,30 +174,25 @@ export default function PlayerDock() {
   const meta = item ? surahs[item.surah - 1] : undefined;
   const title = meta ? t('surahTitle', { name: surahName(meta, locale) }) : '';
   const reciter = item ? item.recitation.reciter[locale] : '';
+  const ayahsOf = ({ from, to }: { from: number; to: number }) =>
+    t('ayahRange', {
+      count: to - from + 1,
+      from: formatNumber(from, locale),
+      to: formatNumber(to, locale),
+    });
+  /** The division or range an item is a part of: "Juz' 2", "Your range"; empty for a Surah's own. */
+  const partOf = ({ part }: QueueItem) =>
+    part
+      ? t(`units.${part.unit}`, {
+          number: formatNumber(part.n, locale),
+          // Half Hizb n is the first or second half of Hizb ⌈n/2⌉.
+          hizb: formatNumber(Math.ceil(part.n / 2), locale),
+          half: part.n % 2 === 1 ? 'first' : 'second',
+        })
+      : '';
   /** What of the Surah an item is: "Juz' 2 · Ayahs 142–202"; empty for a whole Surah. */
-  const detailOf = (q: QueueItem) => {
-    const { from, to } = itemRange(q);
-    return [
-      q.part
-        ? t(`units.${q.part.unit}`, {
-            number: formatNumber(q.part.n, locale),
-            // Half Hizb n is the first or second half of Hizb ⌈n/2⌉.
-            hizb: formatNumber(Math.ceil(q.part.n / 2), locale),
-            half: q.part.n % 2 === 1 ? 'first' : 'second',
-          })
-        : '',
-      isPartial(q)
-        ? t('ayahRange', {
-            count: to - from + 1,
-            from: formatNumber(from, locale),
-            to: formatNumber(to, locale),
-          })
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  };
-  const detail = item ? detailOf(item) : '';
+  const detailOf = (q: QueueItem) =>
+    [partOf(q), isPartial(q) ? ayahsOf(itemRange(q)) : ''].filter(Boolean).join(' · ');
 
   // Lock screen and media keys, in the interface language.
   useEffect(() => {
@@ -256,11 +256,7 @@ export default function PlayerDock() {
               to: formatNumber(last.to, locale),
             })
           : first.from > 1 || last.to < (surahs[first.surah - 1]?.ayahCount ?? 0)
-            ? t('ayahRange', {
-                count: last.to - first.from + 1,
-                from: formatNumber(first.from, locale),
-                to: formatNumber(last.to, locale),
-              })
+            ? ayahsOf({ from: first.from, to: last.to })
             : '';
     const by = plan.using ? plan.using.reciter[locale] : '';
     return (
@@ -269,14 +265,12 @@ export default function PlayerDock() {
         <PlayerBar
           ref={barRef}
           docked
-          idle
           photo={photo}
           quiet
           title={t('surahTitle', { name: nameOf(startSurah) })}
           subtitle={[by, what].filter(Boolean).join(' · ')}
           playing={pending}
           busy={pending}
-          progress={0}
           playLabel={
             first && last
               ? tRange('playSpan', {
@@ -301,7 +295,6 @@ export default function PlayerDock() {
 
   const playing = state.status === 'playing' || state.status === 'loading';
   const busy = state.status === 'loading';
-  const perAyah = state.sync === 'per-ayah';
   const known = state.current !== null && state.current >= 1;
   const ayahLabel = known
     ? t('ayahProgress', {
@@ -309,17 +302,12 @@ export default function PlayerDock() {
         total: formatNumber(meta.ayahCount, locale),
       })
     : undefined;
-  // A range of Ayahs: its place in the file (the seek bar and progress cover only the range).
+  // A range of Ayahs: its place in the file (the seek bar covers only the range).
   const { from, to } = itemRange(item);
   const spanStart = state.span?.start ?? 0;
   const spanEnd = state.span?.end ?? state.duration;
   const position = Math.max(0, state.position - spanStart);
   const duration = state.duration > 0 ? Math.max(0, spanEnd - spanStart) : 0;
-  const progress = perAyah
-    ? Math.max(0, (state.current ?? from) - from + (state.current === 0 ? 0 : 1)) / (to - from + 1)
-    : duration > 0
-      ? Math.min(1, position / duration)
-      : 0;
   const error =
     state.status === 'error'
       ? state.error === 'network'
@@ -328,9 +316,7 @@ export default function PlayerDock() {
           ? t('errorRange')
           : t('errorUnavailable')
       : undefined;
-  // Who recites first, directly under the Surah's name (the owner's eleventh pass), then which
-  // part of it; an error in their place.
-  const subtitle = error ?? (detail ? `${reciter} · ${detail}` : reciter);
+  const seek = (seconds: number) => withEngine((engine) => engine.seek(seconds + spanStart));
   const canNext = canStep(state.queue, state.index, 1);
   const canPrevious = canStep(state.queue, state.index, -1);
 
@@ -343,20 +329,50 @@ export default function PlayerDock() {
         docked
         photo={photo}
         title={title}
-        subtitle={subtitle}
+        subtitle={reciter}
         playing={playing}
         busy={busy}
-        progress={progress}
         canNext={canNext}
         quiet={steady && settled}
+        mini={{
+          form,
+          code: item.recitation.reciter.code,
+          reciter,
+          surah: surahName(meta, locale),
+          // Always said, the whole Surah's too; what it is a part of, where there is the room.
+          range: [form === 'card' ? partOf(item) : '', ayahsOf({ from, to })]
+            .filter(Boolean)
+            .join(' · '),
+          error,
+          // One file per Ayah: the place among them, not the seconds of each.
+          seek:
+            state.sync === 'per-ayah' && to > from ? (
+              <AyahSlider
+                from={from}
+                to={to}
+                current={state.current ?? from}
+                total={meta.ayahCount}
+                onAyah={(ayah) => withEngine((engine) => void engine.goToAyah(ayah))}
+              />
+            ) : (
+              <SeekSlider
+                position={position}
+                duration={duration}
+                buffered={state.buffered}
+                onSeek={seek}
+              />
+            ),
+        }}
         volume={
           <VolumeControl
             volume={state.volume}
             muted={state.muted}
             onVolume={(volume) => withEngine((engine) => engine.setVolume(volume))}
             onMute={(muted) => withEngine((engine) => engine.setMuted(muted))}
-            className="flex"
-            sliderClassName="w-20"
+            className={form === 'stack' ? 'flex flex-col' : 'flex'}
+            sliderClassName={
+              form === 'stack' ? 'w-13' : form === 'card' ? 'w-18' : 'w-18 max-sm:hidden'
+            }
           />
         }
         onToggle={() => withEngine((engine) => engine.toggle())}
@@ -391,7 +407,7 @@ export default function PlayerDock() {
             queueIndex={state.index}
             canPreviousSurah={canPrevious}
             onStop={() => withEngine((engine) => engine.stop())}
-            onSeek={(seconds) => withEngine((engine) => engine.seek(seconds + spanStart))}
+            onSeek={seek}
             onStepAyah={(step) => withEngine((engine) => engine.stepAyah(step))}
             onStepSurah={(step) => withEngine((engine) => engine.stepSurah(step))}
             onSpeed={(speed) => withEngine((engine) => engine.setSpeed(speed))}

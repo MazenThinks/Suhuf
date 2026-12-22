@@ -708,6 +708,11 @@ test.describe('on a touch screen', () => {
     await title.tap();
     await expect(title).toHaveAttribute('aria-expanded', 'false');
     await expect(moreControls(page)).toBeHidden();
+    // The mini-player's photo is part of the button.
+    const photo = await bar(page).locator('[data-player-main] img').boundingBox();
+    if (!photo) throw new Error('no photo');
+    await page.touchscreen.tap(photo.x + photo.width / 2, photo.y + photo.height / 2);
+    await expect(title).toHaveAttribute('aria-expanded', 'true');
   });
 });
 
@@ -944,7 +949,7 @@ test('a recording that cannot start at an Ayah: the range says which one plays i
   await playRange(page);
   await expectHighlights(page, ['ayah-67-3']);
   // The subtitle: the reciter first (shown under the title even while folded), then the Ayahs.
-  await expect(bar(page)).toContainText('Mohammed Siddiq Al-Minshawi · Ayahs 3–5');
+  await expect(playerTitle(page)).toHaveAccessibleName(/Mohammed Siddiq Al-Minshawi Ayahs 3–5/);
 });
 
 test('a VBR recording plays a range that starts with its file, then stops at its end', async ({

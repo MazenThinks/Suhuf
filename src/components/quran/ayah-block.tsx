@@ -1,10 +1,11 @@
-import { Bookmark, BookmarkCheck, BookOpenText, Copy, Share2 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { Bookmark, BookmarkCheck, BookOpenText, Copy, Highlighter, Share2 } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { AyahText } from '@/components/quran/ayah-text';
 import { IconButton } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { mushafNumber } from '@/lib/format';
+import type { HighlightColor } from '@/lib/library/model';
 
 export type AyahTranslation = { text: string; lang: string; dir: 'ltr' | 'rtl' };
 
@@ -17,6 +18,35 @@ export type AyahTranslation = { text: string; lang: string; dir: 'ltr' | 'rtl' }
 export type Band = 'block' | 'inline' | false;
 
 /**
+ * An Ayah's words in its highlight's colour (the owner's twenty-first pass; globals.css, "Highlighted
+ * Ayahs"): a highlighter's stroke behind each line of them, never over a mark, and for screen readers
+ * the colour's name before them. Without a highlight, the words as they are.
+ */
+export function Marked({ color, children }: { color?: HighlightColor; children: ReactNode }) {
+  return color ? (
+    <span data-mark={color}>
+      <span>
+        <MarkedLabel color={color} />
+        {children}
+      </span>
+    </span>
+  ) : (
+    children
+  );
+}
+
+/** "Highlighted in gold", for screen readers, before a highlighted Ayah's words. */
+export function MarkedLabel({ color }: { color: HighlightColor }) {
+  const t = useTranslations('AyahMenu');
+  const locale = useLocale();
+  return (
+    <span lang={locale} className="sr-only">
+      {t('highlighted', { color: t(`colors.${color}`) })}{' '}
+    </span>
+  );
+}
+
+/**
  * One Ayah in the reader (design system §5). `text` is rendered exactly as given:
  * pass Tanzil's text unchanged. The end-of-Ayah sign and number follow it, as in a Mushaf.
  */
@@ -25,6 +55,7 @@ export function AyahBlock({
   text,
   translation,
   current = false,
+  mark,
   actions,
   id = `ayah-${number}`,
 }: {
@@ -32,6 +63,8 @@ export function AyahBlock({
   text: string;
   translation?: AyahTranslation;
   current?: boolean;
+  /** The colour the reader highlighted it in. */
+  mark?: HighlightColor;
   actions?: ReactNode;
   /** Anchor for links to this Ayah. Override only when a page shows more than one Surah. */
   id?: string;
@@ -45,13 +78,15 @@ export function AyahBlock({
       className="group relative scroll-mt-40 scroll-mb-24 px-4 py-4"
     >
       <span className="sr-only">{t('ayahNumber', { number })}</span>
-      <p lang="ar" dir="rtl" className="quran-text">
-        <AyahText text={text} />
-        {/* A no-break space keeps the end-of-Ayah sign on the line of the Ayah's last word. */}
-        {' '}
-        <span aria-hidden="true" className="ayah-end whitespace-nowrap">
-          {`۝${mushafNumber(number)}`}
-        </span>
+      <p lang="ar" dir="rtl" className="quran-text isolate">
+        <Marked color={mark}>
+          <AyahText text={text} />
+          {/* A no-break space keeps the end-of-Ayah sign on the line of the Ayah's last word. */}
+          {' '}
+          <span aria-hidden="true" className="ayah-end whitespace-nowrap">
+            {`۝${mushafNumber(number)}`}
+          </span>
+        </Marked>
       </p>
       {translation && (
         <p
@@ -125,6 +160,7 @@ const actionIcons = {
   bookmark: Bookmark,
   copy: Copy,
   share: Share2,
+  highlight: Highlighter,
   tafsir: BookOpenText,
 };
 
@@ -138,12 +174,18 @@ export function AyahActions({
   actions,
   onAction,
   bookmarked = false,
+  marked = false,
 }: {
   actions: AyahAction[];
-  /** Without it the buttons are inert: only the design review page leaves it out. */
-  onAction?: (action: AyahAction) => void;
+  /**
+   * Without it the buttons are inert: only the design review page leaves it out. `button`: the one
+   * pressed, for what opens beside it.
+   */
+  onAction?: (action: AyahAction, button: HTMLElement) => void;
   /** The Ayah is saved in My Library: the bookmark button is a toggle, pressed. */
   bookmarked?: boolean;
+  /** The Ayah is highlighted: its highlight button shows it. */
+  marked?: boolean;
 }) {
   const t = useTranslations('Quran.actions');
   return actions.map((action) => {
@@ -155,7 +197,8 @@ export function AyahActions({
         size="sm"
         label={t(action)}
         aria-pressed={toggle ? bookmarked : undefined}
-        onClick={onAction && (() => onAction(action))}
+        onClick={onAction && ((event) => onAction(action, event.currentTarget))}
+        className={action === 'highlight' && marked ? 'text-accent' : undefined}
         icon={<Icon aria-hidden="true" strokeWidth={1.5} className="size-5" />}
       />
     );

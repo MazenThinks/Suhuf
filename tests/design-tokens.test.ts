@@ -24,6 +24,12 @@ const pairs: [string, string, number, string][] = [
   ['ink', 'paper-raised', 4.5, 'text in the player bar, menus, sheets'],
   ['ink', 'paper-sunken', 4.5, 'text typed into inputs'],
   ['ink', 'accent-soft', 4.5, 'Quran text in the current-Ayah band'],
+  ...(['gold', 'green', 'blue', 'rose'] as const).map((color): [string, string, number, string] => [
+    'ink',
+    `mark-${color}`,
+    7,
+    `Quran text the reader highlighted in ${color}`,
+  ]),
   ['ink-muted', 'paper', 4.5, 'secondary text'],
   ['ink-muted', 'paper-raised', 4.5, 'secondary text on raised surfaces'],
   ['ink-muted', 'paper-sunken', 4.5, 'secondary text in inputs'],

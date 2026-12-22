@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Bookmark, HistoryEntry, Playlist } from './model';
+import type { Bookmark, Highlight, HistoryEntry, Playlist } from './model';
 
 /**
  * My Library's IndexedDB database (spec §4.6, architecture §7), through Dexie. Loaded on demand
@@ -8,6 +8,7 @@ import type { Bookmark, HistoryEntry, Playlist } from './model';
  */
 export class LibraryDb extends Dexie {
   bookmarks!: Table<Bookmark, string>;
+  highlights!: Table<Highlight, string>;
   playlists!: Table<Playlist, string>;
   history!: Table<HistoryEntry, string>;
 
@@ -18,5 +19,7 @@ export class LibraryDb extends Dexie {
       playlists: 'id, updated',
       history: 'key, played',
     });
+    // The owner's twenty-first pass: highlighted Ayahs. A new table: nothing saved changes.
+    this.version(2).stores({ highlights: 'key' });
   }
 }

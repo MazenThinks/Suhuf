@@ -691,25 +691,6 @@ test.describe('reader', () => {
     expect(problems).toEqual([]);
   });
 
-  test('share copies a link to the Ayah on a computer', async ({ page, context, baseURL }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await mockAlQuranCloud(page);
-    await savePreferences(context, { ayahDisplay: 'lines' });
-    await page.goto('/en/quran/67/');
-    await hydrated(page, READER_READY);
-    // The translation arriving moves every Ayah: hover only once it is in place.
-    await expect(page.locator('#ayah-67-1')).toContainText('[test] en.sahih 67:1');
-    const ayah = page.locator('#ayah-67-5');
-    await ayah.hover();
-    await ayah.getByRole('button', { name: 'Share link' }).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Link to Ayah 5 copied' }),
-    ).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      `${baseURL}/en/quran/67/#ayah-5`,
-    );
-  });
-
   test('a translation that fails to load says so, keeps the Arabic, and can be retried', async ({
     page,
   }) => {
@@ -744,8 +725,10 @@ test.describe('reader', () => {
     await mockAlQuranCloud(page);
     await page.goto('/en/quran/36/');
     await hydrated(page, READER_READY);
-    await page.getByRole('button', { name: 'Reading settings' }).click();
-    const field = page.getByLabel(/^Go to Ayah in /);
+    // With the keyboard: Playwright's own click scrolls the page while it is still settling, and at
+    // the page's very top the reader is in the Surah before.
+    await page.getByRole('button', { name: 'Reading settings' }).press('Enter');
+    const field = page.getByLabel('Go to Ayah in Yaseen');
     await field.fill('99');
     await page.getByRole('button', { name: 'Go', exact: true }).click();
     await expect(field).toHaveAttribute('aria-invalid', 'true');

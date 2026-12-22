@@ -581,13 +581,40 @@ test.describe('photos', () => {
         await measure(`${width}px, an error`, 20);
         await from.fill('1');
       }
-      // The pill folded (playing, it would go quiet and the photo with it).
+      // Folded, the mini-player has the small photo beside the names instead, nothing behind them.
       await page.locator('body').click({ position: { x: 5, y: 90 } });
       await expect(bar).not.toHaveAttribute('data-player-expanded');
-      await expect(bar.locator('[data-player-photo]')).toHaveCSS('opacity', '0.28');
-      await measure('390px, folded', 4);
+      await expect(bar.locator('[data-player-photo]')).toHaveCount(0);
+      const small = bar.locator('[data-player-main] img');
+      await expect(small).toBeVisible();
+      expect(await small.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     });
   }
+
+  test('the mini-player shows the small photo of who recites, or their monogram', async ({
+    page,
+    context,
+  }) => {
+    await mockSources(context);
+    await giveThePlayerAPhoto(context);
+    await page.goto('/en/quran/112/');
+    await hydrated(page, READER_READY);
+    await playSurah(page, 112);
+    const mini = page.locator('[data-player-docked] [data-player-main]');
+    // Mishary Alafasi has no photo here: his monogram, beside his name.
+    await expect(mini).toContainText('Mishary Alafasi');
+    await expect(mini.locator('img')).toHaveCount(0);
+    await expect(
+      mini.locator('[aria-hidden="true"]').getByText('M', { exact: true }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    const picker = await reciterPicker(page);
+    await picker.getByRole('button', { name: /^Your reciter/ }).click();
+    await picker.getByRole('searchbox').fill('sudais');
+    await picker.getByRole('option', { name: new RegExp(reciter(withPhoto).en) }).click();
+    await expect(mini.locator(`img[data-reciter-photo="${withPhoto}"]`)).toBeVisible();
+    await expect(mini).toContainText(reciter(withPhoto).en);
+  });
 
   test('on a phone the photo sits in the pill itself', async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 800 });

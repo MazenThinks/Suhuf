@@ -1,12 +1,14 @@
+'use client';
+
 import { Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { IconButton } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 
 /**
- * Mute and volume (design system §5), in the player bar and the full player. Both drive the
- * engine's own volume, so they always agree, and the choice is saved. Callers show it from 900px
- * only: phones keep their own volume buttons, and iOS ignores a page's volume.
+ * Mute and volume (design system §5), in the mini-player. They drive the engine's own volume, and
+ * the choice is saved. On a phone only the mute button shows: phones have their own volume buttons,
+ * and iOS ignores a page's volume.
  */
 export function VolumeControl({
   volume,
@@ -51,6 +53,7 @@ export function VolumeControl({
         value={Math.round((muted ? 0 : volume) * 100)}
         onChange={(event) => onVolume?.(Number(event.target.value) / 100)}
         aria-label={t('volume')}
+        data-mini-slider
         className={cx('accent-accent', sliderClassName)}
       />
     </div>

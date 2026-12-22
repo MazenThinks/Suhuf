@@ -18,6 +18,7 @@ import { Button, IconButton } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { SPEEDS } from '@/stores/player';
+import { SeekSlider } from './seek-slider';
 
 /**
  * - available: published timings; per-ayah: one file per Ayah; from-start: timings in a VBR file,
@@ -125,8 +126,6 @@ export function PlayerControls({
   const canStepAyah = sync === 'available' || sync === 'per-ayah';
   const positionLabel = formatDuration(position, locale);
   const durationLabel = formatDuration(duration, locale);
-  const playedShare = duration > 0 ? Math.min(1, position / duration) : 0;
-  const bufferedShare = duration > 0 ? Math.min(1, (position + buffered) / duration) : 0;
 
   return (
     // data-sync: how the recitation is followed, for the tests (only its failures are said).
@@ -143,34 +142,7 @@ export function PlayerControls({
       )}
 
       <div dir="ltr">
-        {/* One slider: its track shows what is loaded and what has played (globals.css). */}
-        <div className="relative">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-[0.4375rem] top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-rule"
-          >
-            <div
-              className="absolute inset-y-0 left-0 bg-ink-faint"
-              style={{ width: `${bufferedShare * 100}%` }}
-            />
-            <div
-              className="absolute inset-y-0 left-0 bg-accent"
-              style={{ width: `${playedShare * 100}%` }}
-            />
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(1, Math.floor(duration))}
-            step={1}
-            value={Math.min(Math.floor(position), Math.max(1, Math.floor(duration)))}
-            disabled={!onSeek || duration <= 0}
-            onChange={(event) => onSeek?.(Number(event.target.value))}
-            aria-label={t('seek')}
-            aria-valuetext={t('positionText', { position: positionLabel, duration: durationLabel })}
-            className="seek-slider relative block w-full"
-          />
-        </div>
+        <SeekSlider position={position} duration={duration} buffered={buffered} onSeek={onSeek} />
         <div className="flex justify-between gap-2 text-xs text-ink-muted tabular-nums">
           <span>{positionLabel}</span>
           {ayahLabel && (

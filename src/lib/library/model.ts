@@ -1,5 +1,5 @@
 /**
- * My Library (spec §4.6): bookmarks, playlists and listening history, kept on this device in
+ * My Library (spec §4.6): bookmarks, highlights, playlists and listening history, kept on this device in
  * IndexedDB (lib/library/db.ts). This module is the data model and its checks, with no storage and
  * no catalog, so tests and the backup import can use it directly.
  */
@@ -41,6 +41,25 @@ export function bookmarkKey(target: BookmarkTarget): string {
 
 export const bookmarkOf = (target: BookmarkTarget, created: number): Bookmark =>
   ({ ...target, key: bookmarkKey(target), created }) as Bookmark;
+
+/**
+ * The colours an Ayah can be highlighted in (the owner's twenty-first pass; the theme's --mark-*
+ * tokens, globals.css). Stored by name, so a theme can change what they look like.
+ */
+export const HIGHLIGHT_COLORS = ['gold', 'green', 'blue', 'rose'] as const;
+export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
+
+/** One highlighted Ayah: always a whole Ayah, by its place, so it never depends on the text. */
+export type Highlight = {
+  /** `2:255`. */
+  key: string;
+  surah: number;
+  ayah: number;
+  color: HighlightColor;
+  created: number;
+};
+
+export const highlightKey = (surah: number, ayah: number) => `${surah}:${ayah}`;
 
 /** A Surah, or Ayahs of it, in one recording: what a playlist holds (like a queue item). */
 export type PlaylistItem = { recitation: string; surah: number; from?: number; to?: number };
@@ -141,6 +160,26 @@ export function checkTarget(value: unknown, ayahCounts: readonly number[]): Book
   }
 }
 
+/** Checks a value as a highlight against the Quran's real Ayah counts and the colours there are. */
+export function checkHighlight(value: unknown, ayahCounts: readonly number[]): Highlight | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (
+    !isInt(v.surah, 1, AYAH_COUNTS_LENGTH) ||
+    !isInt(v.ayah, 1, ayahCounts[v.surah - 1] ?? 0) ||
+    !HIGHLIGHT_COLORS.includes(v.color as HighlightColor) ||
+    !isTime(v.created)
+  )
+    return null;
+  return {
+    key: highlightKey(v.surah, v.ayah),
+    surah: v.surah,
+    ayah: v.ayah,
+    color: v.color as HighlightColor,
+    created: v.created,
+  };
+}
+
 export function checkPlaylistItem(
   value: unknown,
   ayahCounts: readonly number[],
@@ -168,22 +207,28 @@ export const cleanName = (name: string) =>
 /* ------------------------------------------------------------------------------------------ */
 
 export const BACKUP_FORMAT = 'suhuf-library';
-export const BACKUP_VERSION = 1;
+/** 2: highlights (the owner's twenty-first pass). Version 1 files, without them, still load. */
+export const BACKUP_VERSION = 2;
 
 export type Backup = {
   format: typeof BACKUP_FORMAT;
   version: typeof BACKUP_VERSION;
   exported: string;
   bookmarks: Bookmark[];
+  highlights: Highlight[];
   playlists: Playlist[];
 };
 
-export function makeBackup(bookmarks: Bookmark[], playlists: Playlist[], now: Date): Backup {
+export function makeBackup(
+  { bookmarks, highlights, playlists }: Pick<Backup, 'bookmarks' | 'highlights' | 'playlists'>,
+  now: Date,
+): Backup {
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exported: now.toISOString(),
     bookmarks,
+    highlights,
     playlists,
   };
 }
@@ -199,7 +244,7 @@ export type BackupProblem =
   | 'library-full';
 
 export type BackupResult =
-  | { ok: true; bookmarks: Bookmark[]; playlists: Playlist[] }
+  | { ok: true; bookmarks: Bookmark[]; highlights: Highlight[]; playlists: Playlist[] }
   | { ok: false; problem: BackupProblem };
 
 /** Backups larger than this are refused before parsing (a full library is far smaller). */
@@ -222,7 +267,13 @@ export function parseBackup(text: string, ayahCounts: readonly number[]): Backup
   const backup = data as Record<string, unknown>;
   if (!Number.isInteger(backup.version)) return { ok: false, problem: 'not-a-backup' };
   if ((backup.version as number) > BACKUP_VERSION) return { ok: false, problem: 'newer-version' };
-  if (!Array.isArray(backup.bookmarks) || !Array.isArray(backup.playlists))
+  // Version 1 had no highlights.
+  const highlightList = backup.version === 1 ? [] : backup.highlights;
+  if (
+    !Array.isArray(backup.bookmarks) ||
+    !Array.isArray(highlightList) ||
+    !Array.isArray(backup.playlists)
+  )
     return { ok: false, problem: 'not-a-backup' };
   if (backup.bookmarks.length > BOOKMARKS_MAX || backup.playlists.length > PLAYLISTS_MAX)
     return { ok: false, problem: 'too-large' };
@@ -237,6 +288,14 @@ export function parseBackup(text: string, ayahCounts: readonly number[]): Backup
     if (keys.has(bookmark.key)) continue;
     keys.add(bookmark.key);
     bookmarks.push(bookmark);
+  }
+
+  // One per Ayah: the last of two for the same Ayah is the one kept, as in the reader.
+  const highlights = new Map<string, Highlight>();
+  for (const entry of highlightList as unknown[]) {
+    const highlight = checkHighlight(entry, ayahCounts);
+    if (!highlight) return { ok: false, problem: 'invalid-entries' };
+    highlights.set(highlight.key, highlight);
   }
 
   const playlists: Playlist[] = [];
@@ -266,5 +325,5 @@ export function parseBackup(text: string, ayahCounts: readonly number[]): Backup
     ids.add(p.id);
     playlists.push({ id: p.id, name, items, created: p.created, updated: p.updated });
   }
-  return { ok: true, bookmarks, playlists };
+  return { ok: true, bookmarks, highlights: [...highlights.values()], playlists };
 }

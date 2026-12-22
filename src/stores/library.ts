@@ -2,7 +2,7 @@
 
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import type { Bookmark, HistoryEntry, Playlist } from '@/lib/library/model';
+import type { Bookmark, Highlight, HistoryEntry, Playlist } from '@/lib/library/model';
 
 /**
  * My Library as the interface sees it (spec §4.6, architecture §7): a mirror of the IndexedDB
@@ -16,6 +16,8 @@ export type LibraryState = {
   status: 'idle' | 'loading' | 'ready' | 'unavailable';
   /** By bookmark key (model.ts). */
   bookmarks: Record<string, Bookmark>;
+  /** By place, "2:255" (model.ts, highlightKey). */
+  highlights: Record<string, Highlight>;
   /** Most recently changed first. */
   playlists: Playlist[];
   /** Most recent first, at most HISTORY_MAX. */
@@ -25,6 +27,7 @@ export type LibraryState = {
 export const libraryStore = createStore<LibraryState>()(() => ({
   status: 'idle',
   bookmarks: {},
+  highlights: {},
   playlists: [],
   history: [],
 }));

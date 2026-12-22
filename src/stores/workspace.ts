@@ -123,6 +123,35 @@ export function useSpread(): boolean {
   return room && chosen;
 }
 
+/**
+ * From these widths the mini-player's card (14rem, components/player/mini-player.tsx) stands at the
+ * window's end edge clear of the page: beside the reading column, One Ayah, the two facing pages,
+ * or another page's wider column.
+ */
+const CARD_QUERIES = {
+  column: '(width >= 75rem)',
+  focus: '(width >= 90rem)',
+  page: '(width >= 101rem)',
+  spread: '(width >= 113rem)',
+} as const;
+
+/** Whether the mini-player has the room for its card along the end edge (else a narrow stack). */
+export function useCardRoom(): boolean {
+  const reading = useWorkspace((s) => s.place !== null);
+  const focus = usePreferences((s) => s.ayahDisplay === 'focus');
+  const spread = useSpread();
+  const query = CARD_QUERIES[!reading ? 'page' : spread ? 'spread' : focus ? 'focus' : 'column'];
+  return useSyncExternalStore(
+    (onChange) => {
+      const list = window.matchMedia(query);
+      list.addEventListener('change', onChange);
+      return () => list.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
 /** Whether a side column is shown on wide screens (the saved preference). */
 export function usePanelShown(panel: Panel): boolean {
   return usePreferences((s) => s[PREFERENCE[panel]]);

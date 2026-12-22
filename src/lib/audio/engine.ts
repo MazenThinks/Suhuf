@@ -10,16 +10,10 @@ import {
   moveItem,
   perAyahSequence,
   timingOf,
-  validateTimings,
 } from '@/lib/audio/sync';
+import { fetchTimings } from '@/lib/audio/timings';
 import type { Place } from '@/lib/divisions';
-import {
-  ayahTimingsUrl,
-  everyAyahUrl,
-  hasTimings,
-  type Recitation,
-  surahFileUrl,
-} from '@/lib/reciters';
+import { everyAyahUrl, hasTimings, type Recitation, surahFileUrl } from '@/lib/reciters';
 import {
   currentItem,
   PLAYER_STORAGE_KEY,
@@ -91,24 +85,6 @@ let restored: { position: number; ayah: number | null } | null = null;
 let timingsAbort: AbortController | null = null;
 let frame = 0;
 let labels: { title: string; artist: string; album: string } | null = null;
-
-const timingsCache = new Map<string, Promise<AyahTiming[]>>();
-
-function fetchTimings(code: string, surah: number, signal: AbortSignal): Promise<AyahTiming[]> {
-  const key = `${code}|${surah}`;
-  let promise = timingsCache.get(key);
-  if (!promise) {
-    promise = fetch(ayahTimingsUrl(code, surah), { signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(`timings ${code} ${surah}: HTTP ${response.status}`);
-        return response.json();
-      })
-      .then((body) => validateTimings(body, surah, ayahCount(surah)));
-    promise.catch(() => timingsCache.delete(key));
-    timingsCache.set(key, promise);
-  }
-  return promise;
-}
 
 function element(): HTMLAudioElement {
   if (audio) return audio;

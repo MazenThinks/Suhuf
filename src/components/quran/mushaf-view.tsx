@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/cx';
 import { ayahCountOf } from '@/lib/divisions';
 import { formatNumber, mushafNumber } from '@/lib/format';
+import type { HighlightColor } from '@/lib/library/model';
 import { wordGroups } from '@/lib/line-breaks';
 import { ayahId, bismillahId, type MushafPage, type MushafSegment, pageId } from '@/lib/mushaf';
 import {
@@ -18,6 +19,8 @@ import {
   AyahBlock,
   type AyahTranslation,
   BismillahHeading,
+  Marked,
+  MarkedLabel,
 } from './ayah-block';
 
 /** The Ayah being recited: its Surah, and the Ayah (0: the Bismillah heading). */
@@ -28,7 +31,9 @@ export type AyahHandlers = {
   /** Actions on a Surah's Ayahs; pass only actions that work. Without it, none are shown. */
   actionsFor?: (surah: number) => AyahAction[];
   /** What the actions do. Without it they are shown but inert (the design review page). */
-  onAction?: (action: AyahAction, surah: number, ayah: number) => void;
+  onAction?: (action: AyahAction, surah: number, ayah: number, button: HTMLElement) => void;
+  /** The colour an Ayah is highlighted in, if it is. */
+  markOf?: (surah: number, ayah: number) => HighlightColor | undefined;
   /** Whether an Ayah is saved in My Library (its bookmark button shows pressed). */
   bookmarked?: (surah: number, ayah: number) => boolean;
   /** An Ayah's translation, when the reader shows one. */
@@ -142,15 +147,18 @@ export function MushafPageView({
                     text={segment.ayahs[number - segment.from] ?? ''}
                     translation={handlers.translationOf?.(segment.surah, number)}
                     current={isCurrent(segment.surah, number)}
+                    mark={handlers.markOf?.(segment.surah, number)}
                     actions={
                       actions && (
                         <AyahActions
                           actions={actions}
                           onAction={
                             handlers.onAction &&
-                            ((action) => handlers.onAction?.(action, segment.surah, number))
+                            ((action, button) =>
+                              handlers.onAction?.(action, segment.surah, number, button))
                           }
                           bookmarked={handlers.bookmarked?.(segment.surah, number)}
+                          marked={handlers.markOf?.(segment.surah, number) !== undefined}
                         />
                       )
                     }
@@ -172,13 +180,13 @@ export function MushafPageView({
         {title(segment)}
         <OpeningMedallion>
           {bismillah(segment)}
-          <FlowText segment={segment} current={current} centred />
+          <FlowText segment={segment} current={current} markOf={handlers.markOf} centred />
         </OpeningMedallion>
       </Fragment>
     ) : (
       <Fragment key={segment.surah}>
         {head(segment)}
-        <FlowText segment={segment} current={current} centred={false} />
+        <FlowText segment={segment} current={current} markOf={handlers.markOf} centred={false} />
       </Fragment>
     ),
   );
@@ -259,15 +267,18 @@ function OpeningMedallion({ children }: { children: ReactNode }) {
  * current Ayah sits below the rest of the text (z-index -1), and its own words sit in an inner
  * positioned span, painted after every line of its band. Nothing here changes layout. Spans in this
  * mode are not interactive; if they become so, hit-testing must be rechecked, since a negative
- * z-index puts the current Ayah under the paragraph's own box.
+ * z-index puts the current Ayah under the paragraph's own box. A highlighted Ayah (data-mark; the
+ * owner's twenty-first pass) is painted the same way, and a press on it opens its menu (AyahMenu).
  */
 function FlowText({
   segment,
   current,
+  markOf,
   centred,
 }: {
   segment: MushafSegment;
   current: ReaderCurrent;
+  markOf?: AyahHandlers['markOf'];
   /** Pages 1 and 2, whose short lines the Mushaf centres as they are. */
   centred: boolean;
 }) {
@@ -296,6 +307,7 @@ function FlowText({
       >
         {numbers(segment.from, segment.to).map((number) => {
           const isCurrent = current?.surah === segment.surah && current.ayah === number;
+          const mark = markOf?.(segment.surah, number);
           const text = segment.ayahs[number - segment.from] ?? '';
           const starts = breaks.get(number) ?? [];
           const signStarts = starts.length > 0 && starts.includes(wordGroups(text).length);
@@ -306,12 +318,14 @@ function FlowText({
                 id={ayahId(segment.surah, number)}
                 aria-current={isCurrent ? 'true' : undefined}
                 data-band="inline"
+                data-mark={mark}
                 className="scroll-mt-40 scroll-mb-24"
               >
                 <span>
                   <span lang={locale} className="sr-only">
                     {t('ayahNumber', { number })}{' '}
                   </span>
+                  {mark && <MarkedLabel color={mark} />}
                   <AyahText text={text} words breaks={starts} />
                   {signStarts ? (
                     <>
@@ -384,6 +398,7 @@ export function AyahFocus({
   actions,
   onAction,
   bookmarked,
+  mark,
 }: {
   surah: number;
   ayah: number;
@@ -409,8 +424,10 @@ export function AyahFocus({
   canStep: { previous: boolean; next: boolean };
   onStep: (step: -1 | 1) => void;
   actions?: AyahAction[];
-  onAction?: (action: AyahAction) => void;
+  onAction?: (action: AyahAction, button: HTMLElement) => void;
   bookmarked?: boolean;
+  /** The colour the reader highlighted the Ayah in. */
+  mark?: HighlightColor;
 }) {
   const t = useTranslations('Quran');
   const tStates = useTranslations('States');
@@ -519,12 +536,14 @@ export function AyahFocus({
                 <p
                   lang="ar"
                   dir="rtl"
-                  className="quran-text [--quran-size:max(1.25rem,var(--quran-user-size,1.6rem)*1.25*var(--focus-fit,1))] md:[--quran-size:max(1.25rem,var(--quran-user-size,2rem)*1.25*var(--focus-fit,1))]"
+                  className="quran-text isolate [--quran-size:max(1.25rem,var(--quran-user-size,1.6rem)*1.25*var(--focus-fit,1))] md:[--quran-size:max(1.25rem,var(--quran-user-size,2rem)*1.25*var(--focus-fit,1))]"
                 >
-                  <AyahText text={text} />{' '}
-                  <span aria-hidden="true" className="ayah-end whitespace-nowrap">
-                    {ayahEnd(ayah)}
-                  </span>
+                  <Marked color={mark}>
+                    <AyahText text={text} />{' '}
+                    <span aria-hidden="true" className="ayah-end whitespace-nowrap">
+                      {ayahEnd(ayah)}
+                    </span>
+                  </Marked>
                 </p>
               )}
               {translation ? (
@@ -544,7 +563,12 @@ export function AyahFocus({
       </AyahSwap>
       {actions && (
         <div className="mt-2 flex shrink-0 justify-center gap-1">
-          <AyahActions actions={actions} onAction={onAction} bookmarked={bookmarked} />
+          <AyahActions
+            actions={actions}
+            onAction={onAction}
+            bookmarked={bookmarked}
+            marked={mark !== undefined}
+          />
         </div>
       )}
       <div className="mt-3 flex w-full shrink-0 items-center justify-between gap-3">

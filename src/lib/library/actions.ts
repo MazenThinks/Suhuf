@@ -1,4 +1,6 @@
 import surahFile from '@content/surahs.json';
+import type { Place } from '@/lib/divisions';
+import { comparePlaces, nextPlace } from '@/lib/mushaf';
 import { libraryStore } from '@/stores/library';
 import { LibraryDb } from './db';
 import {
@@ -9,12 +11,16 @@ import {
   type BookmarkTarget,
   bookmarkKey,
   bookmarkOf,
+  checkHighlight,
   checkHistoryEntry,
   checkPlaylistItem,
   checkTarget,
   cleanName,
   HISTORY_MAX,
+  type Highlight,
+  type HighlightColor,
   type HistoryEntry,
+  highlightKey,
   makeBackup,
   PLAYLIST_ITEMS_MAX,
   PLAYLISTS_MAX,
@@ -53,8 +59,9 @@ const byUpdated = (a: Playlist, b: Playlist) => b.updated - a.updated;
 
 /** Reads the database into the store. Entries that don't pass the checks are skipped. */
 async function read(store: LibraryDb) {
-  const [bookmarks, playlists, history] = await Promise.all([
+  const [bookmarks, highlights, playlists, history] = await Promise.all([
     store.bookmarks.toArray(),
+    store.highlights.toArray(),
     store.playlists.toArray(),
     store.history.orderBy('played').reverse().limit(HISTORY_MAX).toArray(),
   ]);
@@ -66,6 +73,12 @@ async function read(store: LibraryDb) {
   set({
     status: 'ready',
     bookmarks: kept,
+    highlights: Object.fromEntries(
+      highlights
+        .map((entry) => checkHighlight(entry, ayahCounts))
+        .filter((entry): entry is Highlight => entry !== null)
+        .map((entry) => [entry.key, entry]),
+    ),
     playlists: playlists
       .map((p) => ({
         ...p,
@@ -103,6 +116,37 @@ export async function open() {
       if (db) void read(db).catch(() => {});
     };
   }
+}
+
+/* Highlights ------------------------------------------------------------------------------ */
+
+/**
+ * Highlights the Ayahs from one place to another in a colour, in place of any they had; null takes
+ * their highlight away.
+ */
+export async function setHighlight(from: Place, to: Place, color: HighlightColor | null) {
+  const created = Date.now();
+  const entries: Highlight[] = [];
+  for (let at: Place | null = from; at && comparePlaces(at, to) <= 0; at = nextPlace(at)) {
+    const [surah, ayah] = at;
+    entries.push({
+      key: highlightKey(surah, ayah),
+      surah,
+      ayah,
+      color: color ?? 'gold',
+      created,
+    });
+  }
+  const highlights = { ...libraryStore.getState().highlights };
+  if (color) {
+    await database().highlights.bulkPut(entries);
+    for (const entry of entries) highlights[entry.key] = entry;
+  } else {
+    await database().highlights.bulkDelete(entries.map((entry) => entry.key));
+    for (const entry of entries) delete highlights[entry.key];
+  }
+  set({ highlights });
+  changed();
 }
 
 /* Bookmarks ------------------------------------------------------------------------------- */
@@ -264,21 +308,26 @@ export async function clearHistory() {
 /* Backup ---------------------------------------------------------------------------------- */
 
 export function exportBackup(): Backup {
-  const { bookmarks, playlists } = libraryStore.getState();
+  const { bookmarks, highlights, playlists } = libraryStore.getState();
   return makeBackup(
-    Object.values(bookmarks).sort((a, b) => a.created - b.created),
-    playlists,
+    {
+      bookmarks: Object.values(bookmarks).sort((a, b) => a.created - b.created),
+      highlights: Object.values(highlights).sort((a, b) =>
+        comparePlaces([a.surah, a.ayah], [b.surah, b.ayah]),
+      ),
+      playlists,
+    },
     new Date(),
   );
 }
 
 export type ImportResult =
-  | { ok: true; bookmarks: number; playlists: number }
+  | { ok: true; bookmarks: number; highlights: number; playlists: number }
   | { ok: false; problem: BackupProblem };
 
 /**
- * Adds a backup's bookmarks and playlists to the library. Nothing is removed: bookmarks already
- * saved stay as they are, and a playlist already here is replaced only by a newer copy of itself.
+ * Adds a backup's bookmarks, highlights and playlists to the library. Nothing is removed: bookmarks
+ * and highlights already here stay as they are, and a playlist already here is replaced only by a newer copy of itself.
  * A file with anything invalid in it is refused whole (model.ts, parseBackup).
  */
 export async function importBackup(text: string): Promise<ImportResult> {
@@ -286,6 +335,7 @@ export async function importBackup(text: string): Promise<ImportResult> {
   if (!parsed.ok) return parsed;
   const state = libraryStore.getState();
   const newBookmarks = parsed.bookmarks.filter((b) => !state.bookmarks[b.key]);
+  const newHighlights = parsed.highlights.filter((h) => !state.highlights[h.key]);
   const current = new Map(state.playlists.map((p) => [p.id, p]));
   const newPlaylists = parsed.playlists.filter(
     (p) => !current.has(p.id) || (current.get(p.id)?.updated ?? 0) < p.updated,
@@ -298,14 +348,22 @@ export async function importBackup(text: string): Promise<ImportResult> {
     return { ok: false, problem: 'library-full' };
   }
   const store = database();
-  await store.transaction('rw', store.bookmarks, store.playlists, async () => {
+  await store.transaction('rw', store.bookmarks, store.highlights, store.playlists, async () => {
     await store.bookmarks.bulkPut(newBookmarks);
+    await store.highlights.bulkPut(newHighlights);
     await store.playlists.bulkPut(newPlaylists);
   });
   const bookmarks = { ...state.bookmarks };
   for (const b of newBookmarks) bookmarks[b.key] = b;
+  const highlights = { ...state.highlights };
+  for (const h of newHighlights) highlights[h.key] = h;
   for (const p of newPlaylists) current.set(p.id, p);
-  set({ bookmarks, playlists: [...current.values()].sort(byUpdated) });
+  set({ bookmarks, highlights, playlists: [...current.values()].sort(byUpdated) });
   changed();
-  return { ok: true, bookmarks: newBookmarks.length, playlists: newPlaylists.length };
+  return {
+    ok: true,
+    bookmarks: newBookmarks.length,
+    highlights: newHighlights.length,
+    playlists: newPlaylists.length,
+  };
 }

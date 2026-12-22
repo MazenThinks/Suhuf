@@ -330,6 +330,7 @@ function BackupControls() {
               ok: true,
               text: t('imported', {
                 bookmarks: formatNumber(result.bookmarks, locale),
+                highlights: formatNumber(result.highlights, locale),
                 playlists: formatNumber(result.playlists, locale),
               }),
             }

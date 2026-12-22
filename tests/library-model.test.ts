@@ -5,9 +5,12 @@ import {
   BACKUP_VERSION,
   bookmarkKey,
   bookmarkOf,
+  checkHighlight,
   checkPlaylistItem,
   checkTarget,
   cleanName,
+  HIGHLIGHT_COLORS,
+  type Highlight,
   makeBackup,
   type Playlist,
   parseBackup,
@@ -25,6 +28,14 @@ const playlist = (overrides: Partial<Playlist> = {}): Playlist => ({
   created: 1,
   updated: 2,
   ...overrides,
+});
+
+const highlight = (): Highlight => ({
+  key: '2:255',
+  surah: 2,
+  ayah: 255,
+  color: 'green',
+  created: 12,
 });
 
 describe('bookmarks', () => {
@@ -82,24 +93,65 @@ describe('playlist items', () => {
   });
 });
 
+describe('highlights', () => {
+  it('keeps an Ayah of the Quran in one of the four colours, and nothing else', () => {
+    expect(checkHighlight(highlight(), counts)).toEqual(highlight());
+    expect(HIGHLIGHT_COLORS).toHaveLength(4);
+    for (const bad of [
+      { ...highlight(), ayah: 287 },
+      { ...highlight(), surah: 115 },
+      { ...highlight(), color: 'red' },
+      { ...highlight(), created: 'now' },
+      null,
+    ])
+      expect(checkHighlight(bad, counts), JSON.stringify(bad)).toBeNull();
+    // The key always follows the Ayah, whatever a file says.
+    expect(checkHighlight({ ...highlight(), key: '1:1' }, counts)?.key).toBe('2:255');
+  });
+});
+
 describe('backup', () => {
   const bookmarks = [
     bookmarkOf({ kind: 'ayah', surah: 2, ayah: 255 }, 10),
     bookmarkOf({ kind: 'reciter', reciter: 'mishary-alafasy' }, 11),
   ];
 
-  it('round-trips bookmarks and playlists', () => {
-    const backup = makeBackup(bookmarks, [playlist()], new Date('2026-12-13T10:00:00Z'));
+  const highlights = [highlight()];
+
+  it('round-trips bookmarks, highlights and playlists', () => {
+    const backup = makeBackup(
+      { bookmarks, highlights, playlists: [playlist()] },
+      new Date('2026-12-13T10:00:00Z'),
+    );
     expect(backup).toMatchObject({ format: BACKUP_FORMAT, version: BACKUP_VERSION });
     expect(parseBackup(JSON.stringify(backup), counts)).toEqual({
       ok: true,
       bookmarks,
+      highlights,
       playlists: [playlist()],
     });
   });
 
+  it('still reads a version 1 file, from before highlights', () => {
+    const { highlights: _, ...old } = makeBackup(
+      { bookmarks, highlights: [], playlists: [playlist()] },
+      new Date(),
+    );
+    expect(parseBackup(JSON.stringify({ ...old, version: 1 }), counts)).toEqual({
+      ok: true,
+      bookmarks,
+      highlights: [],
+      playlists: [playlist()],
+    });
+    // A version 2 file always says its highlights, even none.
+    expect(parseBackup(JSON.stringify(old), counts)).toEqual({
+      ok: false,
+      problem: 'not-a-backup',
+    });
+  });
+
   it('says why a file is refused, and never half-imports', () => {
-    const valid = makeBackup(bookmarks, [playlist()], new Date());
+    const valid = makeBackup({ bookmarks, highlights, playlists: [playlist()] }, new Date());
     const refuse = (text: string) => parseBackup(text, counts);
     expect(refuse('{not json')).toEqual({ ok: false, problem: 'not-json' });
     expect(refuse('[]')).toEqual({ ok: false, problem: 'not-a-backup' });
@@ -107,7 +159,7 @@ describe('backup', () => {
       ok: false,
       problem: 'not-a-backup',
     });
-    expect(refuse(JSON.stringify({ ...valid, version: 2 }))).toEqual({
+    expect(refuse(JSON.stringify({ ...valid, version: BACKUP_VERSION + 1 }))).toEqual({
       ok: false,
       problem: 'newer-version',
     });
@@ -121,6 +173,8 @@ describe('backup', () => {
       bookmarks: [...valid.bookmarks, { kind: 'ayah', surah: 1, ayah: 99, created: 1 }],
     };
     expect(refuse(JSON.stringify(oneBad))).toEqual({ ok: false, problem: 'invalid-entries' });
+    const badColor = { ...valid, highlights: [{ ...highlight(), color: 'mauve' }] };
+    expect(refuse(JSON.stringify(badColor))).toEqual({ ok: false, problem: 'invalid-entries' });
     const badItem = {
       ...valid,
       playlists: [playlist({ items: [{ recitation: 'mishary-alafasy/r1', surah: 200 }] })],
@@ -134,7 +188,10 @@ describe('backup', () => {
   });
 
   it('drops a repeated bookmark instead of refusing the file', () => {
-    const twice = makeBackup([...bookmarks, bookmarks[0]!], [], new Date());
+    const twice = makeBackup(
+      { bookmarks: [...bookmarks, bookmarks[0]!], highlights: [], playlists: [] },
+      new Date(),
+    );
     const result = parseBackup(JSON.stringify(twice), counts);
     expect(result.ok && result.bookmarks).toEqual(bookmarks);
   });

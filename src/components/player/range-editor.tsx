@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { IconButton } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import type { Locale } from '@/i18n/routing';
 import {
   type EndKind,
@@ -373,21 +374,9 @@ function RepeatCounts({ plan }: { plan: RangePlan }) {
     };
     return (
       <div className="flex min-h-9 items-center gap-2">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          onClick={toggle}
-          className="group inline-flex items-center gap-2 rounded-control text-sm text-ink-muted hover:text-ink aria-checked:text-ink"
-        >
-          <span
-            aria-hidden="true"
-            className="relative h-5 w-9 shrink-0 rounded-full bg-ink-faint transition-colors duration-200 group-aria-checked:bg-accent motion-reduce:transition-none"
-          >
-            <span className="absolute top-0.5 start-0.5 size-4 rounded-full bg-paper shadow-sm transition-[inset-inline-start] duration-200 group-aria-checked:start-4.5 motion-reduce:transition-none" />
-          </span>
+        <Switch checked={on} onChange={toggle}>
           {kind === 'range' ? t('repeatRange') : t('repeatVerse')}
-        </button>
+        </Switch>
         {on && (
           <select
             id={`${id}-${kind}`}

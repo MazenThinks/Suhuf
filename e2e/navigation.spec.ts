@@ -132,7 +132,7 @@ test.describe('wide screens', () => {
     await expect(page.getByRole('button', { name: /^Listen/ })).toHaveCount(0);
   });
 
-  test('the volume is in the player bar, and the bar recedes while a recitation plays', async ({
+  test('the mini-player: who recites, what, where and how loud, used in place; it recedes while playing', async ({
     page,
     context,
   }) => {
@@ -150,12 +150,37 @@ test.describe('wide screens', () => {
     await playSurah(page, 112);
     await expect(bar(page)).toContainText('Surah Al-Ikhlaas');
     await expect(header(page).getByRole('group', { name: 'Volume' })).toHaveCount(0);
-    // From 900px, at the top of the rail's controls, once it opens.
+    // Folded, the bar is the mini-player (the owner's twenty-first pass): the reciter's small photo
+    // (or monogram), their name, the Surah, the range, the position and the volume.
+    await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
+    const face = bar(page).locator('[data-player-main] img');
+    await expect(face).toBeVisible();
+    await expect(playerTitle(page).getByText('Mishary Alafasi')).toBeVisible();
+    await expect(playerTitle(page).getByText('Ayahs 1–4')).toBeVisible();
+    const position = bar(page).getByRole('slider', { name: 'Position' });
+    await expect(position).toHaveCount(1);
     const volume = bar(page).getByRole('group', { name: 'Volume' });
-    await expect(volume).toHaveCount(0);
-    await bar(page).hover();
     await expect(volume).toBeVisible();
     const slider = volume.getByRole('slider', { name: 'Volume' });
+    // Both sliders are used in place: the pointer resting on one opens nothing.
+    for (const one of [position, slider]) {
+      const at = await box(one);
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.waitForTimeout(400);
+      await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
+      await page.mouse.move(400, 300);
+    }
+    const whole = await box(position);
+    await page.mouse.click(whole.x + whole.width * 0.6, whole.y + whole.height / 2);
+    await expect.poll(async () => Number(await position.inputValue())).toBeGreaterThan(15);
+    await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
+    await position.fill('1');
+    // Opened, one position slider still: the full controls'. The mini-player stays where it was.
+    const mini = await box(bar(page));
+    await playerTitle(page).hover();
+    await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(position).toHaveCount(1);
+    expect(await box(bar(page))).toEqual(mini);
     await slider.fill('30');
     await expect.poll(() => savedPlayer(page)).toMatchObject({ volume: 0.3, muted: false });
     await volume.getByRole('button', { name: 'Mute' }).click();
@@ -170,8 +195,8 @@ test.describe('wide screens', () => {
     await expectNoAxeViolations(page);
 
     // Quiet: a few seconds into the recitation, with the pointer and focus elsewhere, the bar
-    // recedes. From 900px it is the rail along the end edge (the owner's thirteenth pass): without
-    // its shadow, its size and place kept, who recites still in its name.
+    // recedes. From 900px it stands along the end edge (the owner's thirteenth pass): without its
+    // shadow, its size and place kept, everything in it still there.
     await page.mouse.move(960, 300);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     // (The pointer was on the bar, which it expanded: it folds a moment after the pointer leaves.)
@@ -187,9 +212,17 @@ test.describe('wide screens', () => {
       );
     await expect(bar(page)).toHaveAttribute('data-player-quiet', '', { timeout: 6000 });
     await expect.poll(shadowless).toBe(true);
-    await expect(playerTitle(page)).toHaveAccessibleName(/Surah Al-Ikhlaas.*Mishary Alafasi/);
+    await expect(playerTitle(page)).toHaveAccessibleName(
+      /Surah Al-Ikhlaas.*Mishary Alafasi.*Ayahs 1–4/,
+    );
     await expect(bar(page).getByRole('button', { name: 'Next Surah' })).toBeVisible();
+    await expect(position).toBeVisible();
+    await expect(volume).toBeVisible();
     expect(await box(bar(page))).toEqual(rail);
+    // Clear of the text.
+    expect(rail.x).toBeGreaterThanOrEqual(
+      await page.locator('[data-reader-view]').evaluate((el) => el.getBoundingClientRect().right),
+    );
     // A pointer brings it back, and so does focus.
     await bar(page).hover();
     await expect.poll(shadowless).toBe(false);
@@ -198,17 +231,34 @@ test.describe('wide screens', () => {
     await bar(page).getByRole('button', { name: 'Pause' }).focus();
     await expect.poll(shadowless).toBe(false);
 
-    // Below 900px, the pill: quiet, it narrows to a capsule, its next button fades, and who recites
-    // stays on screen under the Surah's name (the owner's eleventh pass); its height stays.
+    // Where the margin is narrow, the same in a stack no wider than the margin.
+    await page.setViewportSize({ width: 1000, height: 720 });
+    await page.mouse.move(500, 200);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(face).toBeVisible();
+    await expect(position).toBeVisible();
+    await expect(slider).toBeVisible();
+    const stack = await box(bar(page));
+    expect(stack.width).toBeLessThanOrEqual(76);
+    expect(stack.x).toBeGreaterThanOrEqual(
+      await page.locator('[data-reader-view]').evaluate((el) => el.getBoundingClientRect().right),
+    );
+    expect(stack.y).toBeGreaterThanOrEqual(0);
+    expect(stack.y + stack.height).toBeLessThanOrEqual(720);
+
+    // Below 900px, the pill: the same in one row, whose size stays as it recedes; who recites is
+    // under the Surah's name (the owner's eleventh pass), the position under both.
     await page.setViewportSize({ width: 800, height: 900 });
     await expect(bar(page)).not.toHaveAttribute('data-player-edge', '');
     await page.mouse.move(400, 200);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
-    const height = (await box(bar(page))).height;
+    const pill = await box(bar(page));
     await expect(bar(page)).toHaveAttribute('data-player-quiet', '', { timeout: 6000 });
-    const next = bar(page).getByRole('button', { name: 'Next Surah' });
-    await expect(next).toHaveCSS('opacity', '0');
+    await expect(face).toBeVisible();
+    await expect(slider).toBeVisible();
+    await expect(bar(page).getByRole('button', { name: 'Next Surah' })).toBeVisible();
     const reciterLine = playerTitle(page).getByText('Mishary Alafasi');
     await expect(reciterLine).toBeVisible();
     const [nameBox, reciterBox] = [
@@ -216,9 +266,8 @@ test.describe('wide screens', () => {
       await box(reciterLine),
     ];
     expect(reciterBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
-    expect((await box(bar(page))).height).toBe(height);
-    await bar(page).hover();
-    await expect(next).toHaveCSS('opacity', '1');
+    expect((await box(position)).y).toBeGreaterThanOrEqual(reciterBox.y + reciterBox.height - 4);
+    expect(await box(bar(page))).toEqual(pill);
     // Paused, it is the full bar again.
     await bar(page).getByRole('button', { name: 'Pause' }).click();
     await expect(bar(page)).not.toHaveAttribute('data-player-quiet', '');
@@ -943,7 +992,7 @@ test.describe("reading focus (the owner's thirteenth pass)", () => {
 });
 
 test.describe('tablets and phones', () => {
-  test('the Surahs button is in the notch, named for screen readers; the volume stays with the full player', async ({
+  test('the Surahs button is in the notch, named for screen readers; on a phone the volume is its mute button', async ({
     page,
     context,
   }) => {
@@ -959,11 +1008,14 @@ test.describe('tablets and phones', () => {
     expect((await box(surahsButton.getByText('Surahs'))).width).toBeLessThanOrEqual(1);
     await playSurah(page, 112);
     await expect(bar(page)).toBeVisible();
-    // Below 900px no volume in the bar: phones keep their own buttons.
-    await expect(bar(page).getByRole('group', { name: 'Volume' })).toBeHidden();
+    await expect(bar(page).getByRole('slider', { name: 'Volume' })).toBeVisible();
 
-    // The smallest phones too.
+    // The smallest phones too. There the volume is only its mute button: phones have their own
+    // buttons, and an iPhone ignores a page's volume.
     await page.setViewportSize({ width: 320, height: 640 });
+    await expect(bar(page).getByRole('slider', { name: 'Volume' })).toBeHidden();
+    await expect(bar(page).getByRole('button', { name: 'Mute' })).toBeVisible();
+    await expect(bar(page).getByRole('slider', { name: 'Position' })).toBeVisible();
     await expect(surahsButton).toBeVisible();
     // Stuck near the top once the text scrolls down and the header steps aside. (By the wheel, as a
     // reader does: a script's scroll would not stop the page following the recitation. The player

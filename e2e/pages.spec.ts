@@ -436,12 +436,12 @@ test.describe('/design review page', () => {
       expect(box && Math.round(box.y + box.height)).toBe(Math.round(tabsBox?.y ?? 0) - 12);
     }
     // From 640px there is no section bar: the pill floats 12px above the bottom edge, centered,
-    // no wider than a Mushaf page.
+    // the mini-player at its full width (the owner's twenty-first pass).
     await page.setViewportSize({ width: 800, height: 800 });
     await expect(tabs).toBeHidden();
     const box = await bar.boundingBox();
     expect(box && Math.round(box.y + box.height)).toBe(788);
-    expect(box && Math.round(box.width)).toBe(640);
+    expect(box && Math.round(box.width)).toBe(512);
     expect(box && Math.round(box.x + box.width / 2)).toBe(400);
     // From 900px, a rail along the end edge (the right one in English), 12px in, at mid-height
     // (the owner's thirteenth pass); the page keeps no room for it at the bottom.
