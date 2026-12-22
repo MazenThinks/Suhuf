@@ -1,34 +1,23 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import sources from '@content/reciter-photo-sources.json';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import manifest from '@content/reciter-photos.json';
-import { describe, expect, it } from 'vitest';
+import catalog from '@content/reciters.json';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getReciter } from '@/lib/reciter-library';
 import { reciterPhoto } from '@/lib/reciter-photos';
 
 /**
- * Reciters' photos (the owner's seventeenth pass; scripts/reciter-photos.py): each one a freely
- * licensed file on Wikimedia Commons, credited on the About page, and written at two sizes into
- * public/reciter-photos/ exactly as the manifest says.
+ * Reciters' photos (the owner's eighteenth pass; scripts/reciter-photos.py): the owner's own files
+ * in assets/reciter-photos/, written at two sizes into public/reciter-photos/ exactly as the
+ * manifest says. Until the first import there are none, and every reciter has the monogram.
  */
-type Source = {
-  reciter: string;
-  file: string;
-  page: string;
-  original: string;
-  sha256: string;
-  author: string;
-  license: { name: string; url: string | null };
-  wikidata: string | null;
-  crop: [number, number, number];
-  focus: string;
-  review?: string;
-};
-const photos = sources.photos as Source[];
 const entries = (manifest as { photos: Record<string, { focus: string; size: number; v: string }> })
   .photos;
-const dir = 'public/reciter-photos';
-const FREE = /^(CC0|Public domain( \(Egypt\))?|CC BY(-SA)? [34]\.0|GODL-India)$/;
+const served = 'public/reciter-photos';
+const folder = 'assets/reciter-photos';
+const names = new Map(catalog.recitations.map(({ reciter }) => [reciter.code, reciter]));
 
 /** A WebP file's width and height (its VP8, VP8L or VP8X header). */
 function webpSize(bytes: Buffer): [number, number] {
@@ -45,37 +34,38 @@ function webpSize(bytes: Buffer): [number, number] {
 }
 
 describe("the reciters' photos", () => {
-  it('has a source for every photo, and a photo for every source', () => {
-    expect(Object.keys(entries).sort()).toEqual(photos.map((photo) => photo.reciter).sort());
-    expect(new Set(photos.map((photo) => photo.reciter)).size).toBe(photos.length);
+  it("lists every reciter's file name in the folder's README, exactly as the catalogue has them", () => {
+    const rows = [
+      ...readFileSync(`${folder}/README.md`, 'utf8').matchAll(
+        /^\| `(.+)\.jpg` \| (.+) \| (.+) \|$/gm,
+      ),
+    ].map(([, code, en, ar]) => ({ code, en, ar }));
+    // Out of date after a change to the catalogue? python3 -I scripts/reciter-photos.py --list
+    expect(rows).toEqual(
+      [...names.values()]
+        .map(({ code, en, ar }) => ({ code, en, ar }))
+        .sort((a, b) => (a.code < b.code ? -1 : 1)),
+    );
+    expect(readFileSync(`${folder}/README.md`, 'utf8')).toContain(`The ${names.size} file names`);
   });
 
-  it('credits a free licence, a photographer and the file on Commons for each', () => {
-    for (const photo of photos) {
-      expect(getReciter(photo.reciter), photo.reciter).not.toBeNull();
-      expect(photo.license.name, photo.reciter).toMatch(FREE);
-      expect(photo.author.trim().length, photo.reciter).toBeGreaterThan(0);
-      const prefix = 'https://commons.wikimedia.org/wiki/File:';
-      expect(photo.page.startsWith(prefix)).toBe(true);
-      expect(decodeURIComponent(photo.page.slice(prefix.length)).replace(/_/g, ' ')).toBe(
-        photo.file,
-      );
-      expect(photo.original).toMatch(/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//);
-      expect(photo.sha256).toMatch(/^[0-9a-f]{64}$/);
-      if (photo.wikidata !== null) expect(photo.wikidata).toMatch(/^Q\d+$/);
-      // Never enlarged, and never under 320px (scripts/reciter-photos.py).
-      expect(photo.crop[2], photo.reciter).toBeGreaterThanOrEqual(320);
-    }
+  it("has no photo in the folder under a name that is no reciter's", () => {
+    const strays = readdirSync(folder)
+      .filter((file) => !file.startsWith('.') && file !== 'README.md' && file !== 'crops.json')
+      .filter((file) => !names.has(file.replace(/\.(jpe?g|png|webp)$/i, '').toLowerCase()));
+    expect(strays).toEqual([]);
   });
 
-  it('writes each at its two sizes, as the manifest says, and nothing else', () => {
-    const files = photos.flatMap((photo) => [`${photo.reciter}.webp`, `${photo.reciter}-160.webp`]);
-    expect(readdirSync(dir).sort()).toEqual(files.sort());
+  it('serves each at its two sizes, as the manifest says, and nothing else', () => {
+    const files = Object.keys(entries).flatMap((code) => [`${code}.webp`, `${code}-160.webp`]);
+    expect(existsSync(served) ? readdirSync(served).sort() : []).toEqual(files.sort());
     for (const [code, entry] of Object.entries(entries)) {
-      const large = readFileSync(`${dir}/${code}.webp`);
+      expect(getReciter(code), code).not.toBeNull();
+      const large = readFileSync(`${served}/${code}.webp`);
       expect(webpSize(large), code).toEqual([entry.size, entry.size]);
-      expect(entry.size).toBe(Math.min(640, photos.find((p) => p.reciter === code)?.crop[2] ?? 0));
-      expect(webpSize(readFileSync(`${dir}/${code}-160.webp`)), code).toEqual([160, 160]);
+      expect(entry.size, code).toBeGreaterThanOrEqual(320);
+      expect(entry.size, code).toBeLessThanOrEqual(640);
+      expect(webpSize(readFileSync(`${served}/${code}-160.webp`)), code).toEqual([160, 160]);
       expect(createHash('sha256').update(large).digest('hex').slice(0, 8)).toBe(entry.v);
       // Small enough to stay quiet on the network.
       expect(large.length, code).toBeLessThan(90_000);
@@ -91,5 +81,42 @@ describe("the reciters' photos", () => {
       });
     expect(reciterPhoto('no-such-reciter')).toBeNull();
     expect(reciterPhoto(null)).toBeNull();
+  });
+});
+
+/** The drawing, with a manifest of its own: it must be ready before the first real photo is. */
+describe("a reciter's avatar", () => {
+  afterEach(() => {
+    vi.doUnmock('@content/reciter-photos.json');
+    vi.resetModules();
+  });
+  const render = async (props: {
+    code: string;
+    size?: 'md' | 'xl';
+    fallback?: 'space' | 'none';
+  }) => {
+    vi.resetModules();
+    vi.doMock('@content/reciter-photos.json', () => ({
+      default: { photos: { 'with-photo': { focus: '50% 35%', size: 640, v: 'abcd1234' } } },
+    }));
+    const { ReciterAvatar } = await import('@/components/reciters/reciter-avatar');
+    return renderToStaticMarkup(createElement(ReciterAvatar, { name: 'Mishary', ...props }));
+  };
+
+  it('is the photo where there is one: small in lists, large on a page, with no text of its own', async () => {
+    const small = await render({ code: 'with-photo' });
+    expect(small).toContain('src="/reciter-photos/with-photo-160.webp?v=abcd1234"');
+    expect(small).toContain('alt=""');
+    expect(await render({ code: 'with-photo', size: 'xl' })).toContain(
+      'src="/reciter-photos/with-photo.webp?v=abcd1234"',
+    );
+  });
+
+  it('is the monogram where there is none, or the space or nothing a control asks for', async () => {
+    const monogram = await render({ code: 'without' });
+    expect(monogram).not.toContain('<img');
+    expect(monogram).toMatch(/aria-hidden="true".*>M</);
+    expect(await render({ code: 'without', fallback: 'space' })).toMatch(/^<span[^>]*><\/span>$/);
+    expect(await render({ code: 'without', fallback: 'none' })).toBe('');
   });
 });

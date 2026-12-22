@@ -81,6 +81,12 @@ const NARROWEST = '@max-[19.5rem]:size-8';
 const ELSEWHERE =
   '[data-panel], dialog, input, textarea, select, [contenteditable], [role="listbox"]';
 
+/** One Ayah's locked frame whole again: the page at its top, the credits no longer over it. */
+function uncoverFrame() {
+  if (document.documentElement.dataset.focusLocked !== undefined && window.scrollY > 0)
+    window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
 type Catalog = typeof import('@/lib/reciters-catalog');
 
 /**
@@ -456,24 +462,50 @@ export function MushafReader({
   // One Ayah's view reaches from where it begins on the page (under the header, the toolbar and
   // any note above it) down to the window's bottom (--focus-top, its place on the page; the owner's
   // thirteenth pass): with the page at its top, as this mode keeps it, the view fills the window
-  // exactly. A note appearing above it, or the reading settings opening, makes it shorter, and its
-  // buttons stay where they are.
+  // exactly. A note appearing above it makes it shorter, and its buttons stay where they are.
+  //
+  // And it is locked there (the eighteenth pass; the full-width bar that used to hide the page
+  // sliding under it is gone): the header, the notch, the note and the view stay where they are
+  // however the page is scrolled, and the credits and the footer rise over them (globals.css,
+  // data-focus-locked). Not in a window too short to hold the view whole: there the page scrolls
+  // to it.
   useLayoutEffect(() => {
     const view = viewRef.current;
-    if (mode !== 'focus' || !view) return;
+    const above = aboveRef.current;
+    if (mode !== 'focus' || !view || !above) return;
     const html = document.documentElement;
-    const measure = () =>
-      html.style.setProperty(
-        '--focus-top',
-        `${Math.round(view.getBoundingClientRect().top + window.scrollY)}px`,
-      );
+    const measure = () => {
+      // Each one's own place on the page: measured unpinned.
+      delete html.dataset.focusLocked;
+      const [note, top] = [above, view].map(
+        (element) => element.getBoundingClientRect().top + window.scrollY,
+      ) as [number, number];
+      above.style.top = `${note}px`;
+      view.style.top = `${top}px`;
+      html.style.setProperty('--focus-top', `${Math.round(top)}px`);
+      // At its least height (mushaf-view.tsx) it may reach past the window's bottom.
+      const least = 22 * Number.parseFloat(getComputedStyle(html).fontSize);
+      if (view.offsetHeight > least) html.dataset.focusLocked = '';
+    };
+    // Something in the frame used while the credits cover part of it: the page goes back to its
+    // top, and the frame is whole again.
+    const uncover = (event: FocusEvent) => {
+      const target = event.target as Node;
+      if ([toolbarRef.current, above, view].some((part) => part?.contains(target))) uncoverFrame();
+    };
     const observer = new ResizeObserver(measure);
-    if (toolbarRef.current) observer.observe(toolbarRef.current);
-    if (aboveRef.current) observer.observe(aboveRef.current);
+    for (const part of [toolbarRef.current, above, view]) if (part) observer.observe(part);
+    window.addEventListener('resize', measure);
+    document.addEventListener('focusin', uncover);
     measure();
     return () => {
       observer.disconnect();
+      window.removeEventListener('resize', measure);
+      document.removeEventListener('focusin', uncover);
       html.style.removeProperty('--focus-top');
+      delete html.dataset.focusLocked;
+      above.style.top = '';
+      view.style.top = '';
     };
   }, [mode]);
 
@@ -900,6 +932,7 @@ export function MushafReader({
       shown && item && live.current !== null ? [item.surah, Math.max(1, live.current)] : focusPlace;
     const next = direction === 1 ? nextPlace(from) : previousPlace(from);
     if (!next) return;
+    uncoverFrame();
     const mark = () => window.history.replaceState(null, '', `#${ayahId(next[0], next[1])}`);
     const alone = () => {
       setPosition(next);
@@ -1255,7 +1288,7 @@ export function MushafReader({
         </div>
       </section>
 
-      <div ref={aboveRef}>
+      <div ref={aboveRef} data-focus-frame>
         {playing && rangeError && (
           <div className="mt-4">
             <Notice kind="info" action={switchButton}>
@@ -1299,7 +1332,14 @@ export function MushafReader({
         <TranslationSource saved={saved} surahs={shownSurahs} onChange={setReport} />
       )}
 
-      <div ref={viewRef} data-reader-view={mode} className="mt-4">
+      {/* One Ayah begins where it did under the full-width bar, taller than the notch by 7px on
+          narrow screens and 3px from 900px: its frame is that one, to the pixel. */}
+      <div
+        ref={viewRef}
+        data-reader-view={mode}
+        data-focus-frame
+        className={mode === 'focus' ? 'mt-[23px] md:mt-[19px]' : 'mt-4'}
+      >
         {mode === 'focus' ? (
           <AyahFocus
             surah={focusPlace[0]}
@@ -1360,7 +1400,7 @@ export function MushafReader({
         )}
       </div>
 
-      <div className="mt-8 border-t border-rule pt-4">
+      <div data-reader-credits className="mt-8 border-t border-rule pt-4">
         <QuranCredits translator={translatorShown} />
       </div>
       <ReaderPlaceScript routeSurah={routeSurah} atTitle={atTitle} />

@@ -5,6 +5,7 @@ import {
   bar,
   chooseMode,
   type DisplayMode,
+  digits,
   hydrated,
   mediaState,
   message,
@@ -342,6 +343,118 @@ test.describe('wide screens', () => {
 test.describe('One Ayah', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
+  // The regression of the seventeenth pass: with the full-width bar gone, a scroll slid the whole
+  // view up from under the notch. Measured on every frame, not only before and after.
+  for (const [locale, viewport, recite] of [
+    ['en', { width: 1440, height: 900 }, true],
+    ['ar', { width: 1280, height: 720 }, false],
+    ['en', { width: 390, height: 844 }, false],
+    ['ar', { width: 390, height: 844 }, true],
+  ] as const) {
+    test(`(${locale}, ${viewport.width}px${recite ? ', reciting' : ''}) nothing around the Ayah moves: by step, key, scroll or recitation`, async ({
+      page,
+      context,
+    }) => {
+      await mockSources(context);
+      await page.setViewportSize(viewport);
+      await savePreferences(context, { translation: null, ayahDisplay: 'focus' });
+      await page.goto(`/${locale}/quran/67/`);
+      await hydrated(page);
+      const next = page.getByRole('button', { name: message(locale, 'Quran.focus.next') });
+      const line = page.locator('[data-focus-view] > p').first();
+      const position = (n: number) =>
+        message(locale, 'Quran.focus.position', {
+          number: digits(n, locale),
+          total: digits(30, locale),
+        });
+      await expect(line).toContainText(position(1));
+      await expect(page.locator('html')).toHaveAttribute('data-focus-locked', '');
+      if (recite) await playSurah(page, 67, locale);
+
+      // Every place the frame's parts are drawn at, over the whole test.
+      await page.evaluate(() => {
+        const seen = new Set<string>();
+        (window as unknown as { __places: Set<string> }).__places = seen;
+        const parts = [
+          'body > header',
+          'main section',
+          '[data-focus-view]',
+          '[data-focus-view] > p',
+          '[data-swap-area]',
+          '[data-focus-view] [aria-keyshortcuts]',
+        ];
+        const look = () => {
+          seen.add(
+            parts
+              .map((part) => {
+                const b = document.querySelector(part)?.getBoundingClientRect();
+                return b ? `${part} ${b.y.toFixed(1)}+${b.height.toFixed(1)}` : `no ${part}`;
+              })
+              .join(' | '),
+          );
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      const places = () =>
+        page.evaluate(() => [...(window as unknown as { __places: Set<string> }).__places]);
+      const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+
+      const forward = locale === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+      if (recite) {
+        // The recitation moves on by itself.
+        await expect(line).not.toContainText(position(1), { timeout: 15_000 });
+      } else {
+        await next.click();
+        await expect(line).toContainText(position(2));
+        await page.keyboard.press(forward);
+        await expect(line).toContainText(position(3));
+      }
+      // Scrolled, by the wheel beside the Ayah and by the keyboard, the page brings the credits and
+      // the footer up over the frame, which stays where it is; the page ends with the footer.
+      await page.mouse.move(viewport.width / 2, 8);
+      await page.mouse.wheel(0, 90);
+      await expect.poll(scrolled).toBe(90);
+      await page.mouse.wheel(0, 2000);
+      const end = await page.evaluate(
+        () => document.documentElement.scrollHeight - window.innerHeight,
+      );
+      await expect.poll(scrolled).toBe(end);
+      const onTop = await page.evaluate(() => {
+        const credit = document.querySelector('[data-reader-credits] a') as HTMLElement;
+        const footer = document.querySelector('body > footer') as HTMLElement;
+        const at = (e: HTMLElement) => {
+          const b = e.getBoundingClientRect();
+          return e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+        };
+        const sheet = (
+          document.querySelector('[data-reader-credits]') as HTMLElement
+        ).getBoundingClientRect();
+        // Between the credits and the footer, nothing of the frame shows through.
+        const gap = document.elementFromPoint(
+          sheet.x + 60,
+          (sheet.bottom + footer.getBoundingClientRect().top) / 2,
+        );
+        return {
+          href: credit.getAttribute('href'),
+          credit: at(credit),
+          footer: at(footer),
+          gap: gap?.closest('[data-focus-view]') === null,
+        };
+      });
+      expect(onTop).toEqual({
+        href: 'https://tanzil.net/',
+        credit: true,
+        footer: true,
+        gap: true,
+      });
+      // A step takes the credits away again: the frame is whole for the next Ayah.
+      await page.keyboard.press(forward);
+      await expect.poll(scrolled).toBe(0);
+      expect(await places()).toHaveLength(1);
+    });
+  }
+
   test('the turn to another Ayah is a short crossfade in the Ayah alone; none with reduced motion', async ({
     page,
     context,
@@ -359,7 +472,7 @@ test.describe('One Ayah', () => {
         .join(' ');
     const still = await chrome();
     // Mid-turn: the Ayah that leaves is a picture laid over the area (hidden from assistive
-    // technology, inert, no ids), fading as it drifts; the next rises in. Around them nothing moves.
+    // technology, inert, no ids), fading out as the next fades in. Nothing moves, them included.
     const turn = await page.evaluate(async () => {
       const button = [...document.querySelectorAll('button')].find(
         (b) => b.textContent?.trim() === 'Next Ayah',
@@ -375,6 +488,7 @@ test.describe('One Ayah', () => {
         ids: ghost ? ghost.querySelectorAll('[id]').length + (ghost.id ? 1 : 0) : -1,
         ghostMoving: ghost ? ghost.getAnimations().length : 0,
         areaMoving: area ? area.getAnimations().length : 0,
+        shifts: [ghost, area].some((e) => e && getComputedStyle(e).transform !== 'none'),
         current: area?.querySelector('[id^="ayah-"]')?.id,
       };
     });
@@ -384,6 +498,7 @@ test.describe('One Ayah', () => {
       ids: 0,
       ghostMoving: 1,
       areaMoving: 1,
+      shifts: false,
       current: 'ayah-67-2',
     });
     expect(await chrome()).toBe(still);

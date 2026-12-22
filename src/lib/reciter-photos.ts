@@ -1,11 +1,11 @@
 import photoFile from '@content/reciter-photos.json';
 
 /**
- * Reciters' photos (the owner's seventeenth pass): freely licensed photographs from Wikimedia
- * Commons, each cropped to the reciter's face and resized by scripts/reciter-photos.py into
- * public/reciter-photos/ at two sizes: 160px (avatars) and 320 to 640px (a reciter's page, the
- * player's background; never enlarged). Their photographers and licences are in content/reciter-photo-sources.json and on
- * the About page. A reciter without a good free photo has none: the monogram stands in.
+ * Reciters' photos (the owner's seventeenth and eighteenth passes): the owner's own files, put by
+ * hand in assets/reciter-photos/ under each reciter's code, which scripts/reciter-photos.py crops
+ * and resizes into public/reciter-photos/ at two sizes: 160px (avatars) and 320 to 640px (a
+ * reciter's page, the player's background; never enlarged). A reciter without a photo, as every
+ * one is until the first import, has none: the monogram stands in.
  */
 type PhotoFile = { photos: Record<string, { focus: string; size: number; v: string }> };
 const photos = (photoFile as PhotoFile).photos;

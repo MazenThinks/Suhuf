@@ -44,12 +44,11 @@ const avatarSizes = {
 } as const;
 
 /**
- * A reciter's photo, round, where there is a freely licensed one (lib/reciter-photos.ts; the
- * owner's seventeenth pass), else their monogram. Beside their name, so it is decorative (no
- * text alternative); the photo's credit is on the About page. Inside a control named by its text
- * (the reciter picker), a monogram's letter would be text outside that name: there a reciter
- * without a photo has an empty space of the same size (`space`, keeping a list's names in line),
- * or nothing (`none`).
+ * A reciter's photo, round, where there is one (lib/reciter-photos.ts; the owner's seventeenth
+ * pass), else their monogram. Beside their name, so it is decorative (no text alternative). Inside
+ * a control named by its text (the reciter picker), a monogram's letter would be text outside that
+ * name: there a reciter without a photo has an empty space of the same size (`space`, keeping a
+ * list's names in line), or nothing (`none`).
  */
 export function ReciterAvatar({
   code,
