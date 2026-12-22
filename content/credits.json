@@ -115,10 +115,20 @@
       },
       "url": "https://www.youtube.com/",
       "provides": {
-        "ar": "مقاطع دعوية تختارها صُحُف، تُشغَّل من youtube-nocookie.com بعد أن تضغط زر التشغيل فقط.",
-        "en": "Dawah videos selected by Suhuf, played from youtube-nocookie.com only after you press play."
+        "ar": "مقاطع الدعاة الذين اختارتهم صُحُف: عناوينها وتواريخها وقوائمها من قنواتهم، وتُشغَّل من youtube-nocookie.com بعد أن تضغط زر التشغيل فقط. وتسري على مشاهدتها شروط يوتيوب وسياسة خصوصية Google.",
+        "en": "The videos of the scholars Suhuf chose: their titles, dates and playlists come from the scholars' channels, and they play from youtube-nocookie.com only after you press play. Watching them is subject to YouTube's terms and Google's privacy policy."
       },
-      "license": null
+      "license": null,
+      "terms": [
+        {
+          "name": { "ar": "شروط خدمة يوتيوب", "en": "YouTube Terms of Service" },
+          "url": "https://www.youtube.com/t/terms"
+        },
+        {
+          "name": { "ar": "سياسة خصوصية Google", "en": "Google Privacy Policy" },
+          "url": "https://policies.google.com/privacy"
+        }
+      ]
     }
   ],
   "typefaces": [

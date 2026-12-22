@@ -1,0 +1,119 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { type DawahContent, resolveDawah, type SourceCatalog } from '../src/lib/dawah/data';
+import { packCatalog } from '../src/lib/dawah/model';
+
+/*
+ * A made-up Dawah library for the tests, so that they don't change with what a channel posts: two
+ * scholars, each with a channel and a series of his own, who also host a show together (spec §4.8).
+ * It goes through the same code as the real one. The ids are placeholders, not anyone's.
+ */
+
+const channel = (letter: string) => `UC${letter.repeat(22)}`;
+export const videoId = (letter: string, n: number) =>
+  `test-${letter}-${String(n).padStart(4, '0')}`;
+const DAY = 864e5;
+const LONG = 'عنوان طويل يملأ أكثر من سطر على الهاتف حتى نرى كيف يلتف النص ولا يُقطع منه شيء';
+
+const catalog = (
+  letter: string,
+  title: string,
+  count: number,
+  playlists: [id: string, title: string, from: number, to: number][],
+): SourceCatalog => ({
+  source: { type: 'channel', id: channel(letter), title },
+  via: 'api',
+  checked: '2026-12-22',
+  videos: Array.from({ length: count }, (_, i) => ({
+    id: videoId(letter, i + 1),
+    title: i % 7 === 3 ? `${LONG} ${i + 1}` : `الدرس ${i + 1} من ${title}`,
+    published: new Date(Date.UTC(2026, 11, 1) - i * 2 * DAY).toISOString(),
+    seconds: 600 + i,
+    ...(i === 1 && { embeds: false }),
+    ...(i === 2 && { vertical: true, seconds: 50 }),
+  })),
+  playlists: playlists.map(([id, name, from, to]) => ({
+    id,
+    title: name,
+    // First to last, as a channel orders a course.
+    videos: Array.from({ length: to - from + 1 }, (_, i) => videoId(letter, to - i)),
+  })),
+});
+
+const own = (letter: string) => [{ id: channel(letter), handle: null }];
+const content: DawahContent = {
+  scholars: [
+    // The real one's id, whose page the site has.
+    { id: 'amgad-samir', name: { ar: 'الأول', en: 'First' }, bio: {}, channels: own('a') },
+    { id: 'second', name: { ar: 'الثاني', en: 'Second' }, bio: {}, channels: own('b') },
+  ],
+  shows: [
+    {
+      id: 'shared-show',
+      title: { ar: 'برنامج مشترك', en: null },
+      kind: 'podcast',
+      hosts: ['amgad-samir', 'second'],
+      channels: own('s'),
+      playlists: [],
+    },
+  ],
+  playlists: {
+    'PLtest-book-1': { kind: 'book-explanation', book: { ar: 'كتاب الاختبار', en: null } },
+  },
+  videos: {},
+  catalogs: [
+    catalog('a', 'القناة الأولى', 80, [
+      ['PLtest-book-1', 'شرح كتاب الاختبار', 5, 20],
+      ['PLtest-list-1', 'خواطر متفرقة', 5, 7],
+    ]),
+    catalog('b', 'القناة الثانية', 6, []),
+    catalog('s', 'البرنامج المشترك', 4, []),
+  ],
+};
+export const library = resolveDawah(content);
+
+export async function mockLibrary(context: BrowserContext) {
+  await context.route('**/data/dawah/catalog.json', (route) =>
+    route.fulfill({ json: packCatalog(library) }),
+  );
+  // The second scholar has no page in the site: a link to it, fetched ahead, isn't an error here.
+  await context.route('**/dawah/scholars/second/**', (route) => route.fulfill({ body: '' }));
+}
+
+/**
+ * YouTube's player, played by a page of our own: it says it plays once it is asked to listen, and
+ * writes down what it is told, as the real one's messages go. Returns the addresses asked for on
+ * any of Google's hosts, whatever asked.
+ */
+export async function mockYoutube(context: BrowserContext): Promise<string[]> {
+  const asked: string[] = [];
+  await context.route(
+    /^https:\/\/([\w.-]+\.)?(youtube(-nocookie)?|ytimg|google|googleapis|gstatic|doubleclick|googlevideo)\.(com|net)\//,
+    (route) => {
+      const url = route.request().url();
+      asked.push(url);
+      if (!url.startsWith('https://www.youtube-nocookie.com/embed/'))
+        return route.fulfill({
+          status: 200,
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        });
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><title>player</title><p id="told"></p><script>
+          const say = (playerState) => parent.postMessage(JSON.stringify({ event: 'infoDelivery', info: { playerState } }), '*');
+          addEventListener('message', (e) => {
+            const { event, func } = JSON.parse(e.data);
+            document.getElementById('told').textContent += (func || event) + ' ';
+            if (event === 'listening') say(1);
+            if (func === 'pauseVideo') say(2);
+          });
+          addEventListener('click', () => say(1));
+        </script>`,
+      });
+    },
+  );
+  return asked;
+}
+
+/** The player's page inside the frame. */
+export const player = (page: Page) => page.frameLocator('iframe');

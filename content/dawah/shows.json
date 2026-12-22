@@ -1,0 +1,25 @@
+{
+  "$comment": "Shows and series with a name of their own, chosen by the owner. Written by hand. `kind`: podcast or book-explanation. `hosts`: ids from scholars.json, as many as there are; it appears on the page of each. What is in it: `channels`, its own channels; `playlists`, its playlists on any channel; `titles`, words that name it in the videos' titles on its hosts' channels (new ones then join by themselves). docs/CONTENT_GUIDE.md has examples.",
+  "shows": [
+    {
+      "id": "manzumat-al-adab",
+      "title": { "ar": "شرح منظومة الآداب للحجاوي", "en": null },
+      "kind": "book-explanation",
+      "book": { "ar": "منظومة الآداب للحجاوي", "en": null },
+      "hosts": ["amgad-samir"],
+      "channels": [],
+      "playlists": [],
+      "titles": ["شرح منظومة الآداب للحجاوي"]
+    },
+    {
+      "id": "mukhtasar-minhaj-al-qasidin",
+      "title": { "ar": "\"ربع المهلكات\" مختصر منهاج القاصدين", "en": null },
+      "kind": "book-explanation",
+      "book": { "ar": "مختصر منهاج القاصدين", "en": null },
+      "hosts": ["amgad-samir"],
+      "channels": [],
+      "playlists": [],
+      "titles": ["\"ربع المهلكات\" مختصر منهاج القاصدين"]
+    }
+  ]
+}

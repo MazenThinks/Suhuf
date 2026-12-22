@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { NewMark } from '@/components/dawah/new-mark';
 import { PlayerHost } from '@/components/player/player-host';
 import { PreferencesScript, PreferencesSync } from '@/components/preferences-sync';
 import { SiteFooter } from '@/components/site-footer';
@@ -11,6 +12,7 @@ import { ThemeScript } from '@/components/theme-script';
 import { ToastRegion } from '@/components/ui/toast';
 import { requireLocale } from '@/i18n/locale';
 import { localeDirection, routing } from '@/i18n/routing';
+import { getDawah, updatesOf } from '@/lib/dawah/data';
 import { fontVariables } from '@/lib/fonts';
 import '../globals.css';
 
@@ -43,8 +45,9 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
   const t = await getTranslations('Layout');
   const tHeader = await getTranslations('Header');
-  // The Hadith section's words go to its own pages (hadith/layout.tsx), not to every page.
-  const { Hadith: _, ...messages } = await getMessages();
+  const { latest } = updatesOf(getDawah());
+  // The Hadith and Dawah sections' words go to their own pages (their layout.tsx), not to every page.
+  const { Hadith: _h, Dawah: _d, ...messages } = await getMessages();
 
   return (
     <html
@@ -67,7 +70,7 @@ export default async function LocaleLayout({
         </a>
         <NextIntlClientProvider messages={messages}>
           <PreferencesSync />
-          <SiteHeader />
+          <SiteHeader latest={latest} />
           <div className="flex-1">{children}</div>
           <SiteFooter />
           <PlayerHost />
@@ -75,10 +78,18 @@ export default async function LocaleLayout({
           <TabBar
             label={tHeader('nav')}
             home={tHeader('homeTab')}
-            quran={tHeader('quran')}
+            quran={tHeader('quranTab')}
             hadith={tHeader('hadith')}
             reciters={tHeader('reciters')}
-            library={tHeader('library')}
+            dawah={tHeader('dawah')}
+            library={tHeader('libraryTab')}
+            dawahNew={
+              <NewMark
+                latest={latest}
+                label={tHeader('dawahNew')}
+                className="absolute start-full top-0"
+              />
+            }
           />
         </NextIntlClientProvider>
       </body>

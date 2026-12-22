@@ -18,7 +18,7 @@
 | 6 | Reciters library | D, E | Done 2026-12-14 (exit check below) |
 | 7 | My Library (bookmarks, playlists, history) | D, E | Built 2026-12-14; exit met |
 | 7b | Hadith (added by the owner's twenty-third pass) | B, D, E | Built 2026-12-22, its source (HadeethEnc.com) approved by the owner the same day. By hand before launch (Phase 11): its links to Dorar.net and sunnah.com, and the joined narrators' names |
-| 8 | Dawah video library | D, E | Not started |
+| 8 | Dawah video library | D, E | Built 2026-12-22 with Amgad Samir's two channels (the latest 15 videos of each until a YouTube key is set). For the owner: the settings on GitHub, and the items of architecture §15, item 13 |
 | 9 | Search | D, E | Not started |
 | 10 | PWA, offline, downloads | D, E | Not started |
 | 11 | Hardening and launch | E, F | Not started |
@@ -90,7 +90,7 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
 - **Done (with Phase 4):** preferences store (`src/stores/preferences.ts`, architecture §7).
 - **Next:** `snapshot-reciters` and `validate-content` scripts.
 - **Deferred by the owner (local first):** ~~GitHub repository~~ (on since 2026-12-18: `github.com/MazenThinks/Suhuf`), CI on GitHub Actions, Cloudflare Pages staging deploy.
-- `docs/CONTENT_GUIDE.md` for the owner (adding speakers, videos, series, reciters, featured items).
+- `docs/CONTENT_GUIDE.md` for the owner. *Since 2026-12-22* it covers the Dawah section (scholars, shows, playlists, the refresh); reciters' photos have their own README, and featured reciters are still to be added to it.
 - **Exit:** language and theme switching work on every route; no dead links; tests green locally. Staging URL and CI join the exit once the owner turns GitHub and Cloudflare back on.
 
 ### Phase 4 — Quran index and reader
@@ -154,9 +154,13 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
 
 ### Phase 8 — Dawah video library
 
-- Content model from architecture §12; seed speaker Sheikh Amgad Samir; `dawah-candidates` script; owner selects the first videos and series.
-- Speaker, video and series pages; categories; related videos; featured row; click-to-play embed with "Watch on YouTube" fallback.
-- **Exit:** spec journey 6 passes; no Google request before the user clicks play (network panel check).
+*Built 2026-12-22 (the owner's Dawah pass); spec §4.8, architecture §3, §5.4 and §12.*
+
+- A model for many scholars, each with several channels, and shows with several hosts; Amgad Samir first, both channels in one page.
+- The hub (search, filters, latest, scholars, book explanations, podcasts, playlists), a page a scholar, one page for every playlist and one for every video, with YouTube's player on Play.
+- The refresh: a script and a scheduled workflow that propose new videos in a pull request; "New" marks, a mark in the menu and Atom feeds.
+- **Exit:** spec journey 6 passes in both languages, on phones too; nothing is asked of YouTube before the visitor presses Play (checked by the build and by a browser test). *Met*, except seeing a video's picture and sound, which needs a browser outside the development environment (Phase 11's table).
+- **Still to come:** all of the two channels' videos and playlists (needs the key), the next scholars and shows (the owner's), Dawah in the global search (Phase 9).
 
 ### Phase 9 — Search
 
@@ -173,8 +177,8 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
 
 - Accessibility audit (axe + VoiceOver and TalkBack in both languages), performance against the budget, SEO (titles, descriptions, Open Graph, sitemap, canonical, `hreflang`), cross-browser and device pass, full RTL review by an Arabic reader.
 - README, deployment guide, content guide review.
-- **The owner's part, in order of priority** (reviewed 2026-12-22; the details are in the two lists after this one):
-  1. *What the first launch holds.* The Dawah library, global search and offline use (Phases 8, 9 and 10) aren't built, and spec §3.2 and §9 ask for Dawah and offline before launch. Either build them first, or launch without them and change the spec.
+- **The owner's part, in order of priority** (reviewed 2026-12-22, and again after the Dawah pass; the details are in the two lists after this one):
+  1. *What the first launch holds.* Global search and offline use (Phases 9 and 10) aren't built, and spec §3.2 and §9 ask for offline before launch. Either build them first, or launch without them and change the spec. (The Dawah library, the third of these, was built on 2026-12-22.)
   2. *The reciters' photos.* The repository is public, so they are published already. Replace or remove `abdullah-juhani` if it was made by AI, confirm the seven kept from shared pictures, and confirm that each may be published.
   3. *How visitors send corrections and takedown requests* (spec §4.10). The rights questions depend on it.
   4. *Terms:* the King Fahd Complex's page (calligraphy, printed lines), and recitations in shared videos.
@@ -182,8 +186,9 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
   6. *Phones:* the screen locked during a recitation, the reader in Safari, the Ayah menu on a long press.
   7. *Videos:* MP4 with AAC sound, from real recordings, accepted by WhatsApp and Instagram.
   8. *Hadith:* the links to Dorar.net and sunnah.com, and `content/hadith/narrators.json`.
-  9. *A look, last:* the featured reciters (architecture §15, item 5), quarter 106 (item 4), and the whole site in Arabic by an Arabic reader.
-- **Still to build for this phase, not the owner's:** a description of its own for each page that lacks one, Open Graph for shared links, canonical and `hreflang` addresses, a sitemap; the deployment and content guides; CI, if the owner wants it on.
+  9. *Dawah* (architecture §15, item 13; `docs/CONTENT_GUIDE.md`): on GitHub, allow Actions to open pull requests, and add the free YouTube key; confirm the two book explanations; then add the next scholars.
+  10. *A look, last:* the featured reciters (architecture §15, item 5), quarter 106 (item 4), and the whole site in Arabic by an Arabic reader.
+- **Still to build for this phase, not the owner's:** a description of its own for each page that lacks one, Open Graph for shared links, canonical and `hreflang` addresses, a sitemap; the deployment guide; CI, if the owner wants it on.
 - **For the owner to settle before launch** (gathered 2026-12-22, the twenty-second pass; details in architecture §6a and §15):
   1. *Calligraphy in shared pictures and videos.* Read the King Fahd Complex's own terms (dm.qurancomplex.gov.sa/copyright-2/) for the Surah titles on the site and in files people pass on, which someone may print. If they don't allow it, the card's title is set in the Layla Thuluth face the site already has (OFL).
   2. *Recitations in shared videos.* mp3quran.net and EveryAyah publish no terms for redistributing up to three minutes of a recitation. Ask them, or decide. If not, videos are made without sound or left out.
@@ -206,6 +211,7 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
 | Long-press the text, drag the handles, use the Ayah menu | Safari on an iPhone, Chrome on Android | The menu under the selection, clear of the system's own; a tap on a highlight opens it |
 | The reader in its three modes, the pill, the settings, the drawer | A small iPhone (375px or less), upright and sideways | No zoom into fields, nothing behind the pill or the browser's own bars |
 | The links under "Check it elsewhere" on ten Hadiths or so, from both languages. Start with `/hadith/read/?id=` 1751 (al-Bukhari, Muslim), 3045 (Abu Dawud, at-Tirmidhi, Ibn Majah), 3395 (an-Nasa'i, Ibn Majah), 66540 (a number not confirmed: searches only) and 65211 (Arabic only) | Any browser | Dorar.net's search opens with results; sunnah.com opens that number, and it is the same Hadith; sunnah.com's search finds it |
+| Watch a Dawah video: play, full screen, turn the phone; start a recitation, then a video, and the other way round | Safari on an iPhone, Chrome on Android, any computer | Picture and sound (YouTube's media servers are blocked in the development environment); each pauses the other |
 | Play with the screen locked | iPhone and Android | Sound goes on, the lock screen's title and controls work (deferred since Phase 5) |
 
 - **Exit:** all success criteria in spec §9; the owner has decided how visitors reach Suhuf for corrections and takedown requests (no footer email for now, see spec §4.10); owner sign-off; production deploy.
@@ -234,7 +240,7 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
 | No backend, no accounts, no admin dashboard in v1 | Approved | Spec §7, architecture §12 |
 | Non-commercial | Approved | Spec §2 |
 | Design direction "Paper and ink" | Approved | Design system |
-| Dawah: owner-approved JSON, first speaker Amgad Samir | Approved | Architecture §12 |
+| Dawah: owner-approved JSON, first speaker Amgad Samir | Approved; since 2026-12-22 the owner approves channels, not each video (row below) | Architecture §12 |
 | Default playback: whole-Surah + timings; per-Ayah for repeat and when timings are missing | Approved 2026-12-13; as built, repeat uses the timings (row below) | Spec §4.5 |
 | JavaScript budget ≤ 200 KB gzip | Approved 2026-12-13; 152 KB at scaffold, 184.7 KB on reader pages after Phase 4, 187.5 KB after Phase 5, 192.6 KB after Phase 7, 196.2 KB after the Mushaf pages and playback scope, 189.6 KB after one Mushaf (2026-12-15; translations catalog and settings now load on demand), 189.4 KB after the pinned top bar (2026-12-18, measured on Linux: 189.2 KB before it there), 188.8 KB after the second polish pass (2026-12-18), 189.3 KB with the toolbar's Play, 189.8 KB after the third polish pass (2026-12-18); later passes in architecture §9, 190.6 KB after the eleventh (2026-12-20), 192.1 KB after the twelfth (2026-12-21; a soft target for that pass, by the owner), 193.6 KB after the thirteenth (2026-12-21), 193.7 KB after the fourteenth (2026-12-21), 194.8 KB after the fifteenth (2026-12-21), 195.4 KB after the sixteenth (2026-12-22), 196.1 KB after the seventeenth (2026-12-22), 196.3 KB after the eighteenth (2026-12-22), 196.4 KB after the nineteenth and twentieth (2026-12-22) | Spec §5, architecture §9 |
 | Tafsir v1: Al-Muyassar only | Approved 2026-12-13 | Spec §4.2 |
@@ -340,6 +346,7 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
 | The site is used from 320px wide and with a phone held sideways: controls about 44px tall to a finger without being drawn larger, fields at 16px, floating parts inside the window and off the player | Owner, 2026-12-22 (twenty-second pass) | Design system §4, spec §5 |
 | Hadith joins Quran and Reciters: HadeethEnc.com's texts as a snapshot in the repository, unchanged; Dorar.net and sunnah.com as links only; nothing translated by machine or graded here | Owner asked, 2026-12-22 (twenty-third pass); the source was chosen during the work and approved by the owner the same day | Architecture §3 and §5.3, spec §4.12 |
 | `fawazahmed0/hadith-api` is a verification-only lookup, run by hand, that confirms a number before it links to sunnah.com; nothing of it is shown on the site | Owner, 2026-12-22 | Architecture §3 and §15 (item 12) |
+| Dawah joins Quran, Hadith and Reciters: the owner chooses scholars, channels, shows and hosts; a chosen channel's public videos are read from YouTube on a schedule and published by merging a pull request (before: every video picked by hand) | Owner asked for the automatic refresh, 2026-12-22; that new videos wait for a merge was chosen during the work, to be confirmed | Architecture §12 and §15 (item 13), spec §4.8 |
 
 ---
 
@@ -404,3 +411,4 @@ The design system lives in the application's code, so the Phase 3 scaffold was b
 | 2026-12-22 | 7b | Owner's twenty-third pass: **Hadith**, a section beside Quran and Reciters. (1) **Source.** HadeethEnc.com, whose terms allow republishing its texts unchanged with credit and version: 3,582 Hadiths in Arabic (v1.8.0), 2,328 of them in English (v1.25.0), taken from its own files and API into `content/hadith/` by a script run by hand; the build compares all 42,624 published texts with that snapshot (a single mark removed was confirmed to fail it). Dorar.net and sunnah.com refuse automated requests, and Dorar's terms, as far as they could be read, forbid passing its data on: both are links only. (2) **Hub** (`/hadith/`): search in Arabic and English, by narrator, or by collection and number; filters by collection, grading and narrator; the source's topics; all of it in the address. (3) **Reader** (`/hadith/read/?id=`): the text in both languages, narrator, attribution, numbers, the grading in the source's words, topics, explanation, lessons, word meanings, books cited, and links to verify it elsewhere; a number goes to sunnah.com only where it was confirmed (2,771). An entry without English says so and is shown in Arabic. (4) **Found by the tests and fixed:** a step to the next Hadith opening halfway down the page and losing the focus; "Searching" announced twice; topics and paths too close together for a finger; "Sahih al-Bukhari 1258" finding nothing; the second narrator of "عن عائشة وعن أنس" lost. The language switch keeps the address's query on these pages. (5) **Checks:** lint, types, 420 unit tests, build with Tanzil's 6,236 Ayahs byte for byte, all 257 browser tests (12 for Hadith; five Hadith addresses in the phone audit at every size; the 20 `/design` tests on the dev server). One `/design` test pressed a hidden radio and failed about one time in four, on the previous commit too: it now presses the label, 24 of 24. Sizes: architecture §9. **For the owner:** confirm the source, have `narrators.json` read, and click through the links to Dorar.net and sunnah.com (Phase 11). |
 | 2026-12-22 | 7b | **The owner approved HadeethEnc.com** as Suhuf's Hadith source; recorded in CLAUDE.md, the architecture (§3, §15 item 12), the spec (§4.12) and the decisions above. Two checks stay on the pre-launch list, to be done by hand (Phase 11): the links to Dorar.net and sunnah.com, now with five Hadiths to start from, and a reading of `content/hadith/narrators.json`. Documents only: no code or content changed. |
 | 2026-12-22 | 11 | **Pre-launch review.** (1) The owner approved `fawazahmed0/hadith-api` strictly as a verification-only lookup for the sunnah.com links, never shown; checked: nothing in the built site names it. (2) Phase 11 now opens with the owner's part in order of priority, and says what is still to be built for it. Brought out by the review: Phases 8 to 10 aren't built while the spec asks for two of them before launch; the photos are in a public repository already; the phone checks need an HTTPS address, and Cloudflare's drag and drop doesn't take a site this size. Documents only: no code or content changed. |
+| 2026-12-22 | 8 | Owner's **Dawah pass**: a section beside Quran, Hadith and Reciters. (1) **Model.** Scholars with any number of channels, merged into one page; shows with any number of hosts, on each one's page; playlists tagged by the owner as book explanations or podcasts; a video is one entry wherever it appears and says which playlist it is in. First: Amgad Samir, both channels. Waie is only an example in the guide: its channel and hosts weren't checked, so it isn't on the site. (2) **Pages.** Hub with search and filters in the address, a page a scholar, one page for every playlist and one for every video; YouTube's player on Play, nothing asked of YouTube before it, pictures off until turned on; the recitation and the video pause each other. In the top bar, a six-tab phone bar and the home page. (3) **Refresh.** `scripts/dawah-refresh.mjs` and a workflow every six hours read YouTube's feeds (or its API with a free key) and propose what is new in one pull request; tried on the real channels: a video taken out of a copy came back as "1 new video", and a second reading changed nothing. The workflow itself has not run on GitHub yet. (4) **What is new:** a mark in the menu, "New" beside videos, Atom feeds; no push notifications, which would need a server, and the page says so. (5) **As it stands:** no YouTube key yet, so the library holds the latest 15 videos of each channel, without lengths or playlists, and says so; two book explanations were recognised by the words of the channel's own titles, for the owner to confirm. This changes an earlier rule: the owner now chooses channels, not every video (architecture §12). (6) **Checks:** lint, types, 446 unit tests, build with Tanzil's 6,236 Ayahs and HadeethEnc's 3,582 Hadiths unchanged, every browser test passed (269: 249 on the export, 12 of them for Dawah and the Dawah pages in the phone audit at every size, and the 20 of `/design` on the dev server; one test that looked for the phone bar's old label was corrected and run again). A real video's player loaded and answered in Chromium; its picture and sound couldn't be seen here (Phase 11's table). Sizes: architecture §9. |

@@ -9,6 +9,8 @@ export type Credit = {
   url: string | null;
   provides: Localized;
   license: { name: string; url: string } | null;
+  /** The source's own terms, where they ask for a link. */
+  terms?: { name: Localized; url: string }[];
 };
 
 /** Credits shown on the About page (content/credits.json). */

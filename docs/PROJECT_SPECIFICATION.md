@@ -19,7 +19,7 @@ Everyone is welcome — Muslims deepening their practice and non-Muslims explori
 1. **Free, forever.** The platform must run on free-tier infrastructure indefinitely. If a free resource vanishes, we must have a documented fallback or we remove the feature cleanly.
 2. **Respect the text.** The Quran is bundled from Tanzil (CC BY 3.0) exactly as published. Never AI-translated, never "cleaned up". Translations come from verifiable sources with attribution. The same holds for Hadith (§4.12): text, grading and explanation are quoted from a named source, unchanged, and never generated or machine-translated.
 3. **Local-first.** Bookmarks, playlists, listening history, and the player's state live in the browser (IndexedDB) — no mandatory account, no server. Accounts become optional later only if they're free to operate.
-4. **Owner-curated Dawah.** The owner personally selects every Sheikh and every video. No automated channel ingestion.
+4. **Owner-curated Dawah.** The owner personally selects every scholar and every channel; nobody is added by a script. *Since the Dawah pass (owner, 2026-12-22)* a chosen channel's public videos are read from YouTube on a schedule, and new ones are proposed to the owner, who publishes them by merging and can hide any of them. (Until then every single video was to be picked by hand.)
 5. **Honesty over polish.** Where a feature isn't reliably possible (e.g. a reciter has no timing data), the UI must say so and degrade gracefully, not fake it.
 6. **Non-commercial.** No ads and no paid tiers. Besides being the intent, this is required by our sources: Al-Quran Cloud's terms allow streaming, embedding and downloading recitations "for personal and educational use", and translations "remain the copyright of their translators".
 
@@ -42,7 +42,7 @@ Everyone is welcome — Muslims deepening their practice and non-Muslims explori
 3. Bookmark an Ayah → close the tab → reopen → bookmark is still there.
 4. Create a playlist of three Surahs from two reciters → press play → it advances through them.
 5. Download an available Surah recitation for offline use → fly on a plane → play it from the installed PWA.
-6. Open a Sheikh's page → watch a lecture embedded → go back → scroll position preserved.
+6. Open Dawah → search or filter → open a scholar's page or a playlist → watch a video embedded, seeing which playlist it belongs to → go back → scroll position preserved.
 7. Toggle dark/light theme and English/Arabic → all three combinations look designed, not auto-generated.
 8. Search for a Hadith in Arabic or English → open it → read its text, narrator, source, grading and explanation → follow a link to the same Hadith on another site to verify it → go back to the same place in the results.
 
@@ -201,15 +201,18 @@ Sync depends on the kind of recording, and the UI is truthful about which kind i
 
 ### 4.8 Dawah video library
 
-- Owner-curated JSON of speakers, series/collections and individual videos (model in architecture §12). Adding a Sheikh, channel, playlist or video never requires a component change.
-- First speaker: **Sheikh Amgad Samir** (YouTube `@amgad_samir`). A script lists his latest videos as *candidates*; only the videos the owner approves are published.
-- Titles are the creator's own. Descriptions and English titles are shown only when the owner writes them (YouTube descriptions on this channel are mostly empty); they are never machine-written.
-- Shorts (vertical videos) are supported as a format.
-- Sheikh page: bio (owner-written), video list, thumbnails from YouTube.
-- Video page: embedded YouTube IFrame player, title, description, Sheikh link, "related in this series".
-- Categories: Lectures, Quran Reflections (extensible).
-- Search across titles, Sheikh names, and descriptions.
-- Featured videos row on homepage.
+*Built 2026-12-22 (the owner's Dawah pass).* A section beside Quran, Hadith and Reciters, in the top bar, the phone's tab bar and on the home page, at `/dawah/`.
+
+- **Scholars.** Each has one page, with all their channels merged. First: **Amgad Samir**, with both channels. Any number can be added in `content/dawah/scholars.json`, never by changing a component (`docs/CONTENT_GUIDE.md`; model in architecture §12).
+- **Shows with several hosts.** A podcast or series has its own entry and its hosts, one or many; its episodes appear on each host's page beside what is theirs alone, and count once in the library. A guest can be named for a single video or playlist.
+- **What a video is.** A book explanation, a podcast episode or part of a playlist, by the show or playlist it is in; and a Short when it is vertical. Every video says which playlist it belongs to, in lists and on its own page, with the previous and next. Tags are the owner's: the refresh suggests which playlists look like book explanations or podcasts and tags none.
+- **Hub:** search (titles, playlists, books, scholars; marks and letter variants ignored), filters by scholar and by type, all of it in the address; the latest videos; the scholars; book explanations, podcasts and playlists.
+- **Watching:** YouTube's own player, embedded, once Play is pressed; nothing is asked of YouTube before that. No video is downloaded, copied or hosted, and none is offered for download. A video that can't be embedded, or whose player doesn't load, has "Watch on YouTube". A recitation pauses when a video starts, and the other way round.
+- **Pictures** from YouTube are off until the visitor turns them on, with the reason beside the switch.
+- **Words.** Titles are the channels' own, unchanged. Biographies, English titles and book names are shown only where the owner wrote them or, for a book, where the channel's own title names it; never machine-written.
+- **What is new.** "New" beside what came since the visitor's last visit and a mark on "Dawah" in the menu (kept on the device; can be turned off); an Atom feed of everything and of each scholar; YouTube's own bell for an alert at once. The page says plainly that Suhuf has no server and sends no notifications.
+- **Honest about gaps.** While only the latest videos of a channel are known (without a YouTube key: architecture §3), the pages say so. The date the channels were last read is shown.
+- **Not in this version:** Dawah in the global search (§4.9) and in My Library, related Surahs, playing a video on in a corner while reading.
 
 ### 4.9 Search (global)
 
@@ -247,7 +250,7 @@ Sync depends on the kind of recording, and the UI is truthful about which kind i
 - **Phones** (owner, 2026-12-22, twenty-second pass): every page and reader state usable from 320px wide and with the phone held sideways, in both languages and themes: nothing past the window's sides, nothing cut that has room, everything pressed about 44px tall to a finger, and what floats kept inside the window and off the player (design system §4, Phones and touch).
 - **SEO**: statically-rendered HTML for all public pages; `lang` and `dir` attributes correct; `<title>` and `<meta description>` per page; Open Graph tags; canonical URLs; sitemap.
 - **Offline**: PWA. After first visit, the shell + current Surah text are available offline. Downloaded audio plays offline.
-- **Privacy**: no third-party scripts except the YouTube IFrame (loaded only on Dawah pages, with `youtube-nocookie.com` host). No analytics in v1.
+- **Privacy**: no third-party scripts except the YouTube IFrame (only on Dawah pages, from `youtube-nocookie.com`, and only once the visitor presses Play). The videos' pictures come from YouTube too, so they stay off until the visitor turns them on. No analytics in v1.
 - **Browser support**: evergreen Chrome, Firefox, Safari, Edge; iOS Safari 16+; Android Chrome latest two majors.
 - **Localization-ready**: all UI strings in locale files (`ar`, `en`), no hardcoded text in components.
 
@@ -262,7 +265,7 @@ content/
   quran-uthmani.json   # Tanzil Uthmani text with Tanzil's license block, immutable
   translations.json    # the translation and Tafsir editions offered: a snapshot of Al-Quran Cloud's list; the texts are fetched when read
   reciters.json        # normalized merged list with source+slug mapping
-  featured.json        # featured reciters, surahs, videos
+  featured.json        # featured reciters
   hadith/              # a snapshot of HadeethEnc.com, never edited by hand (§4.12)
     ar.json, en.json   # its texts, one Hadith a line, with its version blocks
     topics.json
@@ -270,18 +273,18 @@ content/
     confirmed-numbers.json  # the numbers in the collections that were checked
     narrators.json     # the names one companion goes by, joined by hand
   dawah/
-    speakers.json      # owner-curated speakers and their channels
-    categories.json
-    series.json        # collections and series
-    videos.json        # owner-approved videos only
-    candidates/        # script suggestions, never rendered
+    scholars.json      # by the owner: the scholars and each one's channels
+    shows.json         # by the owner: podcasts and series with one host or several
+    playlists.json     # by the owner: what a playlist is (book explanation, podcast), its book, guests
+    videos.json        # by the owner: exceptions for single videos (hidden, guests, English title)
+    catalog/           # written by the refresh, one file a channel or playlist: what YouTube says
   timings/
     {reciter}/{surah}.json  # optional, after v1: word timings for per-Ayah files (quran-align)
 ```
 
 Whole-Surah Ayah timings (mp3quran.net v4) are fetched at runtime and cached, not bundled.
 
-All of these are flat, versioned, typed on load. Adding a reciter or a video is a single JSON edit — never a code change.
+All of these are flat, versioned, typed on load. Adding a reciter, a scholar or a show is a single JSON edit — never a code change.
 
 ---
 
@@ -306,9 +309,9 @@ Explicitly keeping v1 small is how we ship it.
 2. **Quran Foundation API shift** — the official Quran.com API moved behind OAuth2 and may tighten terms. Mitigation: do not depend on it in v1; evaluate as an opt-in alternate provider only.
 3. **Audio licensing is informal.** EveryAyah and mp3quran.net publish no formal terms (downstream mirrors call EveryAyah audio public domain, which is unconfirmed). Mitigation: stay non-commercial, attribute each source, keep downloads off until terms are confirmed, honor any takedown request from a reciter or rightsholder. *Since 2026-12-22* a reader can also make a video with up to three minutes of a recitation (§4.2, architecture §6a), which leaves the site when shared: the owner should confirm this before launch (roadmap, Phase 11).
 4. **Timing-data coverage** — mp3quran.net v4 publishes Ayah timings for 270 of its 300 recitations (checked in Phase 1). The other 30 use the honest "not available" state (§4.5).
-5. **Owner-curation workload** — Sheikhs and videos are manual. Mitigation: edit a JSON file; v2 may add a simple auth-gated editor.
+5. **Owner-curation workload** — scholars, shows and what a playlist is are manual; videos come by themselves (§4.8). Mitigation: edit a JSON file (`docs/CONTENT_GUIDE.md`); v2 may add a simple auth-gated editor.
 6. **PWA audio-download size** — a full Surah set per reciter is hundreds of MB. Mitigation: per-Surah download only, show size, warn at > 100 MB.
-7. **YouTube embed privacy** — using `youtube-nocookie.com`; still a third-party request. Mitigation: load only on user click (click-to-play poster) to avoid cold-page tracking.
+7. **YouTube embed privacy** — using `youtube-nocookie.com`; still a third-party request. Mitigation: load only on user click (click-to-play) to avoid cold-page tracking; the pictures only if the visitor turns them on.
 8. **Tafsir licensing** — Phase 1 found Arabic Tafsir (al-Muyassar and five others) but no verified free source for Ibn Kathir or English Tafsir. Mitigation: ship only owner-confirmed sources; hide the panel otherwise.
 9. **The Complex's calligraphy in shared pictures** — a picture or video a reader makes carries the Surah's title in the King Fahd Complex's calligraphy, away from the site. Its published terms allow websites and software and keep printing to the Complex; whether they cover files people pass on (and may print) isn't stated. Mitigation: the owner reads the terms before launch (roadmap, Phase 11); if they don't allow it, the banner's title is drawn in the Layla Thuluth face already on the site (OFL).
 10. **Making a video depends on the browser** — MP4 with AAC sound, H.264 and the system's share sheet differ between Safari, Firefox, Chrome and the phones' versions, and only Chromium on Linux could be tested during development. Mitigation: the dialog looks at what the browser can do and says so beforehand; a manual pass on real devices before launch (roadmap, Phase 11).

@@ -14,6 +14,7 @@ import {
   savePreferences,
   toolbar,
 } from './helpers';
+import { mockLibrary, videoId } from './mock-dawah';
 import { mockSources } from './mock-sources';
 
 /*
@@ -191,6 +192,7 @@ for (const locale of ['en', 'ar'] as const) {
       test.use({ viewport, colorScheme: locale === 'ar' ? 'dark' : 'light' });
 
       test('every page fits, and its controls are big enough for a finger', async ({ page }) => {
+        await mockLibrary(page.context());
         for (const path of [
           '',
           'quran/surahs/',
@@ -199,6 +201,13 @@ for (const locale of ['en', 'ar'] as const) {
           'hadith/?q=zzqx',
           'hadith/read/?id=1751',
           'hadith/read/?id=3057',
+          'dawah/',
+          'dawah/?type=all',
+          'dawah/?q=zzqx',
+          'dawah/scholars/amgad-samir/',
+          'dawah/list/?id=PLtest-book-1',
+          `dawah/watch/?v=${videoId('a', 11)}`,
+          `dawah/watch/?v=${videoId('a', 3)}`,
           'reciters/',
           'reciters/mishary-alafasy/',
           'library/',
@@ -206,12 +215,13 @@ for (const locale of ['en', 'ar'] as const) {
         ]) {
           await page.goto(`/${locale}/${path}`);
           await hydrated(page, 'button');
-          // Hadiths arrive after the page: a list, one of them, or word that none matches.
+          // Hadiths and videos arrive after the page: a list, one of them, or word that none matches.
           if (path.includes('?')) {
             await expect(
               page
-                .locator('main li > a[href*="/read/"], main dl')
+                .locator('main li > a[href*="/read/"], main dl, main li > a[href*="/watch/"]')
                 .or(page.getByText(message(locale, 'Hadith.empty')))
+                .or(page.getByText(message(locale, 'Dawah.empty')))
                 .first(),
             ).toBeVisible();
           }

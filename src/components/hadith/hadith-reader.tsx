@@ -22,7 +22,7 @@ import {
   NO_FILTERS,
   readerHref,
 } from '@/lib/hadith/model';
-import { startAtTop, useStartAtTop } from '@/lib/hadith/start-at-top';
+import { startAtTop, useStartAtTop } from '@/lib/start-at-top';
 
 const linkClasses = 'text-accent underline underline-offset-4';
 

@@ -1,20 +1,21 @@
 'use client';
 
-import { ChevronRight, Search } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   type ReactNode,
   Suspense,
   useDeferredValue,
-  useEffect,
   useId,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { Button } from '@/components/ui/button';
+import { FilterSelect } from '@/components/ui/filter-select';
 import { Notice } from '@/components/ui/notice';
+import { SearchField } from '@/components/ui/search-field';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
@@ -33,12 +34,10 @@ import {
   type Topic,
 } from '@/lib/hadith/model';
 import { parseHadithQuery, searchHadiths, textsFor } from '@/lib/hadith/search';
-import { startAtTop, useStartAtTop } from '@/lib/hadith/start-at-top';
+import { startAtTop } from '@/lib/start-at-top';
+import { useAddressSearch } from '@/lib/use-address-search';
 
 const PAGE = 30;
-
-const fieldClasses =
-  'h-10 w-full min-w-0 rounded-control border border-rule bg-paper-raised px-2 text-sm text-ink pointer-coarse:h-11';
 
 /** A name in the interface's language, or in Arabic where the source has no other. */
 function Name({ children, arabicOnly }: { children: string; arabicOnly: boolean }) {
@@ -48,42 +47,6 @@ function Name({ children, arabicOnly }: { children: string; arabicOnly: boolean 
     </bdi>
   ) : (
     children
-  );
-}
-
-function Filter<T extends string>({
-  label,
-  any,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  any: string;
-  value: T | null;
-  onChange: (value: T | null) => void;
-  options: { value: T; label: string; count: number }[];
-}) {
-  const t = useTranslations('Hadith');
-  const locale = useLocale();
-  return (
-    <label className="block min-w-0 text-sm text-ink-muted">
-      {label}
-      <select
-        value={value ?? ''}
-        onChange={(event) =>
-          onChange(options.find((option) => option.value === event.target.value)?.value ?? null)
-        }
-        className={cx(fieldClasses, 'mt-1')}
-      >
-        <option value="">{any}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {t('option', { name: option.label, count: formatNumber(option.count, locale) })}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 
@@ -305,34 +268,16 @@ function Results({
 function Hub({ facets, params }: { facets: HadithFacets; params: URLSearchParams | null }) {
   const t = useTranslations('Hadith');
   const locale = useLocale() as Locale;
-  const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const address = params?.toString() ?? '';
-  useStartAtTop(address);
-  const { query: asked, filters } = useMemo(() => readHub(new URLSearchParams(address)), [address]);
-  const [query, setQuery] = useState(asked);
+  const {
+    query,
+    setQuery,
+    asked,
+    filters,
+    set,
+    clear: clearAll,
+  } = useAddressSearch<HadithFilters>(params, readHub, hubHref);
   const [touched, setTouched] = useState(false);
-
-  // The address holds the search and the filters: a result can be shared, and "back" returns to it.
-  const written = useRef(asked);
-  const go = (nextQuery: string, next: HadithFilters) => {
-    written.current = nextQuery.trim();
-    const search = hubHref(nextQuery, next).split('?')[1];
-    window.history.replaceState(null, '', search ? `?${search}` : window.location.pathname);
-  };
-  // Typing reaches the address after a pause; an address that changed by itself reaches the field.
-  const latest = useRef(go);
-  latest.current = go;
-  useEffect(() => {
-    if (query.trim() === asked) return;
-    const timer = setTimeout(() => latest.current(query, filters), 250);
-    return () => clearTimeout(timer);
-  }, [query, asked, filters]);
-  useEffect(() => {
-    if (asked === written.current) return;
-    written.current = asked;
-    setQuery(asked);
-  }, [asked]);
 
   const search = useDeferredValue(asked);
   const parsed = useMemo(() => parseHadithQuery(search), [search]);
@@ -356,11 +301,13 @@ function Hub({ facets, params }: { facets: HadithFacets; params: URLSearchParams
   );
 
   const clear = () => {
-    setQuery('');
-    go('', NO_FILTERS);
+    clearAll(NO_FILTERS);
     inputRef.current?.focus();
   };
-  const set = (change: Partial<HadithFilters>) => go(query, { ...filters, ...change });
+  const option = <T extends string>(choice: { value: T; label: string; count: number }) => ({
+    value: choice.value,
+    label: t('option', { name: choice.label, count: formatNumber(choice.count, locale) }),
+  });
   const narrators = facets.narrators.map((n) => ({ value: n.key, label: n.label, count: n.count }));
   const chosen = listed?.narrators.findIndex((n) => n.key === filters.narrator) ?? -1;
   if (listed && chosen >= 0 && !narrators.some((n) => n.value === filters.narrator)) {
@@ -374,61 +321,44 @@ function Hub({ facets, params }: { facets: HadithFacets; params: URLSearchParams
 
   return (
     <div className="mt-8">
-      <div className="relative max-w-reading">
-        <label htmlFor={`${id}-q`} className="sr-only">
-          {t('searchLabel')}
-        </label>
-        <Search
-          aria-hidden="true"
-          strokeWidth={1.5}
-          className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-ink-muted"
-        />
-        <input
-          ref={inputRef}
-          id={`${id}-q`}
-          type="search"
-          value={query}
-          onFocus={() => setTouched(true)}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('searchPlaceholder')}
-          aria-describedby={`${id}-hint`}
-          autoComplete="off"
-          spellCheck={false}
-          // The direction of what is typed; the placeholder keeps the page's.
-          dir={query ? 'auto' : undefined}
-          className="h-12 w-full rounded-sheet border border-rule bg-paper-raised ps-11 pe-3 text-ink placeholder:text-ink-muted"
-        />
-        <p id={`${id}-hint`} className="sr-only">
-          {t('searchHint')}
-        </p>
-      </div>
+      <SearchField
+        ref={inputRef}
+        label={t('searchLabel')}
+        placeholder={t('searchPlaceholder')}
+        hint={t('searchHint')}
+        value={query}
+        onChange={setQuery}
+        onFocus={() => setTouched(true)}
+      />
 
       <fieldset
         className="mt-4 grid max-w-reading grid-cols-2 gap-3 sm:grid-cols-3"
         onFocus={() => setTouched(true)}
       >
         <legend className="sr-only">{t('filtersLegend')}</legend>
-        <Filter
+        <FilterSelect
           label={t('collection')}
           any={t('anyCollection')}
           value={filters.collection}
           onChange={(collection) => set({ collection })}
-          options={facets.collections.map((c) => ({ ...c, label: t(`compilers.${c.value}`) }))}
+          options={facets.collections.map((c) =>
+            option({ ...c, label: t(`compilers.${c.value}`) }),
+          )}
         />
-        <Filter
+        <FilterSelect
           label={t('grade')}
           any={t('anyGrade')}
           value={filters.grade}
           onChange={(grade) => set({ grade })}
-          options={facets.grades.map((g) => ({ ...g, label: t(`grades.${g.value}`) }))}
+          options={facets.grades.map((g) => option({ ...g, label: t(`grades.${g.value}`) }))}
         />
         <div className="max-sm:col-span-2">
-          <Filter
+          <FilterSelect
             label={t('narrator')}
             any={t('anyNarrator')}
             value={filters.narrator}
             onChange={(narrator) => set({ narrator })}
-            options={narrators}
+            options={narrators.map(option)}
           />
         </div>
       </fieldset>

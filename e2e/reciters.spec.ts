@@ -245,7 +245,12 @@ test.describe('phone', () => {
     const header = page.locator('header').getByRole('navigation', { name: nav });
     await expect(header).toBeHidden();
     const tabs = page.locator('nav.fixed');
-    await expect(tabs).toBeVisible();
+    // Six sections, under names short enough for the narrowest phone.
+    await expect(tabs.getByRole('link')).toHaveText(
+      ['homeTab', 'quranTab', 'hadith', 'reciters', 'dawah', 'libraryTab'].map((key) =>
+        message('ar', `Header.${key}`),
+      ),
+    );
     await expect(
       tabs.getByRole('link', { name: message('ar', 'Header.reciters') }),
     ).toHaveAttribute('aria-current', 'page');
@@ -265,13 +270,12 @@ test.describe('phone', () => {
     );
 
     // The player keeps going across sections.
-    await tabs.getByRole('link', { name: message('ar', 'Header.quran') }).click();
+    await tabs.getByRole('link', { name: message('ar', 'Header.quranTab') }).click();
     await expect(page).toHaveURL('/ar/quran/');
     await expect(bar(page)).toBeVisible();
-    await expect(tabs.getByRole('link', { name: message('ar', 'Header.quran') })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(
+      tabs.getByRole('link', { name: message('ar', 'Header.quranTab') }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 });
 

@@ -1,0 +1,4 @@
+{
+  "$comment": "What the owner says about one video, by its YouTube id. Written by hand. `hidden`: true leaves it out of the site. `scholars`: others who take part in it. `kind`: podcast or book-explanation, for one that is in no such playlist. `title.en`: an English title, only if the owner writes one.",
+  "videos": {}
+}
