@@ -120,6 +120,7 @@ export default async function AboutPage({ params }: { params: Params }) {
           {t('privacyTitle')}
         </h2>
         <p className="mt-2 text-ink-muted">{t('privacy')}</p>
+        <p className="mt-3 text-ink-muted">{t('privacyPictures')}</p>
         {liveOf() && <p className="mt-3 text-ink-muted">{t('privacyLive')}</p>}
       </section>
     </main>

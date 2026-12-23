@@ -90,6 +90,8 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 
 **1. The reader** (`/ar/quran/`, then a Surah)
 - [ ] *Reading settings*: **Ayah per line**, **Mushaf flow**, **One Ayah**. No mark is cut, nothing scrolls sideways, nothing hides behind the player or the browser's bars.
+- [ ] **Mushaf flow, a whole page** (`/ar/quran/2/#page-5`, Ayahs 25 to 29): its fifteen lines stand whole on the screen, clear and large enough to read, with nothing over them. Scroll down: the bars go; tap the text: they come back; tap again: they go.
+- [ ] Play from there: the player is a strip at the bottom edge, under the last line and clear of the iPhone's home bar, and the page turns after Ayah 29.
 - [ ] One Ayah: next and previous; the frame stays in place while the Ayah changes. Try Al-Baqarah 282, the longest.
 - [ ] Turn the phone sideways, switch dark and light, Arabic and English.
 
@@ -112,11 +114,12 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 - [ ] Dorar.net's search opens with results.
 
 **5. Dawah**
+- [ ] The videos' pictures are there, Shorts upright; *Show pictures* off: they go, also after a reload.
 - [ ] Play a video in the feed: picture, sound, full screen, phone turned. Start another: the first pauses.
 - [ ] Start a recitation, then a video, then the other way round: each pauses the other.
 - [ ] **Follow** a scholar, close the browser, open Dawah again: it opens on *Following*.
 - [ ] **Show Shorts** off: they leave the feed and the home page, also after a reload.
 - [ ] A scholar's page: the tabs, the search, oldest first.
-- [ ] Once the live videos are on: a video uploaded since the last build is in the feed within about half an hour, opens and plays.
+- [ ] Once the live videos are on: a video uploaded since the last build is in the feed within about two hours, opens and plays.
 
 The full list for launch, computers included, is in the roadmap, Phase 11.

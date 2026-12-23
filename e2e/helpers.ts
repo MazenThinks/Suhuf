@@ -38,11 +38,25 @@ export const settingsButton = (page: Page, locale: 'en' | 'ar' = 'en') =>
   toolbar(page, locale).getByRole('button', { name: message(locale, 'Reader.settings') });
 
 /**
+ * On a phone the reader's controls step aside as the page is read (the owner's twenty-fourth pass):
+ * brings them back, as scrolling up a little does.
+ */
+export async function controlsBack(page: Page) {
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const html = page.locator('html');
+  if (width >= 640 && height >= 480) return;
+  if ((await html.getAttribute('data-header-hidden')) === null) return;
+  await page.mouse.wheel(0, -120);
+  await expect(html).not.toHaveAttribute('data-header-hidden');
+}
+
+/**
  * Opens the reading settings (they hold the display mode since the owner's sixteenth pass) and
  * returns the panel, once its contents (loaded on demand) are there.
  */
 export async function openSettings(page: Page, locale: 'en' | 'ar' = 'en') {
   const button = settingsButton(page, locale);
+  await controlsBack(page);
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   const panel = page.locator(`#${await button.getAttribute('aria-controls')}`);
   await expect(panel.getByRole('radio').first()).toBeVisible();

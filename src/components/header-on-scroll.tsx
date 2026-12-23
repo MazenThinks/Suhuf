@@ -7,11 +7,24 @@ export const TOP_ZONE = 64;
 /** How far the reader scrolls one way before the header goes or comes back (no flicker). */
 export const TRAVEL = 24;
 
+/** What steps aside together (globals.css: on phones, more than the header). */
+const ASIDE = ':is(body > header, [data-steps-aside])';
+
 /** Shows the header, or lets it step aside (globals.css reads the mark on <html>). */
 export function setHeaderHidden(hidden: boolean) {
   const root = document.documentElement;
   if (!hidden) delete root.dataset.headerHidden;
   else root.dataset.headerHidden = '';
+}
+
+/** Where the page was last seen, and how far it has gone one way since it last turned. */
+let last = 0;
+let travel = 0;
+
+/** The page was moved for the reader (text above it changed size): nobody scrolled. */
+export function movedForReader() {
+  last = Math.max(0, window.scrollY);
+  travel = 0;
 }
 
 /**
@@ -36,13 +49,12 @@ export function headerForJump(target: Element) {
  * second bar. It only marks <html> (data-header-hidden); globals.css slides the header away and
  * lets what sticks below it (the reader's toolbar, the Surahs column) move up to the top. Near the
  * top of the page, with keyboard focus inside it, or in One Ayah's locked frame, the header shows.
+ * On phones the reader's notch, the section bar and an idle player go and come with it.
  */
 export function HeaderOnScroll() {
   useEffect(() => {
-    const header = document.querySelector('body > header');
     const show = (shown: boolean) => setHeaderHidden(!shown);
-    let last = window.scrollY;
-    let travel = 0;
+    movedForReader();
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -56,14 +68,14 @@ export function HeaderOnScroll() {
       if (delta === 0) return;
       // Distance travelled in one direction: a turn starts it again.
       travel = Math.sign(delta) === Math.sign(travel) ? travel + delta : delta;
-      if (travel > TRAVEL && !header?.contains(document.activeElement)) show(false);
+      if (travel > TRAVEL && !document.querySelector(`${ASIDE} :focus-visible`)) show(false);
       else if (travel < -TRAVEL) show(true);
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(update);
     };
     const onFocus = (event: FocusEvent) => {
-      if (header?.contains(event.target as Node)) show(true);
+      if ((event.target as Element).matches(`${ASIDE} :focus-visible`)) show(true);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('focusin', onFocus);

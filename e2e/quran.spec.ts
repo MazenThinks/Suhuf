@@ -250,7 +250,7 @@ test.describe('the Mushaf', () => {
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
-  test('a computer shows the printed Mushaf’s lines, filled; a phone reflows them', async ({
+  test('the printed Mushaf’s lines, filled, on a computer and a phone; a chosen size reflows', async ({
     page,
   }) => {
     // The owner's twelfth pass: the lines of the Madinah Mushaf as printed (content/mushaf-lines.json).
@@ -301,8 +301,20 @@ test.describe('the Mushaf', () => {
     }
     await expect(page.locator('#ayah-2-26')).toContainText(tanzil(2, 26));
 
-    // A phone: the text reflows, its lines filled as before, the print's breaks hidden.
+    // A phone: the same lines, smaller (the owner's twenty-fourth pass).
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => (await lines()).measure).toBeLessThan(390);
+    await expect
+      .poll(async () => {
+        const { lines: small, measure } = await lines();
+        return small.length === 15 && small.every(({ width }) => Math.abs(width - measure) < 3);
+      })
+      .toBe(true);
+    // Larger, as a reader may set it: the text reflows, the print's breaks hidden.
+    await page.evaluate(() =>
+      document.documentElement.style.setProperty('--quran-user-size', '26px'),
+    );
+    await page.setViewportSize({ width: 391, height: 844 });
     await expect.poll(async () => (await lines()).printed).toBe('');
     const phone = await lines();
     expect(phone.lines).toHaveLength(1);
@@ -478,7 +490,7 @@ test.describe('reader', () => {
           timeout: 15_000,
         });
       }
-      // Near the top of the screen, below the sticky toolbar, after the translation has arrived.
+      // Near the top of the screen, below what is stuck there, after the translation has arrived.
       // (One Ayah is centred in the space below the toolbar: its view starts there.)
       const box = mode === 'focus' ? page.locator('[data-focus-view]') : ayah;
       await expect
@@ -487,7 +499,10 @@ test.describe('reader', () => {
         })
         .toBeLessThan(300);
       const top = await box.evaluate((e) => e.getBoundingClientRect().top);
-      expect(top, mode).toBeGreaterThan(50);
+      // The header steps aside for the page or the Ayah, and One Ayah keeps it.
+      expect(top, mode).toBeGreaterThan(mode === 'focus' ? 50 : 0);
+      if (mode !== 'focus')
+        await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
       if (mode === 'focus') {
         await expect(
           page.getByText(

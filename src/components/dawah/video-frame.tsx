@@ -20,8 +20,8 @@ const tell = (frame: HTMLIFrameElement | null, message: object) =>
   frame?.contentWindow?.postMessage(JSON.stringify(message), PLAYER);
 
 /**
- * YouTube's own player, put on the page only when Play is pressed: until then nothing is asked of
- * Google. One sound at a time: starting the video pauses a recitation or another video, and starting
+ * YouTube's own player, put on the page only when Play is pressed: until then nothing but the
+ * video's picture is asked of Google, and not that from who turned pictures off. One sound at a time: starting the video pauses a recitation or another video, and starting
  * a recitation pauses the video, by the messages YouTube's player exchanges with the page that holds
  * it. No script of YouTube's runs in Suhuf's page; should those messages ever change, the video
  * still plays, and both can be paused by hand.
@@ -134,7 +134,7 @@ export function VideoFrame({
           !said && 'rounded-sheet',
         )}
       >
-        <Picture video={video.id} className="size-full" />
+        <Picture card video={video.id} className={said ? undefined : 'rounded-sheet'} />
         <span className={cx('absolute inset-0 flex items-center justify-center', !said && 'pb-14')}>
           <span className="flex size-16 items-center justify-center rounded-full bg-accent text-paper shadow-md transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none">
             <Play

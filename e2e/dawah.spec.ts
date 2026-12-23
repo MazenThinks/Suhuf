@@ -719,18 +719,67 @@ test.describe('the live videos', () => {
   });
 });
 
-test("the videos' pictures come only for those who turn them on", async ({ page }) => {
-  const asked = await mockYoutube(page.context());
+test("the videos' own pictures show on the Dawah pages, until they are turned off", async ({
+  page,
+}) => {
+  const pictures: string[] = [];
+  const asked = await mockYoutube(page.context(), pictures);
+  // Kept with any other choice while pictures were off at first: nobody chose it.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('suhuf.dawah'))
+      localStorage.setItem('suhuf.dawah', JSON.stringify({ seen: '2001-01-01', pictures: false }));
+  });
+  // The home page is about more than videos: its rows are words alone.
+  await page.goto('/en/');
+  await expect(page.locator('main a[href*="/dawah/watch/"]').first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await hydrated(page, 'body > header');
+  expect(pictures).toEqual([]);
+
   await page.goto('/en/dawah/');
-  await hydrated(page, '[role="switch"]');
-  const pictures = page.getByRole('switch', { name: message('en', 'Dawah.pictures') });
-  await expect(pictures).toHaveAttribute('aria-checked', 'false');
+  const first = posts(page)
+    .filter({ has: page.locator('button img') })
+    .first();
+  await expect(first.locator('img')).toBeVisible();
+  const { id } = real.videos.find((video) => video.embeds) ?? { id: '' };
+  await expect(first.locator('img')).toHaveAttribute(
+    'src',
+    `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  );
+  // As they come near the screen, not all at once; and still no player before Play.
+  expect(pictures.length).toBeLessThan(real.videos.length);
+  await expect(page.locator('iframe')).toHaveCount(0);
   expect(asked).toEqual([]);
-  await pictures.click();
-  await expect(page.locator('main img[src^="https://i.ytimg.com/vi/"]').first()).toBeVisible();
-  await expect.poll(() => asked.length).toBeGreaterThan(0);
+
+  const toggle = page.getByRole('switch', { name: message('en', 'Dawah.pictures') });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggle.click();
+  await expect(page.locator('main img')).toHaveCount(0);
+  pictures.length = 0;
   await page.reload();
-  await expect(pictures).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await page.goto(`/en/dawah/scholars/${real.scholars[0]?.id}/`);
+  await hydrated(page, 'main button');
+  await expect(rows(page).first()).toBeVisible();
+  expect(pictures).toEqual([]);
+});
+
+test('a picture YouTube lacks in one size is asked for in the other, then left to the ground', async ({
+  page,
+}) => {
+  const pictures: string[] = [];
+  const [one, two] = real.videos.filter((video) => video.embeds);
+  if (!one || !two) throw new Error('no two videos to play');
+  await mockYoutube(page.context(), pictures, new RegExp(`/${one.id}/hqdefault|/${two.id}/`));
+  await page.goto('/en/dawah/');
+  const post = (video: typeof one) =>
+    posts(page).filter({ has: page.locator(`a[href*="${video.id}"]`) });
+  await expect(post(one).locator('img')).toHaveAttribute('src', /mqdefault/);
+  await expect(post(one).locator('img')).toBeVisible();
+  await post(two).scrollIntoViewIfNeeded();
+  await expect(post(two).locator('img')).toHaveCount(0);
+  expect(pictures.filter((url) => url.includes(two.id))).toHaveLength(2);
+  await expect(post(two).getByRole('button', { name: /^Play the video/ })).toBeVisible();
 });
 
 test('a mark on "Dawah" when something came since the last visit, and never before a first', async ({

@@ -125,6 +125,8 @@ if (!options.build) {
       // In quotes: PowerShell reads a bare @name as something of its own.
       console.log(`    python youtube_channel_to_json.py "${handle ?? id}" --lang ar -o "${file}"`);
     }
+    say('  every channel, one after the other, each with its whole archive:');
+    console.log('    python youtube_channel_to_json.py --all');
   }
   if (problems.length > 0) process.exitCode = 1;
 }

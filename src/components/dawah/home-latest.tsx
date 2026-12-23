@@ -7,7 +7,10 @@ import { HOME_VIDEOS, isShort } from '@/lib/dawah/model';
 import { useDawahChoices } from '@/lib/dawah/seen';
 import { VideoRow } from './video-row';
 
-/** The home page's latest videos, with or without Shorts, as the visitor chose in the section. */
+/**
+ * The home page's latest videos, with or without Shorts, as the visitor chose in the section. In
+ * words alone: the home page asks nothing of YouTube.
+ */
 export function HomeLatest({ latest }: { latest: HomeVideos }) {
   const { shorts } = useDawahChoices();
   const { taken } = useNewArrivals();
@@ -22,7 +25,7 @@ export function HomeLatest({ latest }: { latest: HomeVideos }) {
   return (
     <ul className="mt-3 border-t border-rule">
       {rows.slice(0, HOME_VIDEOS).map((video) => (
-        <VideoRow key={video.id} video={video} scholars={latest.scholars} />
+        <VideoRow key={video.id} video={video} scholars={latest.scholars} pictures={false} />
       ))}
     </ul>
   );

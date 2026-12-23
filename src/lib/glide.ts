@@ -33,13 +33,16 @@ const READER_INPUT = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
  * scrollbar dragged). Where the browser moved the page with the text (scroll anchoring, as text
  * above changes size), the target is still as far away as it was: the glide carries on. `rebase`
  * tells it the page moved for a reason it should accept (the reader keeping its place as text
- * above changes size).
+ * above changes size). `moved` hears of each step it takes.
  */
-export function createGlide() {
+export function createGlide(moved: () => void = () => {}) {
   let frame = 0;
   let speed = 0;
   let last = 0;
   let expected = 0;
+  // Where the last frame meant the page to be: the browser rounds it to whole pixels, and steps
+  // under half of one would never add up.
+  let exact: number | null = null;
   // How far the target was after the last frame's move (px), to tell the page moved with the text.
   let after: number | null = null;
   let target: GlideTarget | null = null;
@@ -48,6 +51,7 @@ export function createGlide() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     speed = 0;
+    exact = null;
     after = null;
     target = null;
     for (const type of READER_INPUT) window.removeEventListener(type, stop);
@@ -67,13 +71,17 @@ export function createGlide() {
     // Never past the page's ends, or the spring would lean on an edge it can't reach.
     const end = document.documentElement.scrollHeight - window.innerHeight;
     const goal = Math.min(Math.max(0, y + wanted), Math.max(0, end));
-    const [left, next] = springStep(y - goal, speed, dt);
+    const from = exact !== null && Math.abs(y - exact) <= 1 ? exact : y;
+    const [left, next] = springStep(from - goal, speed, dt);
     speed = next;
     if (Math.abs(left) < 0.5 && Math.abs(next) < 8) {
       window.scrollTo({ top: goal, behavior: 'instant' });
+      moved();
       return stop();
     }
-    window.scrollTo({ top: goal + left, behavior: 'instant' });
+    exact = goal + left;
+    window.scrollTo({ top: exact, behavior: 'instant' });
+    moved();
     expected = window.scrollY;
     after = goal - expected;
     frame = requestAnimationFrame(tick);

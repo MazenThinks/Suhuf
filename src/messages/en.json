@@ -152,6 +152,7 @@
     "license": "License:",
     "privacyTitle": "Privacy",
     "privacy": "Suhuf has no accounts, no ads and no analytics. Your choices of language, appearance and reading settings are saved in your browser only.",
+    "privacyPictures": "The videos' pictures on the Dawah pages come from YouTube, so Google can see that a Dawah page was opened. A switch over the feed turns them off. A video itself is asked for only when you press Play.",
     "privacyLive": "The home page and the Dawah pages also ask a small service of Suhuf's own, which runs at Cloudflare, for the newest videos. It keeps nothing about you. It learns of new videos through YouTube API Services: by using these pages you agree to the YouTube Terms of Service, and the Google Privacy Policy applies. Links to both are above, beside YouTube.",
     "translationsTitle": "Translations",
     "translationsIntro": "The reader offers these translations of the meanings of the Quran, from Al-Quran Cloud. Each one remains the work and the copyright of its translators."
@@ -384,7 +385,7 @@
     "book": "Book: <title></title>",
     "lastVideo": "Latest: <date></date>",
     "play": "Play the video: {title}",
-    "playNote": "Plays from YouTube. Nothing is asked of YouTube until you press play.",
+    "playNote": "Plays in YouTube's own player, once you press play.",
     "frameTitle": "YouTube player: {title}",
     "noEmbed": "The channel doesn't let other sites play this video. It can be watched on YouTube.",
     "onYoutube": "Watch on YouTube",
@@ -409,7 +410,7 @@
     "metaScholarDescription": "Videos, book explanations and podcasts by {name}, from their own YouTube channels.",
     "updatesTitle": "Keep up with new videos",
     "updatesBody": "Suhuf has no server, so it can't send you notifications, and its videos are added by hand, so a new one can take a while to appear. Here is what works:",
-    "updatesBodyLive": "New videos appear on these pages by themselves, usually within half an hour of being published. Suhuf doesn't send notifications. Here is how to hear of a new one:",
+    "updatesBodyLive": "New videos appear on these pages by themselves, usually within two hours of being published. Suhuf doesn't send notifications. Here is how to hear of a new one:",
     "updatesMark": "Mark \"Dawah\" in the menu when something new has come since your last visit",
     "updatesMarkNote": "Kept on this device only.",
     "updatesFeed": "Add this feed to a feed reader, which can notify you:",
@@ -454,7 +455,7 @@
     "newestFirst": "Newest first",
     "oldestFirst": "Oldest first",
     "channel": "Channel",
-    "feedNote": "Videos and their pictures come from YouTube, which then sees that you are here. Nothing is asked of it until you press Play or turn the pictures on."
+    "feedNote": "The pictures come from YouTube, which can see from them that you are here; turn them off and nothing is asked of it until you press Play. Videos play in YouTube's own player."
   },
   "Mushaf": {
     "metaTitle": "The Quran",
@@ -474,6 +475,7 @@
     "sizeLabel": "Text size",
     "sizeValue": "{size} px",
     "sizeDefault": "Default",
+    "sizeFitted": "Fits the page to the screen",
     "sizeReset": "Default size",
     "goToLabel": "Go to Ayah in {surah}",
     "goTo": "Go",

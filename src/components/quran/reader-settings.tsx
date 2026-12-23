@@ -51,6 +51,12 @@ export function ReaderSettings({
   );
   // The translation shown now: the saved one if still offered, else the default (null: none).
   const edition = resolveTranslation(saved);
+  // A phone's Mushaf page, set to fit the screen (globals.css): smaller than the slider goes.
+  const fitted =
+    quranSize === null &&
+    quranFont === 'madina' &&
+    window.matchMedia('(width < 37.5rem)').matches &&
+    document.querySelector('[data-reader-view="flow"]') !== null;
   const [target, setTarget] = useState('');
   const [invalid, setInvalid] = useState(false);
 
@@ -116,7 +122,7 @@ export function ReaderSettings({
           </label>
           <output htmlFor={`${id}-size`} className="text-sm text-ink-muted">
             {quranSize === null
-              ? t('sizeDefault')
+              ? t(fitted ? 'sizeFitted' : 'sizeDefault')
               : t('sizeValue', { size: formatNumber(quranSize, locale) })}
           </output>
         </div>
@@ -126,7 +132,7 @@ export function ReaderSettings({
           min={QURAN_SIZE.min}
           max={QURAN_SIZE.max}
           step={QURAN_SIZE.step}
-          value={quranSize ?? defaultQuranSize()}
+          value={quranSize ?? (fitted ? QURAN_SIZE.min : defaultQuranSize())}
           onChange={(event) => update({ quranSize: Number(event.target.value) })}
           className="mt-2 block w-full accent-accent pointer-coarse:mt-0 pointer-coarse:h-9"
         />

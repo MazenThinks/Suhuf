@@ -14,7 +14,7 @@ import {
   useState,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { headerForJump } from '@/components/header-on-scroll';
+import { headerForJump, movedForReader, setHeaderHidden } from '@/components/header-on-scroll';
 import { useLibraryStatus, useToggleBookmark } from '@/components/library/use-library';
 import { type AyahAction, QuranCredits } from '@/components/quran/ayah-block';
 import {
@@ -189,16 +189,44 @@ function readingBottom() {
   const player =
     document.querySelector('[data-player-docked] [data-player-main]') ??
     document.querySelector('[data-player-docked]');
-  return player ? player.getBoundingClientRect().top : window.innerHeight;
+  // Below the window while it steps aside (phones).
+  return Math.min(window.innerHeight, player?.getBoundingClientRect().top ?? Number.MAX_VALUE);
+}
+
+/** Over a whole page on a phone's screen, in px (its scroll margin, globals.css). */
+const PAGE_TOP = 4;
+
+/**
+ * The page an Ayah is on, where a phone's screen holds it whole (globals.css) once the controls
+ * have stepped aside, with the player's strip under it or, for a jump, without.
+ */
+function wholePage(ayah: Element, strip = true) {
+  const page = ayah.closest<HTMLElement>('.mushaf-page');
+  if (!page || getComputedStyle(page).containerType === 'normal') return null;
+  let room = window.innerHeight;
+  const player = strip ? document.querySelector('[data-player-docked]') : null;
+  const row = player?.querySelector('[data-player-main]');
+  // From the hairline over its row to its foot, whatever is open above.
+  if (player && row)
+    room -= player.getBoundingClientRect().bottom - row.getBoundingClientRect().top + 1;
+  return page.offsetHeight <= room ? { page, room } : null;
 }
 
 /**
  * How far to scroll to bring an element to the middle of the reading area: below `top` (the
  * toolbar's bottom edge) and above the floating player. One taller than most of the area goes to
  * its beginning instead. `settled`: it is already within the dead zone around the middle (12%
- * of the area, at least 48px) and wholly on screen, so following leaves it be.
+ * of the area, at least 48px) and wholly on screen, so following leaves it be. Where a phone's
+ * screen holds the whole page, the page goes to its top and stays while its Ayahs are recited, as a
+ * page of a Mushaf does, and is turned after its last.
  */
 function toCenter(element: HTMLElement, top: number) {
+  const whole = wholePage(element);
+  if (whole) {
+    const at = whole.page.getBoundingClientRect();
+    const settled = at.top > -PAGE_TOP && at.bottom < whole.room + PAGE_TOP;
+    return { delta: at.top - Math.min(PAGE_TOP, whole.room - at.height), settled };
+  }
   const bottom = readingBottom();
   const area = Math.max(1, bottom - top);
   const box = element.getBoundingClientRect();
@@ -299,7 +327,10 @@ export function MushafReader({
   const viewRef = useRef<HTMLDivElement>(null);
   /** The notes between the toolbar and the text. */
   const aboveRef = useRef<HTMLDivElement>(null);
-  const below = useCallback(() => toolbarRef.current?.getBoundingClientRect().bottom ?? 0, []);
+  const below = useCallback(
+    () => Math.max(0, toolbarRef.current?.getBoundingClientRect().bottom ?? 0),
+    [],
+  );
   // An element to bring into view once the saved mode is on screen.
   const [jump, setJump] = useState<{
     id: string;
@@ -314,9 +345,10 @@ export function MushafReader({
   // browser's own scroll anchoring is off: it would move the page a second time, and Safari has none.
   const anchor = useRef<{ id: string; top: number } | null>(null);
   // While a jump holds its target in place (below), the target wins.
-  const holding = useRef(false);
+  const holding = useRef<(() => void) | null>(null);
   // The page's own slide to the Ayah being recited (lib/glide; the owner's sixteenth pass).
-  const [glide] = useState(createGlide);
+  const turning = useRef(false);
+  const [glide] = useState(() => createGlide(() => turning.current && movedForReader()));
   useEffect(() => glide.stop, [glide]);
   /** The scroll position last seen, to tell the reader going up from the reader's own moves. */
   const lastY = useRef(0);
@@ -339,12 +371,14 @@ export function MushafReader({
     }
   }, [below]);
   const putBack = useCallback(() => {
+    if (holding.current) return holding.current();
     const kept = anchor.current;
-    const element = kept && !holding.current ? document.getElementById(kept.id) : null;
+    const element = kept && document.getElementById(kept.id);
     if (!kept || !element) return;
     const delta = element.getBoundingClientRect().top - kept.top;
     if (Math.abs(delta) < 1) return;
     window.scrollBy({ top: delta, behavior: 'instant' });
+    movedForReader();
     // Our own correction, not the reader going up, and a slide under way carries on from here.
     lastY.current = window.scrollY;
     glide.rebase();
@@ -531,21 +565,28 @@ export function MushafReader({
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // A jump is the reader's own move: a slide toward the recited Ayah gives way.
     glide.stop();
-    const bring = (smooth: boolean) => {
+    const bring = (smooth: boolean, held = false) => {
       // One Ayah shows the target in its view, with the page at its top (above).
       if (mode === 'focus') return window.scrollTo({ top: 0, behavior: 'instant' });
-      const target = document.getElementById(jump.id);
-      if (!target) return;
+      const place = document.getElementById(jump.id);
+      if (!place) return;
+      // On a phone, a page's first Ayah with its page's own line, the page whole.
+      const page = jump.block === 'start' && wholePage(place, false)?.page;
+      const target = page && page.querySelector('[id^="ayah-"]') === place ? page : place;
       // The header as it will be after the jump, so the jump measures from where the toolbar lands.
-      if (jump.block === 'start') headerForJump(target);
+      if (jump.block === 'start' && !held) headerForJump(target);
       target.scrollIntoView({ block: jump.block, behavior: smooth ? 'smooth' : 'instant' });
+      if (!smooth) movedForReader();
     };
     bring(jump.smooth && !reduce);
     // The text above can still grow (a web font loading, pages added above), which would push the
     // target down. Keep it in place until the reader scrolls or types, or for 10 seconds.
     const view = viewRef.current;
     if (!view) return;
-    holding.current = true;
+    // A page joining below as one is dropped above can leave the text as tall as it was (a phone's
+    // pages are all alike): the window's changes put the target back too (putBack).
+    const again = () => bring(false, true);
+    holding.current = again;
     // Compared with the size the jump was made at: the observer's first report comes a frame
     // later and can already hold a change (a web font swapped in on a far jump moved 2:255 by
     // thousands of pixels), so it must not be skipped as a mere first report.
@@ -554,12 +595,12 @@ export function MushafReader({
       const now = view.offsetHeight;
       if (now === size) return;
       size = now;
-      bring(false);
+      again();
     });
     observer.observe(view);
     const interactions = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
     const stop = () => {
-      holding.current = false;
+      holding.current = null;
       keepPlace();
       observer.disconnect();
       window.clearTimeout(timer);
@@ -757,8 +798,12 @@ export function MushafReader({
   // gently, in about a second), measuring the Ayah again every frame, so text that moves on the
   // way is followed; a new Ayah mid-way turns the slide without a jolt.
   const slideTo = useCallback(
-    (element: HTMLElement) =>
-      glide.to(() => (element.isConnected ? toCenter(element, below()).delta : null)),
+    (element: HTMLElement) => {
+      // A phone's page turned: whole, so without what floats over it.
+      turning.current = wholePage(element) !== null;
+      if (turning.current) setHeaderHidden(true);
+      glide.to(() => (element.isConnected ? toCenter(element, below()).delta : null));
+    },
     [glide, below],
   );
   const centerOn = useCallback(
@@ -1180,6 +1225,8 @@ export function MushafReader({
       <section
         ref={toolbarRef}
         aria-label={t('toolbar')}
+        data-reader-toolbar
+        data-steps-aside
         onBlur={(event) => {
           // Focus gone elsewhere on the page (Tab past the settings): they close, as a click
           // outside them does, so nothing floats over the text unasked.

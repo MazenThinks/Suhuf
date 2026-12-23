@@ -38,9 +38,9 @@ const inShort = (error: unknown) =>
   'no answer';
 
 /**
- * One look, every half hour: each channel's latest uploads, then length and shape of those not known
+ * One look, every two hours: each channel's latest uploads, then length and shape of those not known
  * yet, and again of some that are, so that a title changed or a video taken down is followed within
- * hours. Nothing is written until YouTube has answered; what fails is tried again at the next look.
+ * a day. Nothing is written until YouTube has answered; what fails is tried again at the next look.
  */
 export async function look(db: Database, key: string, now: number) {
   const stamp = stampOf(now);

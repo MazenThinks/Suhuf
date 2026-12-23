@@ -10,6 +10,7 @@ import {
   scholarPiece,
   videoPieces,
 } from '../src/lib/dawah/model';
+import { picture } from './test';
 
 /*
  * A made-up Dawah library for the tests, so that they don't change with what a channel posts: two
@@ -108,14 +109,23 @@ export async function mockLibrary(context: BrowserContext) {
 /**
  * YouTube's player, played by a page of our own: it says it plays once it is asked to listen, and
  * writes down what it is told, as the real one's messages go. Returns the addresses asked for on
- * any of Google's hosts, whatever asked.
+ * any of Google's hosts, whatever asked, but for the videos' pictures, which go to `pictures`.
  */
-export async function mockYoutube(context: BrowserContext): Promise<string[]> {
+export async function mockYoutube(
+  context: BrowserContext,
+  pictures: string[] = [],
+  /** Pictures YouTube doesn't have: it answers with a small grey one. */
+  missing = /^$/,
+): Promise<string[]> {
   const asked: string[] = [];
   await context.route(
     /^https:\/\/([\w.-]+\.)?(youtube(-nocookie)?|ytimg|google|googleapis|gstatic|doubleclick|googlevideo)\.(com|net)\//,
     (route) => {
       const url = route.request().url();
+      if (url.startsWith('https://i.ytimg.com/vi/')) {
+        pictures.push(url);
+        return route.fulfill(missing.test(url) ? picture(120, 404) : picture());
+      }
       asked.push(url);
       if (!url.startsWith('https://www.youtube-nocookie.com/embed/'))
         return route.fulfill({

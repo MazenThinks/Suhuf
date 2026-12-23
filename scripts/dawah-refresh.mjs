@@ -46,8 +46,11 @@ const readCatalog = (id) => {
   }
 };
 
-/** No more than this from one source: 100 pages of the API (2 units each) and a file Git can diff. */
-const MAX_VIDEOS = 5000;
+/**
+ * YouTube's own limit for a list of uploads, so in practice all of them: 400 requests of the day's
+ * 10,000 at most, and as many again for the lengths.
+ */
+const MAX_VIDEOS = 20_000;
 
 // A long reading by hand: a 429 on the way is waited out.
 const reader = youtube({ key, insist: true });

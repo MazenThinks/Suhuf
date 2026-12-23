@@ -1,28 +1,54 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { cx } from '@/lib/cx';
 import { choose, useDawahChoices } from '@/lib/dawah/seen';
 
 /**
- * A video's own picture, from YouTube: only for a reader who turned pictures on, so that opening a
- * page asks nothing of Google (spec §4.8). Beside the title, so it has no text of its own.
+ * A video's own picture, from YouTube (spec §4.8): on until the visitor turns pictures off (the
+ * owner, 2026-12-23), asked for as it nears the screen and never by the page's HTML, which doesn't
+ * know what they chose. YouTube has the same picture in two sizes; where one is missing it sends a
+ * small grey one (120 pixels wide) that looks like an answer, so the other is tried and then the
+ * ground under the picture stays: a card's stars, a row's plain box. Beside the title, so it has no
+ * text of its own.
  */
-export function Picture({ video, className }: { video: string; className?: string }) {
-  if (!useDawahChoices().pictures) return null;
-  return (
+export function Picture({
+  video,
+  card = false,
+  className,
+}: {
+  video: string;
+  /** Over a whole card, which has a ground of its own; else a small one in a row. */
+  card?: boolean;
+  className?: string;
+}) {
+  const { pictures } = useDawahChoices();
+  const [failed, setFailed] = useState(0);
+  // The larger one is 4:3, a wide video between two black bars, which the box cuts off.
+  const name = (card ? ['hqdefault', 'mqdefault'] : ['mqdefault', 'hqdefault'])[failed];
+  const image = pictures && name && (
     // biome-ignore lint/performance/noImgElement: YouTube's own file, shown as it is
     <img
-      src={`https://i.ytimg.com/vi/${video}/mqdefault.jpg`}
+      key={name}
+      src={`https://i.ytimg.com/vi/${video}/${name}.jpg`}
       alt=""
-      width={320}
-      height={180}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      className={cx('aspect-video bg-paper-sunken object-cover', className)}
+      onError={() => setFailed(failed + 1)}
+      onLoad={(event) => {
+        if (event.currentTarget.naturalWidth <= 120) setFailed(failed + 1);
+      }}
+      className={cx('absolute inset-0 size-full object-cover', className)}
     />
+  );
+  if (card || pictures === false) return image || null;
+  return (
+    <span className="star-ground relative aspect-video w-28 shrink-0 self-start overflow-hidden rounded-control bg-paper-sunken sm:w-40">
+      {image}
+    </span>
   );
 }
 
@@ -31,7 +57,7 @@ export function PicturesSwitch() {
   const t = useTranslations('Dawah');
   const { pictures } = useDawahChoices();
   return (
-    <Switch checked={pictures} onChange={(on) => choose({ pictures: on })}>
+    <Switch checked={pictures !== false} onChange={(on) => choose({ pictures: on })}>
       {t('pictures')}
     </Switch>
   );

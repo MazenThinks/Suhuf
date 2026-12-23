@@ -20,6 +20,14 @@ dates already in the JSON file. To skip dates, add --no-dates.
 
 Inside the Suhuf project, dates the site already knows (content/dawah/catalog/) are not read
 again either: `pnpm content:dawah-check` brings those of new videos.
+
+Every channel of Suhuf's Dawah section, one after the other, each with its whole archive and its
+own file in YouTubeChannelsJSONs/ (titles in Arabic, as with --lang ar):
+
+                    python youtube_channel_to_json.py --all
+
+It can be stopped and run again as often as needed: channels whose file is whole and less than a
+day old are passed over, and the others go on from the dates they have.
 """
 
 import argparse
@@ -28,7 +36,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 try:
@@ -447,6 +455,89 @@ def read_dates(youtube, data, details, checkpoint, say=print):
     return None
 
 
+# ---------------------------------------------------------------- every channel of Suhuf's
+
+PROJECT = os.path.dirname(os.path.abspath(__file__))
+EXPORTS = os.path.join(PROJECT, "YouTubeChannelsJSONs")
+
+
+def chosen_channels():
+    """(id, handle) of each channel in scholars.json and shows.json, in their order."""
+    channels = {}
+    for name, key in (("scholars.json", "scholars"), ("shows.json", "shows")):
+        path = os.path.join(PROJECT, "content", "dawah", name)
+        try:
+            with open(path, encoding="utf-8") as file:
+                for owner in json.load(file)[key]:
+                    for channel in owner["channels"]:
+                        channels.setdefault(channel["id"], channel.get("handle"))
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ToolError(f"--all works inside the Suhuf project only: {path} could not be read.") from None
+    return list(channels.items())
+
+
+def exports_here():
+    """The newest export of each channel in the folder, whatever its file is called."""
+    newest = {}
+    for name in sorted(os.listdir(EXPORTS)) if os.path.isdir(EXPORTS) else []:
+        if not name.lower().endswith(".json"):
+            continue
+        path = os.path.join(EXPORTS, name)
+        try:
+            with open(path, encoding="utf-8") as file:
+                data = json.load(file)
+            channel = data["channel"]
+            at = datetime.fromisoformat(channel["scraped_at"])
+            whole = not data["problems"] and all(video["date"] for video in data["videos"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if channel["id"] not in newest or at > newest[channel["id"]][1]:
+            newest[channel["id"]] = (path, at, whole)
+    return newest
+
+
+def export_all(youtube, args):
+    """Returns the exit code: 0 once every channel's file is there and whole."""
+    channels = chosen_channels()
+    here = exports_here()
+    os.makedirs(EXPORTS, exist_ok=True)
+    unfinished = []
+    asked = failed = 0
+    for number, (channel_id, handle) in enumerate(channels, 1):
+        name = handle or channel_id
+        path, at, whole = here.get(channel_id, (None, None, False))
+        print(f"\n[{number}/{len(channels)}] {name}")
+        if whole and datetime.now(timezone.utc) - at < timedelta(days=1):
+            print("  whole and from the last day: left as it is")
+            continue
+        if asked:
+            time.sleep(5)
+        asked += 1
+        try:
+            outcome = export(youtube, channel_id, path or os.path.join(EXPORTS, f"{name.lstrip('@')}.json"), args)
+        except ToolError as error:
+            print(f"  ! {error}")
+            unfinished.append(name)
+            failed += 1
+            if failed == 2:   # not one odd channel: the connection, or YouTube has had enough
+                outcome = "stopped"
+            else:
+                continue
+        else:
+            failed = 0
+            if outcome != "whole":
+                unfinished.append(name)
+        if outcome == "stopped":
+            unfinished = [*dict.fromkeys(unfinished + [h or i for i, h in channels[number:]])]
+            break
+    print("\nNow bring them in:\n\n    pnpm content:dawah\n")
+    if unfinished:
+        print("Not whole yet: " + ", ".join(unfinished) + "\n"
+              "Run the same command again later (if YouTube stopped answering, in about an hour): "
+              "it goes on from here.")
+    return 1 if unfinished else 0
+
+
 # ---------------------------------------------------------------- command line
 
 def default_filename(channel):
@@ -461,6 +552,38 @@ def save(data, path):
     os.replace(temporary, path)
 
 
+def export(youtube, channel, path, args):
+    """One channel into its file. Returns "whole", "partial", or "stopped" (by Ctrl+C or by YouTube)."""
+    data = scrape(youtube, channel, args.include_saved)
+    path = path or default_filename(data["channel"])
+    details = {**details_from_catalog(data["channel"]["id"]), **details_from_file(path)}
+
+    def checkpoint():
+        fill_details(data, details)
+        save(data, path)
+
+    checkpoint()
+    note = None
+    if not args.no_dates:
+        try:
+            note = read_dates(youtube, data, details, checkpoint)
+        except KeyboardInterrupt:
+            note = "Stopped before all the dates were read. Run the same command again to get the rest."
+        if note:
+            data["problems"].append(note)
+            print(f"  ! {note}")
+        checkpoint()
+    undated = sum(not video["date"] for video in data["videos"])
+    print(f"\nSaved {data['channel']['total_videos']} videos and "
+          f"{data['channel']['total_playlists']} playlists to {os.path.abspath(path)}")
+    if undated and not args.no_dates:
+        print(f"{undated} of the channel's videos have no date yet.")
+    if data["problems"]:
+        print('Something could not be read. The details are under "problems" in the file.')
+        print("Run it again later. If it keeps happening, update with: pip install -U yt-dlp")
+    return "stopped" if note else "partial" if data["problems"] else "whole"
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -468,6 +591,8 @@ def main():
 
     parser = argparse.ArgumentParser(description="Save a YouTube channel's videos and playlists as JSON.")
     parser.add_argument("channel", nargs="?", help="channel link, @handle or channel ID")
+    parser.add_argument("--all", action="store_true",
+                        help="every channel of Suhuf's Dawah section, into YouTubeChannelsJSONs/")
     parser.add_argument("-o", "--output", help="name of the JSON file (default: the channel's handle)")
     parser.add_argument("--lang", help="language for titles, for example ar. Use it if YouTube gives "
                                        "translated English titles instead of the original ones")
@@ -477,40 +602,19 @@ def main():
                         help="also include playlists that the channel saved from other channels")
     args = parser.parse_args()
 
-    asked = not args.channel
+    if args.all and (args.channel or args.output):
+        parser.error("--all takes no channel and no -o: it knows both")
+
+    asked = not args.channel and not args.all
     code = 0
     try:
+        if args.all:
+            return export_all(YouTube(args.delay, args.lang or "ar"), args)
         folder = os.path.dirname(args.output or "")
         if folder and not os.path.isdir(folder):
             raise ToolError(f'The folder "{folder}" does not exist, so the file could not be saved there.')
         channel = args.channel or input("Channel link, @handle or ID: ")
-        youtube = YouTube(args.delay, args.lang)
-        data = scrape(youtube, channel, args.include_saved)
-        path = args.output or default_filename(data["channel"])
-        details = {**details_from_catalog(data["channel"]["id"]), **details_from_file(path)}
-
-        def checkpoint():
-            fill_details(data, details)
-            save(data, path)
-
-        checkpoint()
-        if not args.no_dates:
-            try:
-                note = read_dates(youtube, data, details, checkpoint)
-            except KeyboardInterrupt:
-                note = "Stopped before all the dates were read. Run the same command again to get the rest."
-            if note:
-                data["problems"].append(note)
-                print(f"  ! {note}")
-            checkpoint()
-        undated = sum(not video["date"] for video in data["videos"])
-        print(f"\nSaved {data['channel']['total_videos']} videos and "
-              f"{data['channel']['total_playlists']} playlists to {os.path.abspath(path)}")
-        if undated and not args.no_dates:
-            print(f"{undated} of the channel's videos have no date yet.")
-        if data["problems"]:
-            print('Something could not be read. The details are under "problems" in the file.')
-            print("Run it again later. If it keeps happening, update with: pip install -U yt-dlp")
+        export(YouTube(args.delay, args.lang), channel, args.output, args)
     except ToolError as error:
         print(f"\n{error}", file=sys.stderr)
         code = 1
@@ -518,7 +622,7 @@ def main():
         print(f"\nCould not save the file: {error}", file=sys.stderr)
         code = 1
     except (KeyboardInterrupt, EOFError):
-        print("\nStopped. Nothing was saved.", file=sys.stderr)
+        print("\nStopped." + ("" if args.all else " Nothing was saved."), file=sys.stderr)
         code = 1
     if asked and os.name == "nt":
         input("\nPress Enter to close.")

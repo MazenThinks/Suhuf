@@ -1018,16 +1018,20 @@ test.describe('tablets and phones', () => {
     await expect(bar(page).getByRole('button', { name: 'Mute' })).toBeVisible();
     await expect(bar(page).getByRole('slider', { name: 'Position' })).toBeVisible();
     await expect(surahsButton).toBeVisible();
-    // Stuck near the top once the text scrolls down and the header steps aside. (By the wheel, as a
-    // reader does: a script's scroll would not stop the page following the recitation. The player
-    // folds first: open, it covers most of so small a screen and takes the wheel.)
+    // Gone with the header once the text scrolls down (the owner's twenty-fourth pass), and back
+    // under it with a tap on the text. (By the wheel, as a reader does: a script's scroll would not
+    // stop the page following the recitation. The player folds first: open, it covers most of so
+    // small a screen and takes the wheel.)
     await page.mouse.move(160, 20);
     await expect(bar(page)).not.toHaveAttribute('data-player-expanded');
     await page.mouse.move(160, 240);
     await page.mouse.wheel(0, 1200);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
-    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(8);
+    await expect.poll(async () => (await box(toolbar(page))).y).toBeLessThan(-40);
+    await page.mouse.click(160, 240);
+    await expect(page.locator('html')).not.toHaveAttribute('data-header-hidden');
+    await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(56);
     const strip = await box(page.locator('[data-reader-notch]'));
     expect(strip.height).toBeLessThan(48);
     // The settings fit the phone's window, under the notch.

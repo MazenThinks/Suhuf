@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createTestHarness } from 'wrangler';
 import { statements, videoIn } from '../scripts/live-hide.mjs';
@@ -81,9 +82,9 @@ const youtube = async (input: RequestInfo | URL, init?: RequestInit) => {
   });
 };
 
-/** The half-hourly run, so many half hours after noon. */
-const look = (halfHours = 0) =>
-  worker().scheduled({ cron: '7,37 * * * *', scheduledTime: new Date(NOW + halfHours * 18e5) });
+/** The run of every two hours: the first at noon, or so many after it. */
+const look = (runs = 0) =>
+  worker().scheduled({ cron: '7 */2 * * *', scheduledTime: new Date(NOW + runs * 72e5) });
 const ask = (path: string, init?: RequestInit) => worker().fetch(path, init as never);
 const latest = async (since = '') =>
   (await (await ask(`/latest.json${since && `?since=${since}`}`)).json()) as DawahUpdates;
@@ -115,6 +116,29 @@ afterAll(() => server.close());
 
 it('has nothing to say before the first look, and says so', async () => {
   expect(await latest()).toEqual({ latest: '', videos: [] });
+});
+
+it('looks for the first time when the owner opens /status, and never again for it', async () => {
+  videos[id(1)]!.published = new Date(Date.now() - DAY).toISOString().replace(/\.\d+/, '');
+  const { key, channels } = (await (await ask('/status')).json()) as {
+    key: boolean;
+    channels: { looked: string | null }[];
+  };
+  expect(key).toBe(true);
+  expect(channels).toHaveLength(CHANNELS.length);
+  expect(channels.every(({ looked }) => looked)).toBe(true);
+  expect(ids(await latest())).toContain(id(1));
+  asked = [];
+  await ask('/status');
+  await latest();
+  expect(asked).toEqual([]);
+});
+
+it('looks every two hours, a small part of the free units of a day', () => {
+  const settings = readFileSync('worker/wrangler.jsonc', 'utf8');
+  expect(/"crons": \[(.*?)\]/.exec(settings)?.[1]).toBe('"7 */2 * * *"');
+  // A unit a channel and two for lengths at most, twelve times a day.
+  expect(12 * (CHANNELS.length + 2)).toBeLessThan(10_000 / 10);
 });
 
 it('finds what the channels have, in the shape the site uses, and calls none of it new', async () => {
@@ -160,7 +184,7 @@ it('gives an upload the moment it came, once, and follows what the channel does 
   expect(upload).toMatchObject({
     id: id(4),
     published: '2026-12-22',
-    added: '2026-12-22T12:37:00Z',
+    added: '2026-12-22T14:07:00Z',
   });
   // Since the day the site was built: this one alone.
   expect(ids(await latest('2026-12-22'))).toEqual([id(4)]);
@@ -169,7 +193,7 @@ it('gives an upload the moment it came, once, and follows what the channel does 
   await look(2);
   expect((await latest()).videos[0]).toMatchObject({
     title: 'جديد (بعد التصحيح)',
-    added: '2026-12-22T12:37:00Z',
+    added: '2026-12-22T14:07:00Z',
     channel: second,
   });
 
@@ -185,7 +209,7 @@ it('waits for a premiere until it is out, and then it is new', async () => {
   videos[id(5)]!.coming = false;
   await look(1);
   expect((await latest('2026-12-22')).videos).toEqual([
-    expect.objectContaining({ id: id(5), added: '2026-12-22T12:37:00Z', published: '2026-12-20' }),
+    expect.objectContaining({ id: id(5), added: '2026-12-22T14:07:00Z', published: '2026-12-20' }),
   ]);
 });
 
@@ -290,11 +314,11 @@ it('takes a first load of videos in two looks, the newest first', async () => {
 
 it('keeps a video for sixty days, and nothing YouTube has stopped speaking of', async () => {
   await look();
-  await look(48 * 58);
+  await look(12 * 58);
   // 61 days after it came out.
   expect(ids(await latest())).toEqual([id(2)]);
   refusing = () => problem(403, 'quotaExceeded');
-  await look(48 * 58 + 1);
+  await look(12 * 58 + 1);
   expect(ids(await latest())).toEqual([id(2)]);
 });
 

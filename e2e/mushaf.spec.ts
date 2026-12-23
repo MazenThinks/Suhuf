@@ -262,18 +262,20 @@ test.describe('Mushaf pages', () => {
     });
     await expect.poll(drawn).toBe('""');
 
-    // A phone: the frame on the page's own edges, inside the screen, the text reflowing in it, with
-    // no circle to cut through it.
+    // A phone: the frame near the screen's edges, the text in its printed lines, smaller, and
+    // whole inside the circle (the owner's twenty-fourth pass).
     await page.setViewportSize({ width: 320, height: 640 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     for (const n of [1, 3]) {
       const small = await frame(n).boundingBox();
-      expect(Math.round(small?.x ?? 0)).toBe(16);
-      expect(Math.round((small?.x ?? 0) + (small?.width ?? 0))).toBe(304);
+      expect(Math.round(small?.x ?? 0)).toBe(6);
+      expect(Math.round((small?.x ?? 0) + (small?.width ?? 0))).toBe(314);
     }
     await expect(art.locator('[data-at="left"]')).toBeHidden();
-    expect(await printed(1)).toBe('');
-    await expect.poll(drawn).toBe('none');
+    expect(await printed(1)).toBe('1');
+    expect(await drawn()).toBe('""');
+    for (const n of [1, 2])
+      await expect.poll(async () => (await circle(n)).room).toBeGreaterThan(0);
     expect(problems).toEqual([]);
   });
 

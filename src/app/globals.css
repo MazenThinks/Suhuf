@@ -392,6 +392,109 @@
 }
 
 /*
+ * A whole page on a phone (the owner's twenty-fourth pass, 2026-12-23, after a printed Mushaf on a
+ * phone's screen): in the Mushaf's own face, and unless the reader chose a size, the text takes the
+ * size at which a printed line fills the screen's width (a twentieth of it, about 18px on a phone
+ * 390px wide), or, held upright, the one at which fifteen lines fit its height, if that is less:
+ * 12% less than the width allows at most, and 15px at least, so on the shortest screens a page
+ * scrolls a little. The lines stand 2.2 to 2.5 times the size apart, as the height allows (the
+ * print's are 2.5; 2.18 is the most that any two neighbouring lines of the 604 pages need: design
+ * system §3.1). Only sizes: every character is Tanzil's, and every line the print's.
+ *
+ * The height is the window's with the browser's bars showing (svh), so nothing changes size as they
+ * go, less what is around the text (--page-around): the line over the page, the frame, and the
+ * strip the player docks in once it plays, kept whether or not it does. The page reaches nearly to
+ * the screen's sides. In the other faces, which have no printed lines, and at a size the reader
+ * chose, the text reflows as before.
+ */
+@property --mushaf-pitch {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@media (width < 37.5rem) {
+  .mushaf-page {
+    container-type: inline-size;
+    margin-inline: -0.625rem;
+    margin-block-end: 0.625rem;
+    padding-block: 0.125rem 0;
+    /* A page away from the screen is not filled yet, and a line of it may be wider than it. */
+    overflow-x: clip;
+
+    & > .page-frame {
+      padding-inline: 0.5rem;
+    }
+    & > .page-frame:not(.opening-frame) {
+      padding-block: 0.25rem;
+    }
+    /* A Surah's title in proportion: the print gives it a line, and the Bismillah another. */
+    & [id^='surah-'] {
+      margin: 0.25rem 0.5rem;
+
+      & .surah-title-above {
+        margin-block-end: 0.125rem;
+        font-size: 1rem;
+        line-height: 1.5rem;
+      }
+      & .surah-banner {
+        --banner-height: 2.75rem;
+        --banner-cap: 1.66;
+      }
+      & > div {
+        /* Over what follows it: the bookmark is 44px tall to a finger, more than its row. */
+        position: relative;
+        z-index: 1;
+        height: 1.75rem;
+        margin-block-start: 0.125rem;
+        font-size: 0.8125rem;
+      }
+    }
+    & [id^='bismillah-'] {
+      padding-block: 0;
+    }
+  }
+  :root:not([data-quran-font]) .mushaf-page {
+    --page-around: 6.5rem;
+    --fit-width: calc((100cqi - 1rem) / 20.02);
+    --quran-size: var(--quran-user-size, min(1.625rem, var(--fit-width)));
+  }
+}
+@media (width < 37.5rem) and (orientation: portrait) {
+  :root:not([data-quran-font]) .mushaf-page {
+    --quran-size: var(
+      --quran-user-size,
+      min(
+        1.625rem,
+        var(--fit-width),
+        max(0.88 * var(--fit-width), 0.9375rem, (100svh - var(--page-around)) / 33)
+      )
+    );
+
+    & .mushaf-measure {
+      --mushaf-pitch: clamp(2.2em, (100svh - var(--page-around)) / 15, 2.5em);
+    }
+    & .mushaf-lines {
+      padding-block: 0.125rem;
+      line-height: var(--mushaf-pitch);
+    }
+    /* The stroke's own box and the Ayah's sign, at sizes of their own, would make a line taller. */
+    & .mushaf-lines :is([data-band], .ayah-end) {
+      line-height: 0;
+    }
+    & .mushaf-lines [data-band] > * {
+      line-height: var(--mushaf-pitch);
+    }
+  }
+}
+
+/* Where a jump lands on a phone: at the top, or below the header and the notch while they show. */
+@media (width < 40rem), (height < 30rem) {
+  [data-reader-view] :is([id^='ayah-'], [id^='bismillah-'], [id^='page-'], [id^='surah-']) {
+    scroll-margin-top: calc(0.25rem + 1.25 * var(--header-shown));
+  }
+}
+
+/*
  * The player's one seek slider (components/player/player-controls.tsx; design system §5): a native
  * range input drawn as a thumb alone over its own track, which shows what is loaded and what has
  * played. The track is inset by the thumb's radius, so the played part ends under the thumb's
@@ -453,7 +556,7 @@
 }
 
 /*
- * Behind a video that has no picture (the pictures are YouTube's, and off at first), and at the end
+ * Behind a video's picture (YouTube's), seen until it comes, or without one, and at the end
  * of a scholar's heading: eight-pointed stars and the crosses between them, in the accent colour,
  * clear where something stands on them (`--star-fade`; by default the middle, where Play is).
  */
@@ -565,19 +668,48 @@ html[data-quran-font='amiri'] {
  *
  * The phone's section bar (TabBar) below 640px: its height, for the docked player bar above it and
  * for anything fixed near the bottom of the screen. 0 where the header carries the sections.
+ *
+ * On phones, in the two reading modes that scroll, all that floats over the text steps aside with
+ * the header (the owner's twenty-fourth pass): the reader's notch, the section bar, and the player
+ * while nothing is loaded in it ([data-steps-aside]). They come back with it: on scrolling up, on a
+ * tap on the text (ayah-menu.tsx), and when the keyboard reaches one of them. The notch stays while
+ * its settings are open. A player with a recitation in it goes down with the section bar, to the
+ * bottom edge.
  */
 :root {
   --header-height: 3rem;
   /* How much of the header shows: all of it, or none while it has stepped aside (below). */
   --header-shown: var(--header-height);
-  --tabbar-height: 0px;
+  /* The section bar's height, and how much of it shows. */
+  --tabbar-room: 0px;
+  --tabbar-height: var(--tabbar-room);
 }
 :root[data-header-hidden] {
   --header-shown: 0px;
 }
 @media (width < 40rem) {
   :root {
-    --tabbar-height: calc(3.5rem + env(safe-area-inset-bottom));
+    --tabbar-room: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (width < 40rem), (height < 30rem) {
+  /* On phones alone: a tablet's pill eases its own width, so that a tap on it still lands. */
+  [data-steps-aside] {
+    transition:
+      translate 200ms var(--ease-enter),
+      opacity 200ms var(--ease-enter);
+  }
+  :root[data-header-hidden]:has([data-reader-view='flow'], [data-reader-view='lines']) {
+    --tabbar-height: 0px;
+
+    & [data-steps-aside]:not(:has([aria-expanded='true']), [data-player-edge]) {
+      translate: 0 100%;
+      opacity: 0;
+      pointer-events: none;
+    }
+    & [data-reader-toolbar]:not(:has([aria-expanded='true'])) {
+      translate: 0 calc(-100% - 1rem);
+    }
   }
 }
 
@@ -1266,9 +1398,15 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
     line-height: var(--body-leading);
   }
 
-  /* The floating player's distance from the bottom edge (or the phone's section bar). */
+  /* The floating player's distance from the bottom edge; docked on phones, the strip under its
+     slider, which lies along the row's foot, for a finger's sake (below). */
   :root {
     --player-gap: 0.75rem;
+  }
+  @media (width < 40rem), (height < 30rem) and (width < 56.25rem) {
+    :root {
+      --player-gap: 0.25rem;
+    }
   }
 
   /*
@@ -1279,7 +1417,7 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
    * loaded, so its buttons don't move up when the bar arrives (it waits on every reading page).
    */
   :root:has([data-player-docked], [data-focus-view]) {
-    --player-height: var(--player-row, 4.5rem);
+    --player-height: var(--player-row, calc(3.75rem + var(--player-gap)));
   }
   @media (width >= 56.25rem) {
     :root:has([data-player-docked], [data-focus-view]) {
@@ -1332,6 +1470,32 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
     :root {
       scrollbar-color: auto;
     }
+  }
+}
+
+/*
+ * The player on phones (the owner's twenty-fourth pass): docked, not floating: a strip from side to
+ * side on the section bar, or on the bottom edge while that has stepped aside, so no line of text
+ * shows around it. Its controls still unfold upward from it.
+ */
+@media (width < 40rem), (height < 30rem) and (width < 56.25rem) {
+  [data-player-docked] {
+    inset-inline: 0;
+    max-width: none;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    bottom: var(--tabbar-height);
+    padding-bottom: max(var(--player-gap), env(safe-area-inset-bottom) - var(--tabbar-height));
+    background-color: var(--paper-raised);
+    box-shadow: none;
+    transition:
+      bottom 200ms var(--ease-enter),
+      translate 200ms var(--ease-enter),
+      opacity 200ms var(--ease-enter);
+  }
+  [data-player-expanded] {
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: var(--shadow-float);
   }
 }
 
@@ -1449,7 +1613,9 @@ html:has(dialog[open]:modal) {
 @media (prefers-reduced-motion: reduce) {
   .site-header,
   .follows-header,
-  .reader-settings-popup {
+  .reader-settings-popup,
+  [data-steps-aside],
+  [data-player-docked] {
     transition: none;
   }
 }

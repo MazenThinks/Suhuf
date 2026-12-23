@@ -27,7 +27,8 @@ const HOVER_CLOSE_MS = 400;
 
 /**
  * The floating controls bar (design system §5). Docked below 900px, it floats as a pill above the
- * bottom edge (or the phone's section bar), centered in the window like the Mushaf; from 900px,
+ * bottom edge, centered in the window like the Mushaf (on phones it is a strip on the section bar
+ * or the bottom edge, never over a line of text: globals.css); from 900px,
  * where the reader's margins have room, along the window's end edge (the right one in English, the
  * left in Arabic; the owner's thirteenth pass), at mid-height, clear of the text. Media controls
  * keep their left-to-right order in both languages (§8).
@@ -258,6 +259,8 @@ export function PlayerBar({
       ref={ref}
       aria-label={t('region')}
       data-player-docked={docked ? '' : undefined}
+      // Nothing loaded in it: on phones it steps aside while a page is read (globals.css).
+      data-steps-aside={docked && !mini ? '' : undefined}
       data-player-edge={edge ? '' : undefined}
       data-player-quiet={quiet && !expanded ? '' : undefined}
       data-player-expanded={expanded ? '' : undefined}

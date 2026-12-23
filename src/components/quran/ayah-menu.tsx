@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { setHeaderHidden } from '@/components/header-on-scroll';
 import { useLibraryProblem, useLibraryStatus } from '@/components/library/use-library';
 import { IconButton } from '@/components/ui/button';
 import { say } from '@/components/ui/toast';
@@ -43,6 +44,8 @@ const GAP = 10;
 /** Under a phone's selection: clear of the handle that hangs from its end. */
 const HANDLE_GAP = 30;
 const EDGE = 8;
+/** Where the reader's controls step aside with the header (globals.css, [data-steps-aside]). */
+const PHONE_QUERY = '(width < 40rem), (height < 30rem)';
 
 const icon = 'size-5';
 
@@ -158,6 +161,7 @@ export default function AyahMenu({
   // phone's handles).
   useEffect(() => {
     let held = false;
+    let closing = false;
     let timer = 0;
     const read = () => {
       const span = selectedAyahs(document.getSelection(), view.current);
@@ -177,6 +181,7 @@ export default function AyahMenu({
     const onDown = (event: PointerEvent) => {
       if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
       held = event.pointerType === 'mouse';
+      closing = openRef.current !== null || document.getSelection()?.isCollapsed === false;
       if (openRef.current && openRef.current.by !== 'selection') close();
     };
     const onUp = () => {
@@ -192,6 +197,13 @@ export default function AyahMenu({
       const mark = markAt(text, event.clientX, event.clientY);
       const place = placeOfId(mark?.closest('[id^="ayah-"]')?.id ?? '');
       if (mark && place) setOpen({ from: place, to: place, by: 'mark', anchor: mark });
+      // On a phone, a tap anywhere else brings the controls back over the page, or sends them away.
+      else if (
+        !closing &&
+        text.dataset.readerView !== 'focus' &&
+        window.matchMedia(PHONE_QUERY).matches
+      )
+        setHeaderHidden(document.documentElement.dataset.headerHidden === undefined);
     };
     // Something selected before the menu had loaded.
     soon(SETTLE_MS);

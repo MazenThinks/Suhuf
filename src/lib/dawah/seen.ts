@@ -14,8 +14,8 @@ type Choices = {
   seen: string | null;
   /** A mark on "Dawah" when something came since. */
   mark: boolean;
-  /** The videos' pictures, which come from YouTube: only for those who ask. */
-  pictures: boolean;
+  /** The videos' pictures, which come from YouTube, until turned off; null in the page's HTML. */
+  pictures: boolean | null;
   /** Shorts among the others: in the section's feed and on the home page. */
   shorts: boolean;
   /** Who they follow: scholars and channels by their ids (follows.ts). */
@@ -23,7 +23,9 @@ type Choices = {
 };
 
 export const DAWAH_KEY = 'suhuf.dawah';
-const DEFAULTS: Choices = { seen: null, mark: true, pictures: false, shorts: true, follows: [] };
+const DEFAULTS: Choices = { seen: null, mark: true, pictures: true, shorts: true, follows: [] };
+/** What the page's HTML is made with: whether they want pictures isn't known there yet. */
+const IN_HTML: Choices = { ...DEFAULTS, pictures: null };
 let choices: Choices | null = null;
 const listeners = new Set<() => void>();
 
@@ -33,7 +35,9 @@ function read(): Choices {
     return {
       seen: typeof stored.seen === 'string' ? stored.seen : null,
       mark: stored.mark !== false,
-      pictures: stored.pictures === true,
+      // Under a name of its own: until 2026-12-23 pictures were off at first, and `pictures: false`
+      // was kept with every other choice, whether or not anyone had chosen it.
+      pictures: stored.plain !== true,
       shorts: stored.shorts !== false,
       follows: Array.isArray(stored.follows)
         ? stored.follows.filter((id): id is string => typeof id === 'string')
@@ -52,8 +56,9 @@ export const current = () => {
 
 export function choose(change: Partial<Choices>) {
   choices = { ...current(), ...change };
+  const { pictures, ...rest } = choices;
   try {
-    localStorage.setItem(DAWAH_KEY, JSON.stringify(choices));
+    localStorage.setItem(DAWAH_KEY, JSON.stringify({ ...rest, plain: pictures === false }));
   } catch {
     // Not kept; it holds for this visit.
   }
@@ -75,7 +80,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-export const useDawahChoices = () => useSyncExternalStore(subscribe, current, () => DEFAULTS);
+export const useDawahChoices = () => useSyncExternalStore(subscribe, current, () => IN_HTML);
 
 let before: string | null | undefined;
 /**

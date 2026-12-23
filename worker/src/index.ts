@@ -1,6 +1,6 @@
 /**
- * Suhuf's live videos (docs/LIVE_UPDATES_PLAN.md, step 1): a look at the chosen channels every half
- * hour, and one answer for the Dawah pages, "what came since the site was built?". It keeps nothing
+ * Suhuf's live videos (docs/LIVE_UPDATES_PLAN.md, step 1): a look at the chosen channels every two
+ * hours, and one answer for the Dawah pages, "what came since the site was built?". It keeps nothing
  * about a visitor and writes no logs, and the site works without it.
  */
 import type { DawahUpdates } from '../../src/lib/dawah/model';
@@ -29,7 +29,10 @@ function sharing(request: Request, { SITES }: Env): Record<string, string> {
   };
 }
 
+/** For the owner. Before the first look ever, with the key there, it makes that look itself. */
 async function status({ DB, YOUTUBE_API_KEY }: Env) {
+  if (YOUTUBE_API_KEY && !(await DB.prepare('SELECT 1 FROM channels LIMIT 1').first()))
+    await look(DB, YOUTUBE_API_KEY, Date.now());
   const [{ results: channels }, { videos }]: [{ results: unknown[] }, DawahUpdates] =
     await Promise.all([
       DB.prepare('SELECT id, title, tried, looked, error FROM channels ORDER BY title').all(),

@@ -1,10 +1,10 @@
 # Live updates and phone notifications
 
-**Status (2026-12-22): step 1 is approved by the owner and built: the live videos. Steps 2 and 3 are plans only:** YouTube's own notices, and notifications on phones. Nothing of them is approved or in the code: no queue, no Service Worker, no manifest, no "Notify me" button, and nothing about a visitor is kept anywhere.
+**Status (2026-12-22): step 1 is approved by the owner and built: the live videos. Steps 2 and 3 are plans only:** YouTube's own notices, and notifications on phones. Nothing of them is approved or in the code: no queue, no Service Worker, no manifest, no "Notify me" button, and nothing about a visitor is kept anywhere. *2026-12-23:* the look is every two hours, by the owner's wish.
 
 | | What | State |
 |---|---|---|
-| **1** | A small program at Cloudflare looks for new videos every half hour; the Dawah pages and the home page show them without a new build | **Built.** Waits for the owner to put it online (section 2) |
+| **1** | A small program at Cloudflare looks for new videos every two hours; the Dawah pages and the home page show them without a new build | **Built.** Waits for the owner to put it online (section 2) |
 | 2 | YouTube tells it of an upload, usually within moments (WebSub) | Planned, not approved |
 | 3 | Notifications on phones, for the channels a visitor follows | Planned, not approved |
 
@@ -13,18 +13,18 @@ What the owner asked for: new videos on the Dawah pages minutes after they are u
 ## 1. Step 1, as built
 
 ```
-YouTube Data API ◄──(every 30 min: each channel's newest)── Worker "suhuf-live" ──► D1: videos, channels
+YouTube Data API ◄──(every 2 hours: each channel's newest)─ Worker "suhuf-live" ──► D1: videos, channels
                                                                ▲
         Dawah pages, home ──(GET /latest.json?since=…)─────────┘
 ```
 
 A Worker (`worker/`) and a database (D1), beside the static site and never in front of it. **If it is down, over a daily limit, not set up or deleted, Suhuf is exactly the site that was built:** the pages ask, wait 8 seconds at most, and show what they have. The other pages (Quran, Hadith, Reciters, Library) never ask it for anything.
 
-**The look** (`worker/src/look.ts`), at 7 and 37 minutes past every hour:
+**The look** (`worker/src/look.ts`), at 7 minutes past every second hour (the owner's choice, 2026-12-23, as for the check on their computer; half-hourly as first built, never put online):
 
 1. Asks YouTube's API for the newest 50 of each channel in `scholars.json` and `shows.json` (1 unit a channel), least recently asked first, 20 channels a run at most.
 2. Asks for the length, shape and whether it may be embedded of those it doesn't know (1 unit for 50). A premiere waits until it is out.
-3. Fills the rest of that request with videos it knows, so each is read again within hours: a changed title is changed here too, and a video deleted or made private leaves. An answer that suddenly knows none of them is taken for a fault and removes nothing.
+3. Fills the rest of that request with videos it knows, so each is read again within a day: a changed title is changed here too, and a video deleted or made private leaves. An answer that suddenly knows none of them is taken for a fault and removes nothing.
 4. Writes it all at once, and deletes what is over 60 days old or belongs to a channel no longer chosen. Nothing YouTube's API gave is kept 30 days without being read again, as [its rules](https://developers.google.com/youtube/terms/developer-policies) ask.
 5. At a refusal (quota, too many requests) it stops until the next look. The first look at a channel finds nothing "new", only what it has.
 
@@ -33,7 +33,7 @@ It uses the same code as the scripts here (`scripts/dawah-youtube.mjs`, `dawah-c
 **The answers** (`worker/src/index.ts`):
 
 - `GET /latest.json?since=2026-12-22`: what came since that day, in the shape of `/data/dawah/updates.json`; hidden videos left out. Kept ready as one row, so a visit reads one row. Browsers may keep it for a minute.
-- `GET /status`, for the owner: whether the key is set, how many videos, and each channel with its last look and what went wrong.
+- `GET /status`, for the owner: whether the key is set, how many videos, and each channel with its last look and what went wrong. Opened before there has been any look, with the key there, it makes the first one itself, so that setting up needn't wait two hours; never again after that.
 - **Who may read them (CORS):** `https://suhuff.vercel.app`, and `http://localhost` and `http://127.0.0.1` on any port. Other sites' pages are refused by the browser. A new address of the site goes into `SITES` in `worker/wrangler.jsonc`, then `pnpm live:deploy`. (Opening the address by itself always works: what it says is public.)
 
 **On the pages** (`lib/dawah/live.ts`, `arrivals.ts`):
@@ -85,7 +85,7 @@ Once. You do these steps, since they need your accounts; never put a key into a 
    pnpm live:key
    ```
 
-6. **Look whether it works:** open the address with `/status` at the end. `"key": true` at once. A new schedule can take [up to 15 minutes to start](https://developers.cloudflare.com/workers/configuration/cron-triggers/), so wait for the second :07 or :37 at the latest: then each channel has a `looked` time and `"error": null`.
+6. **Look whether it works:** open the address with `/status` at the end. The first time it looks at the channels itself, which takes some seconds. Then `"key": true`, and each channel has a `looked` time and `"error": null`. (`"key": false`: the key takes a moment to arrive; reload.) From then on it looks by itself every two hours, at 02:07, 04:07 and so on, UTC; a new schedule can take [up to 15 minutes to start](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
 
 7. **Turn it on.** In `content/site.json`, put the address where `null` is, without a slash at the end:
 
@@ -125,12 +125,12 @@ Once. You do these steps, since they need your accounts; never put a key into a 
 
 ## 3. Steps 2 and 3: the plan
 
-*Not approved, not built. What it says of the Worker's half-hourly look and of the live videos is section 1 now.*
+*Not approved, not built. What it says of the Worker's look and of the live videos is section 1 now.*
 
 ```
 YouTube ──(WebSub: "there is something new on this channel")──► Worker ──► D1: videos, leases,
    ▲                                                              │  ▲        subscriptions
-   └──(API: its length, shape; every 30 min: "what did I miss?")──┘  │
+   └──(API: its length, shape; every 2 hours: "what did I miss?")──┘  │
                                                                   │  └── Queue: 15 phones at a time
   Dawah pages ◄──(GET /latest.json, about 2 KB)───────────────────┤            │
   Visitor's phone ◄── Apple, Google, Mozilla or Microsoft's push service ◄─────┘
@@ -139,12 +139,12 @@ YouTube ──(WebSub: "there is something new on this channel")──► Worker
 ### 3.1 Hearing of an upload within moments (step 2)
 
 1. **Subscribing.** For each channel in `scholars.json` and `shows.json`, the Worker asks Google's hub (`pubsubhubbub.appspot.com`) to be told of the channel's feed. The hub checks with a question to the Worker's address, which answers only for channels it asked about.
-2. **Renewing.** A subscription ends by itself, silently. Google doesn't document after how long; others report five days. The hub names the length when it confirms, the Worker keeps it, and the half-hourly run renews any with under two days left.
+2. **Renewing.** A subscription ends by itself, silently. Google doesn't document after how long; others report five days. The hub names the length when it confirms, the Worker keeps it, and the two-hourly run renews any with under two days left.
 3. **A notice** carries a video's id, channel, title and date. It is believed only if it is signed with the secret the Worker gave the hub (HMAC); anything else is ignored. The same notice comes again when a title is changed: a known video only has its title brought up to date.
 4. **Looking it up.** One API request (`videos.list`, 1 unit) gives length, shape, whether it may be embedded and whether it is public. A premiere waits until it is out. If the API doesn't answer, the video is shown without a length, and the next run fills it in.
-5. **What was missed.** The half-hourly look goes on as it is, and also renews subscriptions.
+5. **What was missed.** The two-hourly look goes on as it is, and also renews subscriptions.
 
-*Worth knowing:* the look alone, every 5 minutes instead of every 30, would find everything within 5 minutes, with no hub, no renewing and no signatures: 9 channels × 288 = 2,592 of the 10,000 free units a day, and one more request a look; enough for about 30 channels. It is one line in `worker/wrangler.jsonc`, and may make step 2 unnecessary.
+*Worth knowing:* the look alone, every 5 minutes instead of every two hours, would find everything within 5 minutes, with no hub, no renewing and no signatures: 9 channels × 288 = 2,592 of the 10,000 free units a day, and one more request a look; enough for about 30 channels. It is one line in `worker/wrangler.jsonc`, and may make step 2 unnecessary.
 
 ### 3.2 Notifications (step 3)
 
@@ -185,14 +185,14 @@ Looked up 2026-12-22. The Workers Free plan has no charge to run up: a limit rea
 
 | Limit (free plan) | Allowed | Used | Reached at |
 |---|---|---|---|
-| [Worker requests](https://developers.cloudflare.com/workers/platform/limits/) | 100,000 a day | One a visit to the home or Dawah pages (one page load, not one a video), 48 looks | About 99,900 such visits a day |
+| [Worker requests](https://developers.cloudflare.com/workers/platform/limits/) | 100,000 a day | One a visit to the home or Dawah pages (one page load, not one a video), 12 looks | About 99,900 such visits a day |
 | [Processor time](https://developers.cloudflare.com/workers/platform/limits/) | 10 ms a run | A look: 4 ms the first time, 1.4 ms after. A visit: 2 ms, then 0.6 ms. *Measured on the development machine; Cloudflare's processors differ and couldn't be tried* | Some 20 channels a look are planned for |
-| [Outgoing requests](https://developers.cloudflare.com/changelog/post/2026-02-11-subrequests-limit/) | 50 a run | 10 to 11; every one tried twice at worst | 20 channels a run is the Worker's own limit; more take turns, so 40 channels are each looked at hourly |
+| [Outgoing requests](https://developers.cloudflare.com/changelog/post/2026-02-11-subrequests-limit/) | 50 a run | 10 to 11; every one tried twice at worst | 20 channels a run is the Worker's own limit; more take turns, so 40 channels are each looked at every four hours |
 | Scheduled runs | 5 schedules an account | 1 | Not reached |
 | [D1](https://developers.cloudflare.com/d1/platform/limits/) rows read | 5 million a day | One a visit, some hundreds a look | Not before the requests |
-| D1 rows written | 100,000 a day | Under 200 a look, under 10,000 a day (reckoned) | Not reached |
+| D1 rows written | 100,000 a day | Under 200 a look, under 2,500 a day (reckoned) | Not reached |
 | D1 size | 500 MB a database | Under 1 MB: 60 days of videos | Not reached |
-| [YouTube API](https://developers.google.com/youtube/v3/determine_quota_cost) | 10,000 units a day | About 480 | About 200 channels at every half hour |
+| [YouTube API](https://developers.google.com/youtube/v3/determine_quota_cost) | 10,000 units a day | About 120 | Some 800 channels at every two hours |
 
 **Steps 2 and 3,** my reckoning for 5 new videos a day and 1,000 devices that each follow everyone:
 
@@ -254,7 +254,7 @@ The Service Worker would only show notifications: it doesn't touch the pages' lo
 |---|---|
 | Build step 1; `wrangler`; D1 instead of KV | **Approved,** 2026-12-22 |
 | New videos show without the owner's look first; each can be hidden afterwards | **Approved,** 2026-12-22 |
-| Step 2: WebSub, or simply a look every 5 minutes | Open. My recommendation: use step 1 for a week or two first; then the more frequent look, if half an hour feels long |
+| Step 2: WebSub, or simply a look every 5 minutes | Open. My recommendation: use step 1 for a week or two first; then a more frequent look, if two hours feel long |
 | Step 3: notifications, and with them push addresses and follow lists on a server (section 7) | Open. After the phone test, and with a privacy page |
 
 ## Sources

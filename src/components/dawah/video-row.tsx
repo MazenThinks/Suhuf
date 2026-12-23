@@ -34,7 +34,7 @@ export function Tag({ children, accent = false }: { children: ReactNode; accent?
 
 /**
  * One video in a list: its title, whose it is, when, how long, what kind, and the playlist it
- * belongs to. The whole row opens it. Text first; a picture only for those who turned them on.
+ * belongs to. The whole row opens it. Text first; its picture beside it on the Dawah pages.
  */
 export function VideoRow({
   video,
@@ -44,6 +44,7 @@ export function VideoRow({
   isNew = false,
   current = false,
   own,
+  pictures = true,
 }: {
   video: VideoEntry;
   scholars: readonly ScholarName[];
@@ -56,6 +57,8 @@ export function VideoRow({
   current?: boolean;
   /** Shown on this scholar's page: they are named only beside others. */
   own?: string;
+  /** False outside the section: a page that isn't about videos asks nothing of YouTube. */
+  pictures?: boolean;
 }) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
@@ -72,7 +75,7 @@ export function VideoRow({
         {number && (
           <span className="w-6 shrink-0 pt-0.5 text-end text-sm text-ink-muted">{number}</span>
         )}
-        <Picture video={video.id} className="w-28 shrink-0 self-start rounded-control sm:w-40" />
+        {pictures && <Picture video={video.id} />}
         <span className="min-w-0 flex-1">
           <span className="block font-semibold leading-relaxed wrap-break-word group-hover:text-accent">
             <TitleText title={video.title} />

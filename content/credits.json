@@ -115,8 +115,8 @@
       },
       "url": "https://www.youtube.com/",
       "provides": {
-        "ar": "مقاطع الدعاة الذين اختارتهم صُحُف: عناوينها وتواريخها وقوائمها من قنواتهم، وتُشغَّل من youtube-nocookie.com بعد أن تضغط زر التشغيل فقط. وتسري على مشاهدتها شروط يوتيوب وسياسة خصوصية Google.",
-        "en": "The videos of the scholars Suhuf chose: their titles, dates and playlists come from the scholars' channels, and they play from youtube-nocookie.com only after you press play. Watching them is subject to YouTube's terms and Google's privacy policy."
+        "ar": "مقاطع الدعاة الذين اختارتهم صُحُف: عناوينها وتواريخها وقوائمها من قنواتهم، وصورها من i.ytimg.com، وتُشغَّل من youtube-nocookie.com بعد أن تضغط زر التشغيل فقط. وتسري على مشاهدتها شروط يوتيوب وسياسة خصوصية Google.",
+        "en": "The videos of the scholars Suhuf chose: their titles, dates and playlists come from the scholars' channels, their pictures from i.ytimg.com, and they play from youtube-nocookie.com only after you press play. Watching them is subject to YouTube's terms and Google's privacy policy."
       },
       "license": null,
       "terms": [

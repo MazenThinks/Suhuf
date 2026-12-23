@@ -7,12 +7,14 @@ import { AyahSwap } from '@/components/quran/ayah-swap';
 import { AyahText } from '@/components/quran/ayah-text';
 import { useMushafLines } from '@/components/quran/use-mushaf-lines';
 import { Button } from '@/components/ui/button';
+import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
 import { ayahCountOf } from '@/lib/divisions';
-import { formatNumber, mushafNumber } from '@/lib/format';
+import { formatNumber, mushafNumber, surahName } from '@/lib/format';
 import type { HighlightColor } from '@/lib/library/model';
 import { wordGroups } from '@/lib/line-breaks';
 import { ayahId, bismillahId, type MushafPage, type MushafSegment, pageId } from '@/lib/mushaf';
+import { surahs } from '@/lib/surah-list';
 import {
   type AyahAction,
   AyahActions,
@@ -57,7 +59,7 @@ const numbers = (from: number, to: number) =>
  */
 function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'flow' }) {
   const t = useTranslations('Quran.page');
-  const locale = useLocale();
+  const locale = useLocale() as Locale;
   const divisions = t('divisions', {
     juz: formatNumber(page.juz, locale),
     hizb: formatNumber(page.hizb, locale),
@@ -73,9 +75,12 @@ function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'flo
       </div>
     );
   }
-  // A quiet line over the page: its number at the start, its Juz' and Hizb at the end.
+  // A quiet line over the page: its number at the start, its Juz' and Hizb at the end. On a phone,
+  // where the controls step aside for it, the Surah it begins in too, as a printed page's own line.
+  const meta = surahs[(page.segments[0]?.surah ?? 0) - 1];
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 text-xs text-ink-muted">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 text-xs text-ink-muted max-sm:px-2.5 max-sm:pb-0.5 max-sm:leading-5">
+      {meta && <p className="truncate sm:hidden">{surahName(meta, locale)}</p>}
       <h2 className="font-semibold">{title}</h2>
       <p>{divisions}</p>
     </div>

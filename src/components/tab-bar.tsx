@@ -9,7 +9,9 @@ type Tab = { href: string; label: string; icon: ReactNode; mark?: ReactNode };
 /**
  * The phone's section bar (design system §4, Navigation): fixed along the bottom below 640px, where
  * the header keeps only the wordmark and settings: Home, Quran, Hadith, Reciters, Dawah and My
- * Library, under names short enough for six across 320px. Its height is --tabbar-height (globals.css); the player bar docks above it.
+ * Library, under names short enough for six across 320px. Its height is --tabbar-room, and
+ * --tabbar-height is what shows of it: none while it steps aside for a page being read
+ * (globals.css). The player docks on it.
  */
 export function TabBar({
   label,
@@ -65,10 +67,11 @@ export function TabBar({
   return (
     <>
       {/* Room at the end of the page, so the bar never hides the footer. */}
-      <div aria-hidden="true" className="h-(--tabbar-height) sm:hidden" />
+      <div aria-hidden="true" className="h-(--tabbar-room) sm:hidden" />
       <nav
         aria-label={label}
-        className="fixed inset-x-0 bottom-0 z-40 h-(--tabbar-height) border-t border-rule bg-paper-raised pb-[env(safe-area-inset-bottom)] sm:hidden"
+        data-steps-aside
+        className="fixed inset-x-0 bottom-0 z-40 h-(--tabbar-room) border-t border-rule bg-paper-raised pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         <ul className="mx-auto flex h-full max-w-content">
           {tabs.map((tab) => (

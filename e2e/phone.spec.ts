@@ -4,6 +4,7 @@ import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
   bar,
+  controlsBack,
   type DisplayMode,
   hydrated,
   message,
@@ -101,8 +102,8 @@ const problemsIn = (page: Page, root = 'body') =>
       measured.set(kind, seen + 1);
       let box = control.getBoundingClientRect();
       if (style.position !== 'fixed' && !control.closest('[data-player-main], [data-ayah-menu]')) {
-        // Clear of the reader's notch, which ends 68px down, and of the pill.
-        if (box.top < 76 || box.bottom > window.innerHeight - 140) {
+        // Clear of the reader's notch, which ends 68px down, and of the player over the tab bar.
+        if (box.top < 76 || box.bottom > window.innerHeight - 124) {
           control.scrollIntoView({ block: 'center', behavior: 'instant' });
           await new Promise(requestAnimationFrame);
           box = control.getBoundingClientRect();
@@ -184,6 +185,7 @@ async function openReader(
 }
 
 const play = async (page: Page, locale: Locale) => {
+  await controlsBack(page);
   await rangePlay(page, locale).tap();
   await expect(bar(page).locator('[data-mini-slider]').first()).toBeVisible();
 };
@@ -325,6 +327,178 @@ for (const locale of ['en', 'ar'] as const) {
     });
   }
 }
+
+/** A page of the Mushaf flow as it stands in the window, and what lies over its text. */
+const mushafPage = (page: Page, number: number) =>
+  page.evaluate((n) => {
+    const element = document.querySelector(`[data-page="${n}"]`);
+    const lines = element?.querySelector('.mushaf-lines');
+    if (!element || !lines) throw new Error(`no page ${n}`);
+    const { top, bottom } = element.getBoundingClientRect();
+    // Its lines, by the place of their words.
+    const rows = new Map<number, { left: number; right: number }>();
+    for (const word of lines.querySelectorAll('[data-w]')) {
+      const box = word.getBoundingClientRect();
+      const row = [...rows.keys()].find((y) => Math.abs(y - box.top) < box.height / 2) ?? box.top;
+      const seen = rows.get(row) ?? { left: Number.POSITIVE_INFINITY, right: 0 };
+      rows.set(row, {
+        left: Math.min(seen.left, box.left),
+        right: Math.max(seen.right, box.right),
+      });
+    }
+    const covered = [...rows].filter(([y, { left, right }]) =>
+      [left + 4, (left + right) / 2, right - 4].some((x) => {
+        const at = document.elementFromPoint(x, y + 12);
+        return !at || !element.contains(at);
+      }),
+    ).length;
+    return {
+      top,
+      bottom,
+      covered,
+      lines: rows.size,
+      left: Math.min(...[...rows.values()].map((row) => row.left)),
+      right: Math.max(...[...rows.values()].map((row) => row.right)),
+      size: Number.parseFloat(getComputedStyle(lines.parentElement as Element).fontSize),
+      text: [...lines.querySelectorAll('[data-w]')].map((word) => word.textContent).join(' '),
+      sideways: document.documentElement.scrollWidth - window.innerWidth,
+    };
+  }, number);
+
+/*
+ * A whole page of the printed Mushaf on a phone (the owner's twenty-fourth pass), at the heights
+ * Safari and Chrome leave with their bars showing: an iPhone SE, 14 and 14 Plus, a small and a
+ * large Android.
+ */
+for (const viewport of [
+  { width: 375, height: 547 },
+  { width: 390, height: 664 },
+  { width: 428, height: 746 },
+  { width: 360, height: 640 },
+  { width: 412, height: 732 },
+  usual,
+]) {
+  test.describe(`a whole Mushaf page, ${viewport.width} × ${viewport.height}`, () => {
+    test.use({ viewport });
+
+    for (const locale of ['ar', 'en'] as const) {
+      test(`(${locale}) page 5: its fifteen lines, nothing over them, Tanzil's text`, async ({
+        page,
+      }) => {
+        await openReader(page, `/${locale}/quran/2/#page-5`);
+        await expect.poll(async () => (await mushafPage(page, 5)).covered).toBe(0);
+        const shown = await mushafPage(page, 5);
+        expect(shown.lines).toBe(15);
+        expect(shown.top).toBeGreaterThanOrEqual(0);
+        expect(shown.bottom).toBeLessThanOrEqual(viewport.height);
+        // From side to side, as in print, and never past them.
+        expect(shown.right - shown.left).toBeGreaterThan(viewport.width * 0.77);
+        expect(shown.left).toBeGreaterThan(8);
+        expect(viewport.width - shown.right).toBeGreaterThan(8);
+        expect(shown.sideways).toBe(0);
+        expect(shown.size).toBeGreaterThanOrEqual(15);
+        const { surahs } = JSON.parse(readFileSync('content/quran-uthmani.json', 'utf8')) as {
+          surahs: string[][];
+        };
+        // Without the signs that number the Ayahs, which are no part of the text.
+        expect(shown.text.replaceAll(/ ?\u06dd[\u0660-\u0669]+/g, '')).toBe(
+          (surahs[1] ?? []).slice(24, 29).join(' '),
+        );
+      });
+    }
+  });
+}
+
+test.describe('a page being read, on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+
+  const tapText = async (page: Page) => {
+    await page.touchscreen.tap(195, 300);
+    await page.waitForTimeout(350);
+  };
+
+  // The pages of a phone are all of one height: as one joins below and one is dropped above, the
+  // text stays as tall as it was, which once let a far jump drift off by as many pages.
+  test('a page far from the one the address opens at: there, and still there', async ({ page }) => {
+    await openReader(page, '/en/quran/2/#page-50');
+    const pages = () =>
+      page.evaluate(() => {
+        const all = [...document.querySelectorAll<HTMLElement>('[data-page]')];
+        return all.map((each) => Number(each.dataset.page));
+      });
+    // Its neighbours have joined, and the first pages are gone.
+    await expect.poll(async () => (await pages()).at(-1)).toBeGreaterThan(51);
+    await page.waitForTimeout(1500);
+    expect((await pages())[0]).toBeGreaterThan(2);
+    const shown = await mushafPage(page, 50);
+    expect(shown.top).toBeGreaterThanOrEqual(0);
+    expect(shown.top).toBeLessThan(8);
+    expect(shown.covered).toBe(0);
+  });
+
+  test('the controls step aside for it; a tap or a scroll up brings them back', async ({
+    page,
+  }) => {
+    await openReader(page, '/en/quran/2/#page-5');
+    const tabs = page.getByRole('navigation', { name: message('en', 'Header.nav') }).last();
+    const inWindow = async () => {
+      const boxes = await Promise.all(
+        [toolbar(page), tabs, bar(page)].map((each) => each.boundingBox()),
+      );
+      return boxes.map((box) => box !== null && box.y + box.height > 0 && box.y < 664);
+    };
+    await expect.poll(inWindow).toEqual([false, false, false]);
+    const at = (await mushafPage(page, 5)).top;
+    await tapText(page);
+    expect(await inWindow()).toEqual([true, true, true]);
+    await tapText(page);
+    expect(await inWindow()).toEqual([false, false, false]);
+    // Nothing of the page moved by it.
+    expect((await mushafPage(page, 5)).top).toBeCloseTo(at, 0);
+    await page.mouse.wheel(0, -80);
+    await expect.poll(inWindow).toEqual([true, true, true]);
+    await page.mouse.wheel(0, 80);
+    await expect.poll(inWindow).toEqual([false, false, false]);
+    // The keyboard reaches them, and they come.
+    await toolbar(page).getByRole('button', { name: 'Reading settings' }).focus();
+    await expect.poll(inWindow).toEqual([true, true, true]);
+  });
+
+  test('a recitation: the player under the page, which stays until its last Ayah', async ({
+    page,
+  }) => {
+    await openReader(page, '/en/quran/2/#page-5');
+    await tapText(page);
+    await play(page, 'en');
+    await tapText(page);
+    const strip = await bar(page).boundingBox();
+    expect((strip?.y ?? 0) + (strip?.height ?? 0)).toBeCloseTo(664, 0);
+    expect([strip?.x, strip?.width]).toEqual([0, 390]);
+    const start = await mushafPage(page, 5);
+    expect(start.covered).toBe(0);
+    expect(start.bottom).toBeLessThanOrEqual((strip?.y ?? 0) + 2);
+    // The mocked recitation is an Ayah a second: 25 to 29 on this page, then the next.
+    await expect(page.locator('#ayah-2-28[aria-current]')).toBeVisible({ timeout: 8000 });
+    expect((await mushafPage(page, 5)).top).toBeCloseTo(start.top, 0);
+    await expect(page.locator('#ayah-2-30[aria-current]')).toBeVisible({ timeout: 8000 });
+    await expect.poll(async () => Math.abs((await mushafPage(page, 6)).top - 2.5) < 2).toBe(true);
+    const turned = await mushafPage(page, 6);
+    expect(turned.covered).toBe(0);
+    expect(turned.bottom).toBeLessThanOrEqual((strip?.y ?? 0) + 2);
+    await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
+  });
+
+  test('a size the reader chose is kept: larger, the text reflows', async ({ page }) => {
+    await mockSources(page.context());
+    await savePreferences(page.context(), { quranSize: 28, hints: ['mushaf'] });
+    await page.goto('/en/quran/2/#page-5');
+    await hydrated(page);
+    const shown = await mushafPage(page, 5);
+    expect(shown.size).toBe(28);
+    expect(shown.lines).toBeGreaterThan(15);
+    expect(shown.sideways).toBe(0);
+  });
+});
 
 test.describe('on a phone', () => {
   test.use({ viewport: usual });
@@ -483,29 +657,48 @@ for (const viewport of [narrow, { width: 390, height: 664 }]) {
   });
 }
 
-test.describe('held sideways', () => {
-  test.use({ viewport: sideways });
+// On a tablet the button can be level with the pill, at its side; held sideways, a phone's strip
+// goes from edge to edge, and the button is just above it.
+for (const [name, viewport, below] of [
+  ['held sideways, above the strip', sideways, -44],
+  ['on a tablet, beside the pill', { width: 768, height: 1024 }, 14],
+] as const) {
+  test.describe(name, () => {
+    test.use({ viewport });
 
-  test("the menu opens from an Ayah's button beside the pill too", async ({ page }) => {
+    test("the menu opens from an Ayah's button, clear of the player", async ({ page }) => {
+      await openReader(page, '/en/quran/2/#ayah-8', { mode: 'lines' });
+      const button = page.locator('#ayah-2-8').getByRole('button', { name: 'Highlight' });
+      // Loaded, a phone's strip stays while the rest steps aside.
+      if (viewport === sideways) await play(page, 'en');
+      const scroll = (y: number) =>
+        button.evaluate((element, to) => {
+          window.scrollBy({ top: element.getBoundingClientRect().top - to, behavior: 'instant' });
+        }, y);
+      await scroll(100);
+      await page.waitForTimeout(400);
+      await scroll(((await bar(page).boundingBox())?.y ?? 0) + below);
+      await page.waitForTimeout(400);
+      const player = await bar(page).boundingBox();
+      const box = await button.boundingBox();
+      await page.touchscreen.tap(
+        (box?.x ?? 0) + (box?.width ?? 0) / 2,
+        (box?.y ?? 0) + (box?.height ?? 0) / 2,
+      );
+      await expect(menu(page)).toBeVisible();
+      const shown = await menu(page).boundingBox();
+      expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(player?.y ?? 0);
+    });
+  });
+}
+
+test.describe('on a tablet', () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  test('the first tap on Play plays, though the pill widens under it', async ({ page }) => {
     await openReader(page, '/en/quran/2/#ayah-8', { mode: 'lines' });
-    const button = page.locator('#ayah-2-8').getByRole('button', { name: 'Highlight' });
-    // The button level with the pill, at its side.
-    const pill = await bar(page).boundingBox();
-    await button.evaluate(
-      (element, y) => {
-        window.scrollBy({ top: element.getBoundingClientRect().top - y, behavior: 'instant' });
-      },
-      (pill?.y ?? 0) + 14,
-    );
-    const box = await button.boundingBox();
-    expect(box?.y).toBeGreaterThan(pill?.y ?? 0);
-    await page.touchscreen.tap(
-      (box?.x ?? 0) + (box?.width ?? 0) / 2,
-      (box?.y ?? 0) + (box?.height ?? 0) / 2,
-    );
-    await expect(menu(page)).toBeVisible();
-    const shown = await menu(page).boundingBox();
-    expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(pill?.y ?? 0);
+    await play(page, 'en');
+    await expect(bar(page)).not.toHaveAttribute('data-player-expanded');
   });
 });
 

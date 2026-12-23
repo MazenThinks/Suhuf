@@ -194,6 +194,8 @@ test('search in English and Arabic, by number, with filters kept in the address'
   await expect(status(page)).toHaveText('18 Hadiths');
   await filter(page, 'grade').selectOption('sahih');
   await expect(page).toHaveURL(/collection=malik&grade=sahih/);
+  // The address changes at once, the list a moment later.
+  await expect(status(page)).not.toHaveText('18 Hadiths');
   const narrowed = await status(page).textContent();
   await page.reload();
   await expect(status(page)).toHaveText(narrowed ?? '');

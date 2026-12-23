@@ -12,31 +12,70 @@ For the owner. Everything here is done by editing files in `content/dawah/` (on 
 
 What you choose is *who* is on Suhuf: every video in the export of a channel you list appears. To leave one out, hide it in `videos.json`.
 
-Once the live videos are on ([how](LIVE_UPDATES_PLAN.md#2-setting-it-up)), a new upload of a channel you list also appears **by itself, within about half an hour**. To take one out at once, see [One video](#one-video).
+Once the live videos are on ([how](LIVE_UPDATES_PLAN.md#2-setting-it-up)), a new upload of a channel you list also appears **by itself, within about two hours**. To take one out at once, see [One video](#one-video).
 
-## Bring in a channel's videos
+## Bring in the channels' videos, old ones too
 
-The channels' videos, playlists and lengths come from files you make on your computer and drop into `YouTubeChannelsJSONs/`. The site and its build never ask YouTube for anything. Between two exports, a light check on your computer finds the new videos ([New videos](#new-videos), below).
+Until an export or the API has read a channel, Suhuf has its latest 15 videos only, and its page says so. There are two ways to the whole archive; both write the same catalogs, and both can be used, in any order.
+
+### A. With the free API key: one command, a few minutes
+
+The way YouTube allows, and the one I recommend. It is the same key the live videos need ([how to get it](LIVE_UPDATES_PLAN.md#2-setting-it-up), step 1). In PowerShell, from the project's folder (the key stays in that window):
+
+```powershell
+$env:YOUTUBE_API_KEY = "the key"
+```
+
+```powershell
+pnpm content:dawah-feeds
+```
+
+(On a Mac or Linux: `YOUTUBE_API_KEY="the key" pnpm content:dawah-feeds`.) It reads every video, length and playlist of every channel in `scholars.json` and `shows.json`; `--only UC…` reads one. A channel of 2,500 videos takes about 100 of the day's 10,000 free units, and one more for each playlist and for every 50 videos in it. Then go to step 4 below.
+
+### B. With the exports: JSON files made on your computer
 
 1. Once: install [Python](https://www.python.org/downloads/), then `pip install -U yt-dlp`.
-2. From the project's folder, one command a channel (the quotes matter in PowerShell):
+2. From the project's folder, every channel, one after the other, each with its whole archive:
+
+   ```bash
+   python youtube_channel_to_json.py --all
+   ```
+
+   It knows the channels from `scholars.json` and `shows.json`, asks for the Arabic titles, and writes a file a channel into `YouTubeChannelsJSONs/`. **It may be stopped at any time (Ctrl+C) and run again:** it goes on from there, and passes over channels whose file is whole and less than a day old. The first time is long, since each video's page is opened once for its date: at least a second a video, so an hour or more for a few thousand. If YouTube stops answering, it says so and ends; run the same command again an hour later.
+
+   One channel alone (the quotes matter in PowerShell):
 
    ```bash
    python youtube_channel_to_json.py "@amgad_samir" --lang ar -o "YouTubeChannelsJSONs/amgad_samir.json"
    ```
 
-   `pnpm content:dawah` lists the channels that have no file yet, each with its command ready to copy.
 3. Bring them in:
 
    ```bash
    pnpm content:dawah
    ```
 
-   It says what came for each channel: how many videos and playlists, what is new, renamed or gone, and which playlists look like a book explanation or a podcast.
-4. Commit `content/dawah/catalog/` and push. (`pnpm build` does step 3 too, so a build on your computer always has what you dropped in.)
+   It says what came for each channel: how many videos and playlists, what is new, renamed or gone, and which playlists look like a book explanation or a podcast. It also lists the channels that have no file yet, each with its command.
+4. Look through the change, then publish it:
+
+   ```bash
+   git add content/dawah/catalog
+   ```
+
+   ```bash
+   git commit -m "Dawah: the channels' whole archives"
+   ```
+
+   ```bash
+   git push
+   ```
+
+   (`pnpm build` does step 3 too, so a build on your computer always has what you dropped in.) The older videos are then in the feed's end, the search, the playlists and the scholars' pages; none of them is marked "New".
+
+Suhuf's pages and its build never ask YouTube for these lists. Between two readings, a light check on your computer finds the new videos ([New videos](#new-videos), below).
 
 - **`--lang ar`**: without it YouTube may give the titles translated into English. If three or more known Arabic titles come back that way, the file is refused and the channel keeps what it had.
-- **Up to date again:** run the same command over the same file. The dates already in it, and those the check for new videos brought, aren't read again, so it takes a fraction of the first time.
+- **Up to date again:** run the same command again, over the same files. The dates already in it, and those the check for new videos brought, aren't read again, so it takes a fraction of the first time.
 - **Dates take the longest** (one page a video). Stop with Ctrl+C whenever you like; the next run goes on from there. `--no-dates` leaves them out.
 - **An export made before 2026-12-22** has no video lengths: the script didn't write them. Run it once more over the same file.
 - The file's name is free; the channel is known by its id inside. With two files of one channel the newest counts.
@@ -47,7 +86,7 @@ The channels' videos, playlists and lengths come from files you make on your com
 
 | | What happens |
 |---|---|
-| No file for a channel | It keeps what the site has of it. Today that is the latest 15 videos of each, read once from YouTube's feeds on 2026-12-22; the page says that not every video is here |
+| No file for a channel | It keeps what the site has of it. Until the first whole reading that is the latest 15 videos of each, read once from YouTube's feeds on 2026-12-22; the page says that not every video is here |
 | A tab or a playlist couldn't be read (`problems` in the file) | What came is added, **nothing is removed**, and the known version of an unread playlist stays. The page says that not every video is here until a whole export comes |
 | Dates missing | The videos are shown without a date, after the dated ones, never as "New" |
 | Lengths missing | No length is shown. YouTube's list of Shorts never gives them; how a Short is known then: [below](#shorts) |
@@ -82,7 +121,7 @@ In `scholars.json`, one entry:
 - A channel of several speakers that isn't a podcast (إنه القرآن) goes here too, under the channel's name.
 - `bio`: your own words, or `null` (nothing is shown). Never machine-written.
 
-Then drop the channel's export in and run `pnpm content:dawah` (above). If the live videos are on, run `pnpm live:deploy` as well, here and after a new show with a channel of its own: the service at Cloudflare carries its own copy of the list of channels.
+Then read the channel, by either way [above](#bring-in-the-channels-videos-old-ones-too): `--all` reads only what has no fresh file yet. If the live videos are on, run `pnpm live:deploy` as well, here and after a new show with a channel of its own: the service at Cloudflare carries its own copy of the list of channels.
 
 ## Add a show, or a host to one
 
@@ -128,7 +167,7 @@ A video says which playlist it belongs to by itself. In several, the one that sa
 
 ## What a scholar's page holds
 
-Everything Suhuf has of them, from all their channels, in tabs: videos, Shorts, book explanations, podcasts and playlists. With an export dropped in, that is their whole archive; without one, the latest 15 of each channel, and the page says that not every video is here. Nothing needs to be set: the tabs follow from `shows.json`, `playlists.json` and the catalogs, and a tab with nothing in it isn't shown.
+Everything Suhuf has of them, from all their channels, in tabs: videos, Shorts, book explanations, podcasts and playlists. Once an export or the API has read their channels, that is their whole archive; without one, the latest 15 of each channel, and the page says that not every video is here. Nothing needs to be set: the tabs follow from `shows.json`, `playlists.json` and the catalogs, and a tab with nothing in it isn't shown.
 
 ## Shorts
 
@@ -207,6 +246,7 @@ Suhuf sends no notifications: that would need a server that keeps each visitor's
 | Lengths | no; known ones stay | yes |
 | A video deleted on YouTube | stays until you hide it, or a whole export comes | goes |
 | Daily limit | none published | 10,000 units; two large channels take a few hundred a run |
+| At most | | 20,000 videos a channel, YouTube's own limit |
 
 The key is free: in the [Google Cloud console](https://console.cloud.google.com/), a project, *APIs & Services*, enable **YouTube Data API v3**, *Credentials*, *Create API key*, and restrict the key to that API. No card is needed. Set it as the environment variable `YOUTUBE_API_KEY` (on Windows once: `setx YOUTUBE_API_KEY "the key"`, then open a new terminal); never put it in a file that is committed, or in a message. What the API gave may be kept 30 days without being read again (YouTube's rule): `pnpm build` warns from the 25th day, and `pnpm content:dawah-feeds` reads it all again; the light check doesn't, since it asks for the newest alone.
 

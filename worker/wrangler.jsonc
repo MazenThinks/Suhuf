@@ -10,8 +10,8 @@
   "preview_urls": false,
   // No logs: nothing of a visit is kept.
   "observability": { "enabled": false },
-  // Every half hour, away from the full hour, when everyone's programs run.
-  "triggers": { "crons": ["7,37 * * * *"] },
+  // Every two hours, away from the full hour, when everyone's programs run.
+  "triggers": { "crons": ["7 */2 * * *"] },
   // Found by its name: no id of anyone's account in here.
   "d1_databases": [{ "binding": "DB", "database_name": "suhuf-live" }],
   "vars": {

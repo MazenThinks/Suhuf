@@ -158,5 +158,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `verify-dawah-export: ${packed.videos.length} videos and ${packed.lists.length} playlists and shows of ${scholars.length} scholar${scholars.length === 1 ? '' : 's'}, titles as the channels wrote them; nothing asked of YouTube before Play; ${files.length} files of the hosting's ${MAX_FILES}`,
+  `verify-dawah-export: ${packed.videos.length} videos and ${packed.lists.length} playlists and shows of ${scholars.length} scholar${scholars.length === 1 ? '' : 's'}, titles as the channels wrote them; no page asks YouTube for anything in its HTML; ${files.length} files of the hosting's ${MAX_FILES}`,
 );

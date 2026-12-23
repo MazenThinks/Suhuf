@@ -265,10 +265,8 @@ test.describe('phone', () => {
       .click();
     await expect(bar(page)).toBeVisible();
     const [barBox, tabsBox] = await Promise.all([bar(page).boundingBox(), tabs.boundingBox()]);
-    // Floating 12px above it (--player-gap).
-    expect(Math.round((barBox?.y ?? 0) + (barBox?.height ?? 0))).toBe(
-      Math.round(tabsBox?.y ?? 0) - 12,
-    );
+    // Docked on it, as a strip from edge to edge (the owner's twenty-fourth pass).
+    expect(Math.round((barBox?.y ?? 0) + (barBox?.height ?? 0))).toBe(Math.round(tabsBox?.y ?? 0));
 
     // The player keeps going across sections.
     await tabs.getByRole('link', { name: message('ar', 'Header.quranTab') }).click();
@@ -621,7 +619,7 @@ test.describe('photos', () => {
     await expect(mini).toContainText(reciter(withPhoto).en);
   });
 
-  test('on a phone the photo sits in the pill itself', async ({ page, context }) => {
+  test('on a phone the photo sits in the docked strip itself', async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await mockSources(context);
     await giveThePlayerAPhoto(context);
@@ -638,10 +636,10 @@ test.describe('photos', () => {
       page.locator('[data-player-docked]').boundingBox(),
       layer.boundingBox(),
     ]);
-    // In the bar's lower end corner, inside it.
+    // In the strip's lower end corner, inside it.
     expect(Math.round((photo?.y ?? 0) + (photo?.height ?? 0))).toBe(
-      Math.round((pill?.y ?? 0) + (pill?.height ?? 0)) - 1,
+      Math.round((pill?.y ?? 0) + (pill?.height ?? 0)),
     );
-    expect(photo?.width).toBeLessThanOrEqual((pill?.width ?? 0) - 2);
+    expect(photo?.width).toBeLessThanOrEqual(pill?.width ?? 0);
   });
 });
