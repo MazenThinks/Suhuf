@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import type { Locale } from '@/i18n/routing';
+import { withArrivals } from '@/lib/dawah/arrivals';
+import { useNewArrivals } from '@/lib/dawah/live';
 import { lengthAt, rememberLength, useListFile } from '@/lib/dawah/load';
 import {
   type DawahCatalog,
@@ -111,7 +113,10 @@ function ListAtAddress() {
   const id = useSearchParams().get('id') ?? '';
   const file = useListFile(id);
   useStartAtTop(id);
-  const list = file.data?.lists[0];
+  // A show's latest, where it has a channel of its own.
+  const { taken } = useNewArrivals();
+  const catalog = useMemo(() => file.data && withArrivals(file.data, taken), [file.data, taken]);
+  const list = catalog?.lists[0];
   return (
     <>
       <BackLink href="/dawah">{t('backToHub')}</BackLink>
@@ -120,10 +125,10 @@ function ListAtAddress() {
           <Notice kind="empty">{t('listNotFound')}</Notice>
         ) : file.failed ? (
           <LoadFailed retry={file.retry} />
-        ) : !file.data || !list ? (
+        ) : !catalog || !list ? (
           <SkeletonLines label={t('loading')} />
         ) : (
-          <ListView key={list.id} catalog={file.data} list={list} />
+          <ListView key={list.id} catalog={catalog} list={list} />
         )}
       </div>
     </>

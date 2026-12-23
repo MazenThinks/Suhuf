@@ -16,12 +16,12 @@ import { SegmentedControl } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
-import { withArrivals } from '@/lib/dawah/arrivals';
+import { frontWith, withArrivals } from '@/lib/dawah/arrivals';
 import type { DawahFront } from '@/lib/dawah/data';
 import { followsVideo, isFollowed } from '@/lib/dawah/follows';
+import { useNewArrivals } from '@/lib/dawah/live';
 import { lengthAt, rememberLength, useDawahCatalog, useRecentVideos } from '@/lib/dawah/load';
 import {
-  type Arrival,
   type DawahCatalog,
   FEED_POSTS,
   hubHref,
@@ -35,7 +35,6 @@ import {
   current,
   DAWAH_KEY,
   sawArrivals,
-  useArrivals,
   useDawahChoices,
   useSeenBefore,
 } from '@/lib/dawah/seen';
@@ -136,8 +135,10 @@ export function Feed({ front }: { front: DawahFront }) {
   const videos = useVideos(front, opened !== null, (catalog) => pick(catalog).length >= shown);
 
   // What came while the page stood open waits for a press, so that nothing moves under the reader.
-  const arrivals = useArrivals();
-  const [taken, setTaken] = useState<readonly Arrival[]>([]);
+  const { arrivals, taken, take } = useNewArrivals();
+  useEffect(() => {
+    if (taken.length > 0) sawArrivals();
+  }, [taken]);
   const catalog = useMemo(() => withArrivals(videos.catalog, taken), [videos.catalog, taken]);
   const waiting =
     arrivals === taken ? 0 : pick(withArrivals(catalog, arrivals)).length - pick(catalog).length;
@@ -170,8 +171,9 @@ export function Feed({ front }: { front: DawahFront }) {
   }, [posts.length]);
 
   const isMine = (ids: string[]) => ids.every((id) => isFollowed(follows, id, front.channels));
-  const mine = front.sources.filter((source) => isMine(source.follow));
-  const others = front.sources.filter((source) => !isMine(source.follow));
+  const { sources } = useMemo(() => frontWith(front, taken), [front, taken]);
+  const mine = sources.filter((source) => isMine(source.follow));
+  const others = sources.filter((source) => !isMine(source.follow));
 
   const column = 'mx-auto w-full max-w-160 min-w-0 rails:col-start-2';
   const rail =
@@ -252,14 +254,7 @@ export function Feed({ front }: { front: DawahFront }) {
           )}
         </div>
         {waiting > 0 && (
-          <Button
-            variant="primary"
-            className="mt-4 w-full"
-            onClick={() => {
-              setTaken(arrivals);
-              sawArrivals();
-            }}
-          >
+          <Button variant="primary" className="mt-4 w-full" onClick={take}>
             {t('showArrivals', { count: waiting, formatted: formatNumber(waiting, locale) })}
           </Button>
         )}

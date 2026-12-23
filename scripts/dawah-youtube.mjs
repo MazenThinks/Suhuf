@@ -1,7 +1,7 @@
-// Asking YouTube, for scripts/dawah-check.mjs (what is newest) and scripts/dawah-refresh.mjs
-// (everything it gives). Two ways, neither of them its pages: the YouTube Data API v3 with a free key,
-// or each channel's public feed. One request at a time. No video, sound or picture is downloaded.
-import { setTimeout as sleep } from 'node:timers/promises';
+// Asking YouTube, for scripts/dawah-check.mjs (what is newest), scripts/dawah-refresh.mjs (everything
+// it gives) and the Worker (worker/src/look.ts, so nothing of Node's here). Two ways, neither of them
+// its pages: the YouTube Data API v3 with a free key, or each channel's public feed. One request at a
+// time. No video, sound or picture is downloaded.
 import { parseFeed, videoFromApi } from './dawah-catalog.mjs';
 
 /** YouTube asked for fewer requests, or won't answer for now. `after`: ms it asked for, or 0. */
@@ -33,7 +33,7 @@ export function youtube({
   retry = 2000,
   insist = false,
   fetch = globalThis.fetch,
-  wait = (ms) => sleep(ms),
+  wait = (ms) => new Promise((done) => setTimeout(done, ms)),
 }) {
   let requests = 0;
 
@@ -90,10 +90,41 @@ export function youtube({
         // With a height asked for, the API says how wide the player is: how a vertical video is told.
         maxHeight: 720,
         maxResults: 50,
+        // What `videoFromApi` reads, and no descriptions.
+        fields:
+          'items(id,snippet(title,publishedAt,liveBroadcastContent),contentDetails(duration),status(privacyStatus,embeddable),player(embedHeight,embedWidth))',
       });
       videos.push(...items.flatMap((item) => videoFromApi(item) ?? []));
     }
     return videos;
+  }
+
+  /**
+   * A channel's latest 50 uploads as it lists them, for one unit: no lengths, and those still to come
+   * among them (`videosById` tells both).
+   */
+  async function uploads(id) {
+    // They are a playlist whose id is the channel's own, with UU for UC.
+    const { items = [] } = await api('playlistItems', {
+      part: 'snippet,contentDetails',
+      playlistId: `UU${id.slice(2)}`,
+      maxResults: 50,
+      fields: 'items(snippet(title,channelTitle),contentDetails(videoId,videoPublishedAt))',
+    });
+    return {
+      title: items[0]?.snippet.channelTitle ?? '',
+      videos: items.flatMap(({ snippet, contentDetails }) =>
+        contentDetails?.videoPublishedAt
+          ? [
+              {
+                id: contentDetails.videoId,
+                title: snippet.title.trim(),
+                published: contentDetails.videoPublishedAt,
+              },
+            ]
+          : [],
+      ),
+    };
   }
 
   /**
@@ -113,29 +144,13 @@ export function youtube({
       const { title, videos } = await feed('channel', id);
       return answer('feed', title, videos);
     }
-    // A channel's uploads are a playlist whose id is the channel's own, with UU for UC.
-    const { items = [] } = await api('playlistItems', {
-      part: 'snippet,contentDetails',
-      playlistId: `UU${id.slice(2)}`,
-      maxResults: 50,
-    });
-    const uploads = items.flatMap(({ snippet, contentDetails }) =>
-      contentDetails?.videoPublishedAt
-        ? [
-            {
-              id: contentDetails.videoId,
-              title: snippet.title.trim(),
-              published: contentDetails.videoPublishedAt,
-            },
-          ]
-        : [],
-    );
-    const unknown = uploads.flatMap((video) => (known.has(video.id) ? [] : [video.id]));
-    return answer('api', items[0]?.snippet.channelTitle ?? '', [
-      ...uploads.filter((video) => known.has(video.id)),
+    const { title, videos } = await uploads(id);
+    const unknown = videos.flatMap((video) => (known.has(video.id) ? [] : [video.id]));
+    return answer('api', title, [
+      ...videos.filter((video) => known.has(video.id)),
       ...(unknown.length > 0 ? await videosById(unknown) : []),
     ]);
   }
 
-  return { api, feed, videosById, latest, requests: () => requests };
+  return { api, feed, videosById, uploads, latest, requests: () => requests };
 }

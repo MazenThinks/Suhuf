@@ -4,12 +4,10 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { FollowButton } from '@/components/dawah/follow-button';
 import { KeepUp } from '@/components/dawah/keep-up';
 import { BackLink } from '@/components/dawah/links';
-import { Profile } from '@/components/dawah/profile';
-import { Day } from '@/components/dawah/video-row';
+import { Profile, ProfileFacts } from '@/components/dawah/profile';
 import { Monogram } from '@/components/ui/monogram';
 import { requireLocale } from '@/i18n/locale';
-import { getDawah, profileOf } from '@/lib/dawah/data';
-import { formatNumber } from '@/lib/format';
+import { getDawah, liveOf, profileOf } from '@/lib/dawah/data';
 
 type Params = Promise<{ locale: string; scholar: string }>;
 
@@ -59,25 +57,7 @@ export default async function ScholarPage({ params }: { params: Params }) {
           <Monogram name={name} size="lg" />
           <div className="min-w-0 flex-1 basis-48">
             <h1 className="text-xl font-semibold wrap-break-word md:text-2xl">{name}</h1>
-            <p className="dotted-list mt-0.5 flex flex-wrap text-ink-muted">
-              <span>
-                {t('videosCount', {
-                  count: scholar.videos,
-                  formatted: formatNumber(scholar.videos, locale),
-                })}
-              </span>
-              {scholar.lists > 0 && (
-                <span>
-                  {t('listsCount', {
-                    count: scholar.lists,
-                    formatted: formatNumber(scholar.lists, locale),
-                  })}
-                </span>
-              )}
-              {front.latest && (
-                <span>{t.rich('lastVideo', { date: () => <Day day={front.latest ?? ''} /> })}</span>
-              )}
-            </p>
+            <ProfileFacts front={front} />
           </div>
           <FollowButton ids={[scholar.id]} name={name} channels={front.all} primary />
         </div>
@@ -89,7 +69,7 @@ export default async function ScholarPage({ params }: { params: Params }) {
 
       <Profile front={front} />
 
-      <KeepUp feed={feed} checked={scholar.checked} />
+      <KeepUp feed={feed} checked={scholar.checked} live={liveOf() !== null} />
     </main>
   );
 }

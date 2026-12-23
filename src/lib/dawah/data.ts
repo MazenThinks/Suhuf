@@ -11,10 +11,14 @@ import {
   type DawahList,
   type DawahUpdates,
   FEED_POSTS,
+  HOME_VIDEOS,
   isShort,
+  LATE_DAYS,
   LIST_KINDS,
+  LIVE_DAYS,
   type ListEntry,
   type ListKind,
+  type Live,
   listEntry,
   listHref,
   listsByVideo,
@@ -150,12 +154,22 @@ export function problemsIn(content: DawahContent): string[] {
   return problems;
 }
 
+/** The address of the Worker of the live videos; null while the owner has put none there. */
+const liveAddress = (
+  JSON.parse(readFileSync(join(process.cwd(), 'content', 'site.json'), 'utf8')) as {
+    live: string | null;
+  }
+).live;
+
 /**
  * One library out of all of it. A video belongs to everyone it comes from: the scholars whose
  * channel it is on, the hosts of a show whose channel or playlist has it, and those the owner names
  * for it or for one of its playlists. A video found in two sources is one video.
+ *
+ * With the live videos on (`live`), a new one was there when it was published, before a catalog had
+ * it: that moment is when it came, or it would be new a second time once the catalog is committed.
  */
-export function resolveDawah(content: DawahContent): DawahCatalog {
+export function resolveDawah(content: DawahContent, live = liveAddress !== null): DawahCatalog {
   const problems = problemsIn(content);
   if (problems.length > 0) throw new Error(`content/dawah:\n  ${problems.join('\n  ')}`);
 
@@ -306,7 +320,7 @@ export function resolveDawah(content: DawahContent): DawahCatalog {
       id: video.id,
       title,
       published,
-      added: video.added ?? published ?? '',
+      added: (live && video.added ? video.published : video.added) ?? published ?? '',
       seconds: video.seconds ?? null,
       vertical: video.vertical ?? false,
       embeds: video.embeds ?? true,
@@ -365,6 +379,32 @@ let library: DawahCatalog | null = null;
 export function getDawah(): DawahCatalog {
   library ??= resolveDawah(readContent());
   return library;
+}
+
+const DAY = 86_400_000;
+const dayBefore = (day: string, days: number) =>
+  new Date(Date.parse(day) - days * DAY).toISOString().slice(0, 10);
+
+/** What the pages ask the live videos' Worker with; null where there is none. */
+export function liveOf(content = readContent(), url = liveAddress): Live | null {
+  if (url === null) return null;
+  if (!/^(https:\/\/[\w.-]+|http:\/\/localhost:\d+)$/.test(url))
+    throw new Error(
+      `content/site.json: "live" is an address like "https://suhuf-live.name.workers.dev", with nothing after it, not "${url}"`,
+    );
+  // From the channel read longest ago, as far back as the Worker goes.
+  const read = content.catalogs.map((catalog) => catalog.checked.slice(0, 10)).sort();
+  const last = read.at(-1) ?? '2026-12-22';
+  const reach = dayBefore(last, LIVE_DAYS);
+  const since = read[0] && read[0] > reach ? read[0] : reach;
+  // The Worker may have found one some days after it was published. Where a catalog has no day for a
+  // video, its place says how new it may be.
+  const from = dayBefore(since, LATE_DAYS + 1);
+  const recent = content.catalogs.flatMap((catalog) =>
+    catalog.videos.filter(({ published }, at) => (published ? published >= from : at < 200)),
+  );
+  const hidden = Object.entries(content.videos).flatMap(([id, said]) => (said.hidden ? [id] : []));
+  return { url, since, skip: [...new Set([...recent.map((video) => video.id), ...hidden])] };
 }
 
 /** Someone to follow: a scholar, or a show with a channel of its own. */
@@ -450,15 +490,26 @@ export function frontOf(catalog: DawahCatalog): DawahFront {
   };
 }
 
-const HOME_ROWS = 4;
-/** The home page's latest videos: with Shorts among them, and for those who hide them. */
+/**
+ * The home page's latest videos: with Shorts among them, and for those who hide them; and what a
+ * video that comes later is named by.
+ */
+export type HomeVideos = ReturnType<typeof homeOf>;
 export function homeOf(catalog: DawahCatalog) {
   const lists = listsByVideo(catalog);
   const rows = (wanted: (video: Video) => boolean) =>
     videosOf(catalog, wanted)
-      .slice(0, HOME_ROWS)
+      .slice(0, HOME_VIDEOS)
       .flatMap((at) => videoEntry(catalog, lists, at));
-  return { all: rows(() => true), noShorts: rows((video) => !isShort(video)) };
+  return {
+    all: rows(() => true),
+    noShorts: rows((video) => !isShort(video)),
+    scholars: catalog.scholars.map(({ id, name }) => ({ id, name })),
+    channels: catalog.channels,
+    shows: catalog.lists
+      .filter((list) => list.channels.length > 0)
+      .map(({ id, kind, title, channels }) => ({ id, kind, title, channels })),
+  };
 }
 
 /** A scholar's page before anything is asked of it: the rest is in their own file. */
@@ -473,6 +524,9 @@ export type ProfileFront = {
   /** Their newest videos, and the first of their lists of each kind. */
   videos: VideoEntry[];
   lists: ListEntry[];
+  /** All their videos, and all their lists. */
+  total: number;
+  listTotal: number;
   latest: string | null;
 };
 
@@ -508,6 +562,8 @@ export function profileOf(catalog: DawahCatalog, id: string): ProfileFront | nul
     lists: lists.flatMap((group) =>
       group.slice(0, PROFILE_CARDS).map((list) => listEntry(catalog, list)),
     ),
+    total: scholar.videos,
+    listTotal: scholar.lists,
     latest: newestDay(catalog, theirs),
   };
 }

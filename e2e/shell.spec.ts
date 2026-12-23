@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
 import { localeRedirectScript } from '../src/i18n/chooser-script';
 import { watchConsole } from './console';
+import { expect, test } from './test';
 
 test.describe('language chooser at /', () => {
   test.describe('Arabic browser', () => {

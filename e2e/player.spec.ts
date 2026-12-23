@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
@@ -26,6 +26,7 @@ import {
   surahTitle,
 } from './helpers';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /*
  * The persistent player and Ayah sync (spec §3.2 journey 1, §4.4, §4.5). Audio and timings are

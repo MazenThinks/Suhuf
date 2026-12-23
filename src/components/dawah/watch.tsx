@@ -9,7 +9,9 @@ import { SkeletonLines } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
-import { useListFile, useVideoFile } from '@/lib/dawah/load';
+import { withArrivals } from '@/lib/dawah/arrivals';
+import { askLive, useLive, useNewArrivals } from '@/lib/dawah/live';
+import { useListFile, useRecentVideos, useVideoFile } from '@/lib/dawah/load';
 import {
   AROUND,
   type DawahCatalog,
@@ -22,6 +24,7 @@ import {
   watchHref,
   youtubeVideo,
 } from '@/lib/dawah/model';
+import { useArrivals } from '@/lib/dawah/seen';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { startAtTop, useStartAtTop } from '@/lib/start-at-top';
 import { FollowButton } from './follow-button';
@@ -90,7 +93,9 @@ function Steps({ catalog, list, at }: { catalog: DawahCatalog; list: DawahList; 
 function InList({ list, video }: { list: DawahList; video: string }) {
   const t = useTranslations('Dawah');
   const file = useListFile(list.id);
-  const [whole] = file.data?.lists ?? [];
+  const { taken } = useNewArrivals();
+  const catalog = useMemo(() => file.data && withArrivals(file.data, taken), [file.data, taken]);
+  const [whole] = catalog?.lists ?? [];
   return (
     <section aria-labelledby="in-list" className="mt-10">
       <h2 id="in-list" className="text-lg font-semibold leading-relaxed">
@@ -102,11 +107,11 @@ function InList({ list, video }: { list: DawahList; video: string }) {
           <TitleText title={list.title} />
         </Link>
       </h2>
-      {file.data && whole ? (
+      {catalog && whole ? (
         <Around
-          catalog={file.data}
+          catalog={catalog}
           list={whole}
-          at={file.data.videos.findIndex((v) => v.id === video)}
+          at={catalog.videos.findIndex((v) => v.id === video)}
         />
       ) : (
         <div className="mt-4">
@@ -290,19 +295,33 @@ function Watch() {
   const file = useVideoFile(id);
   const shown = useRef<string | null>(null);
   useStartAtTop(params.toString());
-  const at = file.data?.videos.findIndex((video) => video.id === id) ?? -1;
+  // One that came since the site was built is in no file yet: it stands among the newest.
+  const live = useLive();
+  const arrivals = useArrivals();
+  const isNew = arrivals.some((video) => video.id === id);
+  const newest = useRecentVideos(isNew);
+  const known = file.data?.videos.some((video) => video.id === id) ?? false;
+  const catalog = useMemo(
+    () => (known || !isNew ? file.data : newest.data && withArrivals(newest.data, arrivals)),
+    [known, isNew, file.data, newest.data, arrivals],
+  );
+  const at = catalog?.videos.findIndex((video) => video.id === id) ?? -1;
+  const failed = known || !isNew ? file : newest;
   return (
     <>
       <BackLink href={hubHref('', { scholar: null, type: null })}>{t('backToHub')}</BackLink>
       <div className="mt-5">
-        {file.failed ? (
-          <LoadFailed retry={file.retry} />
-        ) : !file.data ? (
+        {failed.failed ? (
+          <LoadFailed retry={failed.retry} />
+        ) : !catalog || (at < 0 && live === 'asking') ? (
           <Waiting />
+        ) : at < 0 && live === 'failed' ? (
+          // It may be a new one: only the answer would say.
+          <LoadFailed retry={askLive} />
         ) : at < 0 ? (
           <Notice kind="empty">{t('notFound')}</Notice>
         ) : (
-          <VideoPage catalog={file.data} at={at} listId={params.get('list')} shown={shown} />
+          <VideoPage catalog={catalog} at={at} listId={params.get('list')} shown={shown} />
         )}
       </div>
     </>

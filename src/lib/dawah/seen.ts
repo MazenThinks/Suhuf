@@ -91,14 +91,22 @@ export function useSeenBefore(latest: string): string | null {
   return before === undefined ? seen : before;
 }
 
-/** The newest arrival known: the page's own, or a later one found while the page stays open. */
-let newest = '';
-/** The videos that came with it. */
+/** What came since the page was made, and the newest of its arrivals. */
 let arrivals: readonly Arrival[] = [];
+let newest = '';
+/** Found by `look` below, or by the live videos' Worker (live.ts). */
+export function arrive(videos: readonly Arrival[]) {
+  const now = new Set(videos.map((video) => video.id));
+  arrivals = [...videos, ...arrivals.filter((video) => !now.has(video.id))];
+  for (const { added } of videos) if (added > newest) newest = added;
+  for (const listener of listeners) listener();
+}
+
 let asked = Date.now();
 const HOUR = 3_600_000;
 
-async function look() {
+/** `known`: the newest arrival when the page was made. */
+async function look(known: string) {
   if (document.visibilityState !== 'visible' || Date.now() - asked < HOUR) return;
   if (current().seen === null) return;
   asked = Date.now();
@@ -106,8 +114,7 @@ async function look() {
     const response = await fetch('/data/dawah/updates.json', { cache: 'no-cache' });
     if (!response.ok) return;
     const { latest, videos } = (await response.json()) as DawahUpdates;
-    if (latest > newest) [newest, arrivals] = [latest, videos];
-    for (const listener of listeners) listener();
+    if (latest > known && latest > newest) arrive(videos.filter(({ added }) => added > known));
   } catch {
     // Offline, most likely: the next look is an hour away.
   }
@@ -115,8 +122,8 @@ async function look() {
 
 const NONE: readonly Arrival[] = [];
 /**
- * What came since the page was made, once a tab left open has looked again (`look`, which the mark
- * in the header sets going on every page).
+ * What came since the page was made: from the live videos, or once a tab left open has looked again
+ * (`look`, which the mark in the header sets going on every page).
  */
 export const useArrivals = () =>
   useSyncExternalStore(
@@ -142,8 +149,9 @@ export function useSomethingNew(latest: string): boolean {
   );
   const { seen, mark } = useDawahChoices();
   useEffect(() => {
-    document.addEventListener('visibilitychange', look);
-    return () => document.removeEventListener('visibilitychange', look);
-  }, []);
+    const back = () => look(latest);
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [latest]);
   return mark && seen !== null && known > seen;
 }

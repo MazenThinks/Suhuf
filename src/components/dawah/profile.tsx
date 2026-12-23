@@ -10,9 +10,12 @@ import { Notice } from '@/components/ui/notice';
 import { SearchField } from '@/components/ui/search-field';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import type { Locale } from '@/i18n/routing';
+import { profileWith, withArrivals } from '@/lib/dawah/arrivals';
 import type { ProfileFront } from '@/lib/dawah/data';
+import { useNewArrivals } from '@/lib/dawah/live';
 import { lengthAt, rememberLength, useScholarFile } from '@/lib/dawah/load';
 import {
+  type Arrival,
   isShort,
   LIST_KINDS,
   listEntry,
@@ -32,7 +35,7 @@ import { FollowButton } from './follow-button';
 import { OutLink } from './links';
 import { ListCards } from './list-card';
 import { LoadFailed } from './load-failed';
-import { VideoRow } from './video-row';
+import { Day, VideoRow } from './video-row';
 
 /** Where their videos come from: each channel on YouTube, and to follow by itself if there are more. */
 function Channels({ front }: { front: ProfileFront }) {
@@ -70,7 +73,32 @@ function Channels({ front }: { front: ProfileFront }) {
   );
 }
 
-function Shelf({ front, params }: { front: ProfileFront; params: URLSearchParams | null }) {
+/** How much there is of theirs, and the day of the latest: beside their name. */
+export function ProfileFacts({ front: built }: { front: ProfileFront }) {
+  const t = useTranslations('Dawah');
+  const locale = useLocale() as Locale;
+  const { taken } = useNewArrivals();
+  const { total, listTotal, latest } = profileWith(built, taken);
+  return (
+    <p className="dotted-list mt-0.5 flex flex-wrap text-ink-muted">
+      <span>{t('videosCount', { count: total, formatted: formatNumber(total, locale) })}</span>
+      {listTotal > 0 && (
+        <span>
+          {t('listsCount', { count: listTotal, formatted: formatNumber(listTotal, locale) })}
+        </span>
+      )}
+      {latest && <span>{t.rich('lastVideo', { date: () => <Day day={latest} /> })}</span>}
+    </p>
+  );
+}
+
+type ShelfProps = {
+  front: ProfileFront;
+  /** What came since the page was built. */
+  taken: readonly Arrival[];
+};
+
+function Shelf({ front, taken, params }: ShelfProps & { params: URLSearchParams | null }) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
   const write = useMemo(
@@ -100,7 +128,7 @@ function Shelf({ front, params }: { front: ProfileFront; params: URLSearchParams
     front.id,
     touched || !plain || inPage.length < Math.min(total, shown),
   );
-  const catalog = file.data;
+  const catalog = useMemo(() => file.data && withArrivals(file.data, taken), [file.data, taken]);
   const found = useMemo(() => {
     if (!catalog) return null;
     const result = searchDawah(catalog, asked, { scholar: front.id, type: kind });
@@ -243,8 +271,8 @@ function Shelf({ front, params }: { front: ProfileFront; params: URLSearchParams
   );
 }
 
-function ShelfAtAddress({ front }: { front: ProfileFront }) {
-  return <Shelf front={front} params={useSearchParams()} />;
+function ShelfAtAddress(props: ShelfProps) {
+  return <Shelf {...props} params={useSearchParams()} />;
 }
 
 /**
@@ -252,11 +280,13 @@ function ShelfAtAddress({ front }: { front: ProfileFront }) {
  * and shows they are in, each in a tab; searched, narrowed to a channel and turned around, all of it
  * in the address. The page holds the latest; the rest comes from the scholar's own file.
  */
-export function Profile({ front }: { front: ProfileFront }) {
+export function Profile({ front: built }: { front: ProfileFront }) {
+  const { taken } = useNewArrivals();
+  const front = useMemo(() => profileWith(built, taken), [built, taken]);
   return (
     <div className="mt-8 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,42.5rem)_19rem] lg:justify-between">
-      <Suspense fallback={<Shelf front={front} params={null} />}>
-        <ShelfAtAddress front={front} />
+      <Suspense fallback={<Shelf front={front} taken={taken} params={null} />}>
+        <ShelfAtAddress front={front} taken={taken} />
       </Suspense>
       <Channels front={front} />
     </div>

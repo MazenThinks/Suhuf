@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { withArrivals } from '@/lib/dawah/arrivals';
+import { frontWith, profileWith, rowsWith, withArrivals } from '@/lib/dawah/arrivals';
 import {
   type DawahContent,
   frontOf,
   getDawah,
   homeOf,
+  liveOf,
   problemsIn,
   profileOf,
   readContent,
@@ -128,7 +129,8 @@ const content: DawahContent = {
     source('z', [['z1', '07-01']]),
   ],
 };
-const library = resolveDawah(content);
+// Whatever content/site.json says now: these are the rules without the live videos.
+const library = resolveDawah(content, false);
 const of = (name: string) => library.videos.find((v) => v.id === video(name));
 const list = (id: string) => library.lists.find((l) => l.id === id);
 const inList = (id: string) => list(id)?.videos.map((at) => library.videos[at]?.id);
@@ -542,6 +544,138 @@ describe('what came after the pages were made', () => {
     expect(withArrivals(library, [arrival('z2', 'z', '2026-12-21')])).toBe(library);
     const twice = [arrival('new', 'c', '2026-12-21'), arrival('new', 'c', '2026-12-21')];
     expect(withArrivals(library, twice).videos).toHaveLength(library.videos.length + 1);
+  });
+
+  it('is named whole on the hub, whoever its newest few are of', () => {
+    const piece = withArrivals(newestPiece(library, 1), [
+      arrival('new', 'c', '2026-12-21'),
+      arrival('ep', 's', '2026-12-21'),
+    ]);
+    expect(piece.scholars).toEqual(library.scholars);
+    expect(videoEntry(piece, listsByVideo(piece), 1)[0]?.list?.id).toBe('shared-show');
+  });
+
+  it('counts in the numbers and days the hub shows', () => {
+    const front = frontOf(library);
+    const now = frontWith(front, [
+      arrival('new', 'c', '2026-12-21'),
+      arrival('ep', 's', '2026-12-22'),
+      arrival('z2', 'z', '2026-12-23'),
+    ]);
+    const numbers = (f: typeof front) =>
+      Object.fromEntries(f.sources.map((s) => [s.follow.join(), [s.videos, s.latest]]));
+    const [a, b] = [numbers(front), numbers(now)];
+    expect(b.first).toEqual([Number(a.first?.[0]) + 1, '2026-12-22']);
+    expect(b.second).toEqual([Number(a.second?.[0]) + 2, '2026-12-22']);
+    expect(b[channel('s')]).toEqual([Number(a[channel('s')]?.[0]) + 1, '2026-12-22']);
+    const show = (f: typeof front) =>
+      f.lists.flatMap((group) => group.first).find((list) => list.id === 'shared-show');
+    expect(show(now)).toEqual({
+      ...show(front),
+      count: (show(front)?.count ?? 0) + 1,
+      last: '2026-12-22',
+    });
+    // How much the site's own files have: what the feed loads goes by it.
+    expect(now.total).toBe(front.total);
+    expect(frontWith(front, [])).toBe(front);
+  });
+
+  it("joins a scholar's page: rows, tabs, channels and the day of the last", () => {
+    const front = profileOf(library, 'second');
+    if (!front) throw new Error('no such scholar');
+    const count = (f: typeof front, tab: string) => f.tabs.find((t) => t.tab === tab)?.count ?? 0;
+    const now = profileWith(front, [
+      arrival('new', 'c', '2026-12-21'),
+      { ...arrival('brief', 'c', '2026-12-22'), seconds: 30 },
+      arrival('ep', 's', '2026-12-21'),
+      arrival('a9', 'a', '2026-12-22'),
+    ]);
+    expect(now.videos.slice(0, 2).map((v) => [v.id, v.list?.id])).toEqual([
+      [video('new'), undefined],
+      [video('ep'), 'shared-show'],
+    ]);
+    expect(now.videos).toHaveLength(front.videos.length + 2);
+    expect(count(now, 'videos')).toBe(count(front, 'videos') + 2);
+    expect(count(now, 'short')).toBe(count(front, 'short') + 1);
+    expect(now.total).toBe(front.total + 3);
+    expect(now.latest).toBe('2026-12-22');
+    expect(now.channels.find((c) => c.id === channel('c'))?.videos).toBe(
+      (front.channels.find((c) => c.id === channel('c'))?.videos ?? 0) + 2,
+    );
+    expect(profileWith(front, [arrival('a9', 'a', '2026-12-22')])).toBe(front);
+  });
+
+  it('takes its place among the rows at home', () => {
+    const { all, channels, shows } = homeOf(library);
+    const rows = rowsWith(
+      all,
+      [arrival('new', 'c', '2026-12-21'), arrival('old', 'c', '2020-01-01')],
+      channels,
+      shows,
+    );
+    expect(rows.map((row) => row.id)).toEqual([
+      video('new'),
+      ...all.map((row) => row.id),
+      video('old'),
+    ]);
+  });
+});
+
+describe('the live videos', () => {
+  const url = 'https://suhuf-live.someone.workers.dev';
+
+  it('are asked for only where the owner has put their address', () => {
+    expect(liveOf(content, null)).toBeNull();
+    expect(liveOf(content, url)?.url).toBe(url);
+    expect(liveOf(content, 'http://localhost:8787')?.url).toBe('http://localhost:8787');
+    for (const wrong of [
+      `${url}/`,
+      'suhuf-live.someone.workers.dev',
+      'http://a.example',
+      '',
+      `${url}/x`,
+    ])
+      expect(() => liveOf(content, wrong), wrong).toThrow('content/site.json: "live"');
+  });
+
+  it('from the day the library goes to, without what it has or the owner hides', () => {
+    const read = (letter: string, checked: string, videos: [string, string, object?][]) => ({
+      ...source(letter, videos),
+      checked,
+    });
+    const asked = liveOf(
+      {
+        ...content,
+        videos: { [video('bad')]: { hidden: true }, [video('b1')]: { kind: 'podcast' } },
+        catalogs: [
+          read('a', '2026-12-20', [
+            ['a1', '12-19'],
+            ['a2', '12-05'],
+            ['a3', '11-01'],
+            ['a4', '01-01', { published: null }],
+          ]),
+          read('b', '2026-12-10', [['b1', '12-03']]),
+        ],
+      },
+      url,
+    );
+    expect(asked?.since).toBe('2026-12-10');
+    // Some days before it too: the Worker may have found one late.
+    expect(asked?.skip).toEqual(ids(['a1', 'a2', 'a4', 'b1', 'bad']));
+    // No further back than the Worker goes.
+    const old = liveOf(
+      { ...content, catalogs: [read('a', '2026-12-20', []), read('b', '2026-01-10', [])] },
+      url,
+    );
+    expect(old?.since).toBe('2026-10-21');
+  });
+
+  it('call nothing new a second time once the catalogs have it', () => {
+    // s2 was published on one day and came to a catalog later.
+    const added = (live: boolean) =>
+      resolveDawah(content, live).videos.find((v) => v.id === video('s2'));
+    expect(added(false)?.added).toBe('2026-12-20T08:00:00Z');
+    expect(added(true)?.added).toBe(`${added(true)?.published}T09:00:00Z`);
   });
 });
 

@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { requireLocale } from '@/i18n/locale';
 import type { Locale } from '@/i18n/routing';
 import { type Credit, credits } from '@/lib/credits';
+import { liveOf } from '@/lib/dawah/data';
 import { translationLanguages, translations } from '@/lib/translations';
 
 type Params = Promise<{ locale: string }>;
@@ -119,6 +120,7 @@ export default async function AboutPage({ params }: { params: Params }) {
           {t('privacyTitle')}
         </h2>
         <p className="mt-2 text-ink-muted">{t('privacy')}</p>
+        {liveOf() && <p className="mt-3 text-ink-muted">{t('privacyLive')}</p>}
       </section>
     </main>
   );

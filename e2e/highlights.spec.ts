@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
@@ -12,6 +12,7 @@ import {
   surahTitle,
 } from './helpers';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /*
  * The menu for Ayahs selected in the text (the owner's twenty-first pass): highlight colours, kept

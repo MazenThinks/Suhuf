@@ -21,6 +21,8 @@ export function useAddressSearch<Filters>(
   );
   const [query, setQuery] = useState(asked);
 
+  // The filters as the address has them this moment: a choice made just now may not be drawn yet.
+  const current = () => read(new URLSearchParams(window.location.search)).filters;
   const written = useRef(asked);
   const go = (nextQuery: string, next: Filters) => {
     written.current = nextQuery.trim();
@@ -28,13 +30,13 @@ export function useAddressSearch<Filters>(
     window.history.replaceState(null, '', search ? `?${search}` : window.location.pathname);
   };
   // Typing reaches the address after a pause; an address that changed by itself reaches the field.
-  const latest = useRef(go);
-  latest.current = go;
+  const latest = useRef((_typed: string) => {});
+  latest.current = (typed) => go(typed, current());
   useEffect(() => {
     if (query.trim() === asked) return;
-    const timer = setTimeout(() => latest.current(query, filters), 250);
+    const timer = setTimeout(() => latest.current(query), 250);
     return () => clearTimeout(timer);
-  }, [query, asked, filters]);
+  }, [query, asked]);
   useEffect(() => {
     if (asked === written.current) return;
     written.current = asked;
@@ -47,7 +49,7 @@ export function useAddressSearch<Filters>(
     setQuery,
     asked,
     filters,
-    set: (change: Partial<Filters>) => go(query, { ...filters, ...change }),
+    set: (change: Partial<Filters>) => go(query, { ...current(), ...change }),
     clear: (none: Filters) => {
       setQuery('');
       go('', none);

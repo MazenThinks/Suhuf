@@ -1,12 +1,12 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { NextIntlClientProvider } from 'next-intl';
+import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { HomeLatest } from '@/components/dawah/home-latest';
-import { VideoRow } from '@/components/dawah/video-row';
 import { ContinueListening } from '@/components/library/continue-listening';
 import { FeaturedReciters } from '@/components/reciters/featured-reciters';
 import { requireLocale } from '@/i18n/locale';
 import { Link } from '@/i18n/navigation';
-import { getDawah, homeOf } from '@/lib/dawah/data';
-import type { VideoEntry } from '@/lib/dawah/model';
+import { getDawah, homeOf, liveOf } from '@/lib/dawah/data';
+import { LiveVideos } from '@/lib/dawah/live';
 import { getFeaturedReciters, summarize } from '@/lib/reciter-library';
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
@@ -14,15 +14,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   setRequestLocale(locale);
   const t = await getTranslations('Home');
   const tLibrary = await getTranslations('Library');
-  const { scholars } = getDawah();
   const latest = homeOf(getDawah());
-  const rows = (videos: VideoEntry[]) => (
-    <ul className="mt-3 border-t border-rule">
-      {videos.map((video) => (
-        <VideoRow key={video.id} video={video} scholars={scholars} />
-      ))}
-    </ul>
-  );
+  // The words of a row alone: the section's own pages carry the rest.
+  const { kinds, new: isNew, duration, inList } = (await getMessages()).Dawah;
 
   return (
     <main id="main" className="mx-auto max-w-content px-4 py-12 sm:px-6 md:py-16">
@@ -70,7 +64,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
               {t('allDawah')}
             </Link>
           </div>
-          <HomeLatest all={rows(latest.all)} noShorts={rows(latest.noShorts)} />
+          <LiveVideos live={liveOf()} />
+          <NextIntlClientProvider messages={{ Dawah: { kinds, new: isNew, duration, inList } }}>
+            <HomeLatest latest={latest} />
+          </NextIntlClientProvider>
         </section>
       )}
 

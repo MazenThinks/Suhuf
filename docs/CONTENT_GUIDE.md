@@ -12,6 +12,8 @@ For the owner. Everything here is done by editing files in `content/dawah/` (on 
 
 What you choose is *who* is on Suhuf: every video in the export of a channel you list appears. To leave one out, hide it in `videos.json`.
 
+Once the live videos are on ([how](LIVE_UPDATES_PLAN.md#2-setting-it-up)), a new upload of a channel you list also appears **by itself, within about half an hour**. To take one out at once, see [One video](#one-video).
+
 ## Bring in a channel's videos
 
 The channels' videos, playlists and lengths come from files you make on your computer and drop into `YouTubeChannelsJSONs/`. The site and its build never ask YouTube for anything. Between two exports, a light check on your computer finds the new videos ([New videos](#new-videos), below).
@@ -80,7 +82,7 @@ In `scholars.json`, one entry:
 - A channel of several speakers that isn't a podcast (إنه القرآن) goes here too, under the channel's name.
 - `bio`: your own words, or `null` (nothing is shown). Never machine-written.
 
-Then drop the channel's export in and run `pnpm content:dawah` (above).
+Then drop the channel's export in and run `pnpm content:dawah` (above). If the live videos are on, run `pnpm live:deploy` as well, here and after a new show with a channel of its own: the service at Cloudflare carries its own copy of the list of channels.
 
 ## Add a show, or a host to one
 
@@ -140,7 +142,17 @@ Visitors can hide Shorts from the feed. Suhuf decides what is one, in this order
 
 In `videos.json`, by its id (after `v=` in its address): `{ "hidden": true }`, `{ "scholars": ["guest-id"] }`, `{ "kind": "podcast" }` or `{ "title": { "en": "…" } }`.
 
+**Out at once,** if it came by itself (the live videos). With its link from YouTube or from Suhuf, signed in to Cloudflare (`pnpm exec wrangler login`):
+
+```bash
+pnpm live:hide "https://www.youtube.com/watch?v=XXXXXXXXXXX"
+```
+
+It is gone within a minute or two, and `pnpm live:show` with the same link brings it back. The command also prints the line for `videos.json`: add it, commit and push, or the video returns with the library. The other way round, a video hidden in `videos.json` is left out of the live ones too, from the next build on.
+
 ## New videos
+
+**With the live videos on,** they show by themselves, and the check below is for bringing them into the library: into playlists and series, the feeds for feed readers, and for good. Do it **about once a month, and commit**: a live video is kept 60 days, then only the library has it. With them off, this check or an export is the only way.
 
 One small question a channel, "what is your newest?", and nothing more of it:
 
@@ -148,7 +160,7 @@ One small question a channel, "what is your newest?", and nothing more of it:
 pnpm content:dawah-check
 ```
 
-It names each new video with its link, writes it into `content/dawah/catalog/`, and leaves the rest as it was: lengths, playlists, your tags. Look through the change, commit `content/dawah/catalog/` and push: until then nobody sees it. It takes under a minute for the nine channels.
+It names each new video with its link, writes it into `content/dawah/catalog/`, and leaves the rest as it was: lengths, playlists, your tags. Look through the change, commit `content/dawah/catalog/` and push: until then the library doesn't have it. It takes under a minute for the nine channels.
 
 - `--dry-run` only says what is new.
 - `--every 2h` goes on looking every two hours until you press Ctrl+C or close the window (`1h` to `24h`).
@@ -182,7 +194,7 @@ It names each new video with its link, writes it into `content/dawah/catalog/`, 
 
 **With the exports.** The two can run in any order. An export in the folder is brought in again by every build; what a later look found stays all the same.
 
-Suhuf has no server, so it can't send anyone a notification. Visitors can follow scholars and channels (kept on their device) and get a mark on "Dawah" in the menu, a feed for a feed reader (`/feeds/dawah.xml`, and one for each scholar), and YouTube's own bell; the page says that videos are added by hand. "New" is what came with a look or an export and was published since a week before the reading before it; a channel's older videos, found late, aren't marked.
+Suhuf sends no notifications: that would need a server that keeps each visitor's address (planned, not approved: `LIVE_UPDATES_PLAN.md`). Visitors can follow scholars and channels (kept on their device) and get a mark on "Dawah" in the menu, a feed for a feed reader (`/feeds/dawah.xml`, and one for each scholar), and YouTube's own bell; the page says how new videos come. "New" is what came with a look or an export and was published since a week before the reading before it; a channel's older videos, found late, aren't marked.
 
 ## Without an export
 
@@ -201,3 +213,7 @@ The key is free: in the [Google Cloud console](https://console.cloud.google.com/
 ## The site's address
 
 Once Suhuf has its address, put it in `content/site.json` (`"url": "https://…"`, no slash at the end): the feeds then link to Suhuf's pages. Until then they link to YouTube.
+
+The test site is at https://suhuff.vercel.app ([DEPLOYMENT.md](DEPLOYMENT.md)). `"url"` stays `null` until the address is the final one: feed readers keep the links they were given.
+
+`"live"` in the same file is the address of the live videos' service: `null` turns them off.

@@ -1,6 +1,6 @@
 # Suhuf (صُحُف)
 
-A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. Arabic first, English complete. A static site with no backend; see [docs/](docs/) for the specification, architecture, design system, roadmap and [putting it online](docs/DEPLOYMENT.md), and [CLAUDE.md](CLAUDE.md) for the project's rules.
+A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. Arabic first, English complete. A static site, now at https://suhuff.vercel.app for testing, that needs no backend: one small optional service beside it (`worker/`) brings new Dawah videos in between builds. See [docs/](docs/) for the specification, architecture, design system, roadmap and [putting it online](docs/DEPLOYMENT.md), and [CLAUDE.md](CLAUDE.md) for the project's rules.
 
 ## Requirements
 
@@ -30,6 +30,9 @@ A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. 
 | `pnpm content:dawah` | Bring the channel exports in `YouTubeChannelsJSONs/` (made with `youtube_channel_to_json.py`, not committed) into `content/dawah/catalog/`, which is. `pnpm build` starts with it too ([docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md)) |
 | `pnpm content:dawah-check` | Look for new videos: each channel's newest alone, written into `content/dawah/catalog/` to be read and committed. `--dry-run` writes nothing, `--every 2h` goes on looking; a scheduler can run it every hour or two. Uses `YOUTUBE_API_KEY` if it is set |
 | `pnpm content:dawah-feeds` | The way without an export: read the channels from YouTube, with `YOUTUBE_API_KEY` set everything they have, without it the latest 15 videos of each. Behind a proxy, set `NODE_USE_ENV_PROXY=1` |
+| `pnpm live:deploy` | Put the live videos' Worker online at Cloudflare, or bring it up to date: after a change in `worker/` or a new channel. First: `pnpm exec wrangler login`. All steps: [docs/LIVE_UPDATES_PLAN.md](docs/LIVE_UPDATES_PLAN.md#2-setting-it-up) |
+| `pnpm live:key` | Give the Worker its YouTube API key: typed when asked, kept by Cloudflare, never in a file |
+| `pnpm live:hide LINK`, `pnpm live:show LINK` | Take one video out of the live ones at once, or bring it back |
 
 ## Layout
 
@@ -41,4 +44,5 @@ A free, non-commercial platform for Quran recitations, Hadith and Dawah videos. 
 - `src/messages/`: UI text, one file per language with the same keys
 - `src/fonts/`: self-hosted fonts and their licenses (SIL Open Font License)
 - `content/`: Quran text (generated from `content/raw/`, never edited by hand), Surah metadata, credits, the Hadiths (`hadith/`, a snapshot of HadeethEnc.com, never edited by hand), the reciters, and the Dawah section (`dawah/`: the scholars, shows and playlists by hand, `catalog/` by `pnpm content:dawah`)
+- `worker/`: the live videos' Cloudflare Worker, its settings and its database's tables ([docs/LIVE_UPDATES_PLAN.md](docs/LIVE_UPDATES_PLAN.md))
 - `YouTubeChannelsJSONs/`: where the owner drops the Dawah channels' exports; its files stay out of Git

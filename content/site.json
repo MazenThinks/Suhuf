@@ -1,4 +1,5 @@
 {
-  "$comment": "The site's public address, without a slash at the end, once it has one: the Dawah feeds then link to Suhuf's own pages. While it is null they link to YouTube.",
-  "url": null
+  "$comment": "The site's public address, without a slash at the end, once it has one: the Dawah feeds then link to Suhuf's own pages. While it is null they link to YouTube. \"live\" is the address of the Worker of the live videos (docs/LIVE_UPDATES_PLAN.md), without a slash either: with it, new videos appear on the Dawah pages and at home by themselves; null, and nothing is asked.",
+  "url": null,
+  "live": null
 }

@@ -1,5 +1,7 @@
-# Install scripts that pnpm may run. Both packages below ship prebuilt
+# Install scripts that pnpm may run. The packages below ship prebuilt
 # binaries as optional dependencies, so their scripts are not needed.
 allowBuilds:
   "@parcel/watcher": false
   "@swc/core": false
+  esbuild: false
+  workerd: false

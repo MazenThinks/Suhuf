@@ -1,8 +1,17 @@
 # Deployment
 
+**Where Suhuf is now (2026-12-22): https://suhuff.vercel.app**, the owner's test site on Vercel (two f's). Every push to `main` updates it. It is the current preview, not the launch: that address may change, and the questions before launch are still open (roadmap, Phase 11).
+
+| What | Where | Set up with |
+|---|---|---|
+| The site, static files only | Vercel, from `main` | This page |
+| The live videos: a small Worker and its database, beside the site | Cloudflare, once the owner puts them there | [LIVE_UPDATES_PLAN.md, section 2](LIVE_UPDATES_PLAN.md#2-setting-it-up) |
+
+**If the site gets another address:** add it to `SITES` in `worker/wrangler.jsonc` and run `pnpm live:deploy`; otherwise browsers refuse the live videos there, and it shows only what it was built with. That is also the case at Vercel's own long preview addresses.
+
 ## A test site on Vercel
 
-*The owner's choice, 2026-12-22: put the project online over HTTPS and try it on a real phone, before anything else is built. Cloudflare Pages stays the plan for the launch (architecture §2, §12) until the owner says otherwise.*
+*The owner's choice, 2026-12-22: put the project online over HTTPS and try it on a real phone, before anything else is built. Done the same day. Cloudflare Pages stays the plan for the launch (architecture §2, §12) until the owner says otherwise.*
 
 ### Is the project ready?
 
@@ -53,6 +62,7 @@ The first run asks a few questions, more or less these: say yes to setting up, c
 - **Leave Web Analytics and Speed Insights off.** They are Vercel's visitor measuring; Suhuf has none.
 - **The address is public,** and search engines may find it. The questions open before launch (roadmap, Phase 11) are still open, the reciters' photos among them.
 - **What the phone keeps** (My Library, follows, settings) belongs to that address and doesn't move to another. My Library's backup file does.
+- **Vercel builds the site alone.** `wrangler`, the tool for the Worker, is installed with the other development tools and not used there; the Worker is put online from your computer.
 - **If a build fails,** the last lines of its log say why: keep them.
 - **To take it down:** the project's *Settings*, at the bottom, *Delete Project*.
 
@@ -107,5 +117,6 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 - [ ] **Follow** a scholar, close the browser, open Dawah again: it opens on *Following*.
 - [ ] **Show Shorts** off: they leave the feed and the home page, also after a reload.
 - [ ] A scholar's page: the tabs, the search, oldest first.
+- [ ] Once the live videos are on: a video uploaded since the last build is in the feed within about half an hour, opens and plays.
 
 The full list for launch, computers included, is in the roadmap, Phase 11.

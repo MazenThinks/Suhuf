@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import { hydrated, message, savePreferences } from './helpers';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /*
  * Sharing Ayahs as text, a picture or a video (the owner's twenty-first pass). What a card draws is

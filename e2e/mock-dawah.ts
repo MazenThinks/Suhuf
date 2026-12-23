@@ -1,6 +1,9 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { type DawahContent, resolveDawah, type SourceCatalog } from '../src/lib/dawah/data';
 import {
+  type Arrival,
+  type DawahUpdates,
+  type Live,
   listPiece,
   newestPiece,
   packCatalog,
@@ -140,3 +143,49 @@ export async function mockYoutube(context: BrowserContext): Promise<string[]> {
 
 /** The player's page inside the frame. */
 export const player = (page: Page) => page.frameLocator('iframe');
+
+export const LIVE = 'https://suhuf-live.test';
+/**
+ * The live videos switched on, whatever content/site.json says, with a Worker of our own that has
+ * these videos (`answer` may change them, or fail, later on). Returns what it was asked.
+ */
+export async function mockLive(
+  context: BrowserContext,
+  answer: () => Arrival[] | 'away',
+  { since = '2026-12-01', skip = [] as string[] } = {},
+): Promise<string[]> {
+  const live = JSON.stringify({ url: LIVE, since, skip } satisfies Live);
+  const inScript = JSON.stringify(live).slice(1, -1);
+  await context.route(
+    /^http:\/\/localhost:\d+\/(ar|en)\/(dawah\/[^?]*)?(\?.*)?$/,
+    async (route) => {
+      try {
+        const response = await route.fetch();
+        const body = (await response.text())
+          .replace(/"live":(null|\{"url[^}]*\})/g, () => `"live":${live}`)
+          .replace(/\\"live\\":(null|\{\\"url[^}]*\})/g, () => `\\"live\\":${inScript}`);
+        await route.fulfill({ response, body });
+      } catch {
+        // The test ended while a page was fetched ahead.
+      }
+    },
+  );
+  const asked: string[] = [];
+  await context.route(`${LIVE}/**`, (route) => {
+    asked.push(route.request().url().slice(LIVE.length));
+    const videos = answer();
+    if (videos === 'away') return route.fulfill({ status: 503 });
+    const latest =
+      videos
+        .map((video) => video.added)
+        .sort()
+        .at(-1) ?? '';
+    return route.fulfill({
+      json: { latest, videos } satisfies DawahUpdates,
+      headers: {
+        'access-control-allow-origin': new URL(route.request().headers().origin ?? LIVE).origin,
+      },
+    });
+  });
+  return asked;
+}

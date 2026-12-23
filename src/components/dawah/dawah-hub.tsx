@@ -19,7 +19,9 @@ import { SearchField } from '@/components/ui/search-field';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
+import { frontWith, withArrivals } from '@/lib/dawah/arrivals';
 import type { DawahFront } from '@/lib/dawah/data';
+import { useNewArrivals } from '@/lib/dawah/live';
 import { lengthAt, rememberLength, useDawahCatalog } from '@/lib/dawah/load';
 import {
   type DawahCatalog,
@@ -175,7 +177,13 @@ function Found({
   );
 }
 
-function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | null }) {
+type HubProps = {
+  front: DawahFront;
+  /** The live videos are on: new ones come by themselves. */
+  live: boolean;
+};
+
+function Hub({ front, live, params }: HubProps & { params: URLSearchParams | null }) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
   const input = useRef<HTMLInputElement>(null);
@@ -185,9 +193,15 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
   const active = asked !== '' || filters.scholar !== null || filters.type !== null;
   const [touched, setTouched] = useState(false);
   const catalog = useDawahCatalog(active || touched);
+  const { taken } = useNewArrivals();
+  const library = useMemo(
+    () => catalog.data && withArrivals(catalog.data, taken),
+    [catalog.data, taken],
+  );
+  const now = useMemo(() => frontWith(front, taken), [front, taken]);
   const found = useMemo(
-    () => (active && catalog.data ? searchDawah(catalog.data, asked, filters) : null),
-    [active, catalog.data, asked, filters],
+    () => (active && library ? searchDawah(library, asked, filters) : null),
+    [active, library, asked, filters],
   );
   const clear = () => {
     search.clear(NO_FILTERS);
@@ -232,7 +246,7 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
       ) : !active ? (
         <>
           <Feed front={front} />
-          <Collections front={front} />
+          <Collections front={now} />
         </>
       ) : (
         <div className={column}>
@@ -243,7 +257,7 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
                 any={t('anyScholar')}
                 value={filters.scholar}
                 onChange={(scholar) => search.set({ scholar })}
-                options={front.scholars.map((s) => ({
+                options={now.scholars.map((s) => ({
                   value: s.id,
                   label: t('option', {
                     name: s.name[locale],
@@ -273,7 +287,7 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
           </p>
           {catalog.failed ? (
             <LoadFailed retry={catalog.retry} />
-          ) : !found || !catalog.data ? (
+          ) : !found || !library ? (
             <SkeletonLines label={t('searching')} />
           ) : total === 0 ? (
             <Notice
@@ -287,7 +301,7 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
               {t('empty')}
             </Notice>
           ) : (
-            <Found key={address} catalog={catalog.data} found={found} address={address} />
+            <Found key={address} catalog={library} found={found} address={address} />
           )}
         </div>
       )}
@@ -299,14 +313,15 @@ function Hub({ front, params }: { front: DawahFront; params: URLSearchParams | n
           checked={front.checked}
           each
           partial={front.partial}
+          live={live}
         />
       </div>
     </>
   );
 }
 
-function HubAtAddress({ front }: { front: DawahFront }) {
-  return <Hub front={front} params={useSearchParams()} />;
+function HubAtAddress(props: HubProps) {
+  return <Hub {...props} params={useSearchParams()} />;
 }
 
 /**
@@ -314,10 +329,10 @@ function HubAtAddress({ front }: { front: DawahFront }) {
  * to follow, and the playlists. The page itself holds what is seen first; the whole library loads
  * when it is first needed.
  */
-export function DawahHub({ front }: { front: DawahFront }) {
+export function DawahHub(props: HubProps) {
   return (
-    <Suspense fallback={<Hub front={front} params={null} />}>
-      <HubAtAddress front={front} />
+    <Suspense fallback={<Hub {...props} params={null} />}>
+      <HubAtAddress {...props} />
     </Suspense>
   );
 }

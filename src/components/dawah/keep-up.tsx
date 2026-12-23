@@ -30,8 +30,8 @@ function ChannelLinks({ channels }: { channels: readonly Channel[] }) {
 }
 
 /**
- * How to hear of new videos, honestly: Suhuf has no server to send anything from. A mark in its own
- * menu, a feed for a feed reader, and YouTube's bell.
+ * How to hear of new videos, honestly: Suhuf sends nothing by itself. A mark in its own menu, a feed
+ * for a feed reader, and YouTube's bell.
  */
 export function KeepUp({
   feed,
@@ -39,6 +39,7 @@ export function KeepUp({
   checked,
   each = false,
   partial = false,
+  live = false,
 }: {
   feed: string;
   /** Whose bells to turn on, where the page doesn't link to them already. */
@@ -49,6 +50,8 @@ export function KeepUp({
   each?: boolean;
   /** Not all of the channels' videos are here. */
   partial?: boolean;
+  /** New videos come by themselves: the days the library was read say nothing of them. */
+  live?: boolean;
 }) {
   const t = useTranslations('Dawah');
   const id = useId();
@@ -70,7 +73,7 @@ export function KeepUp({
       <h2 id={id} className="text-lg font-semibold">
         {t('updatesTitle')}
       </h2>
-      <p className="mt-1 text-ink-muted">{t('updatesBody')}</p>
+      <p className="mt-1 text-ink-muted">{t(live ? 'updatesBodyLive' : 'updatesBody')}</p>
       <ul className="mt-4 space-y-5">
         <li>
           <Switch checked={mark} onChange={(on) => choose({ mark: on })} className="text-start">
@@ -81,7 +84,7 @@ export function KeepUp({
         <li className="flex gap-3">
           <Rss aria-hidden="true" strokeWidth={1.5} className={icon} />
           <div className="min-w-0">
-            <p>{t('updatesFeed')}</p>
+            <p>{t(live ? 'updatesFeedLive' : 'updatesFeed')}</p>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 pointer-coarse:gap-y-5">
               <a
                 href={feed}
@@ -108,9 +111,10 @@ export function KeepUp({
           </div>
         </li>
       </ul>
-      {checked && (
+      {checked && (!live || partial) && (
         <p className="mt-5 border-t border-rule pt-3 text-sm text-ink-muted">
-          {t.rich(each ? 'checkedSince' : 'checked', { date: () => <Day day={checked} /> })}
+          {!live &&
+            t.rich(each ? 'checkedSince' : 'checked', { date: () => <Day day={checked} /> })}
           {partial && ` ${t('partial')}`}
         </p>
       )}

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
@@ -16,6 +16,7 @@ import {
 } from './helpers';
 import { mockLibrary, videoId } from './mock-dawah';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /*
  * The site on phones (the owner's twenty-second pass): a touch screen, from the narrowest phone
@@ -100,7 +101,8 @@ const problemsIn = (page: Page, root = 'body') =>
       measured.set(kind, seen + 1);
       let box = control.getBoundingClientRect();
       if (style.position !== 'fixed' && !control.closest('[data-player-main], [data-ayah-menu]')) {
-        if (box.top < 60 || box.bottom > window.innerHeight - 140) {
+        // Clear of the reader's notch, which ends 68px down, and of the pill.
+        if (box.top < 76 || box.bottom > window.innerHeight - 140) {
           control.scrollIntoView({ block: 'center', behavior: 'instant' });
           await new Promise(requestAnimationFrame);
           box = control.getBoundingClientRect();

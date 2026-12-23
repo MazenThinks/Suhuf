@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
@@ -11,6 +11,7 @@ import {
   reciterPicker,
 } from './helpers';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /*
  * The reciters library (spec §4.3, roadmap Phase 6): the index with search and the featured row,

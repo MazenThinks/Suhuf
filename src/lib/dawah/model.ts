@@ -242,14 +242,14 @@ export const listPiece = (catalog: DawahCatalog, list: DawahList): DawahCatalog 
 /**
  * The newest videos, and of each list the ones among them: enough to name it, not to count it. Being
  * the library's own beginning, any choice out of it is in the right order with nothing left out.
+ * Every scholar and every show with a channel is here, for a video that comes later (`withArrivals`).
  */
 export function newestPiece(catalog: DawahCatalog, count: number): DawahCatalog {
-  const lists = catalog.lists.filter((list) => list.videos.some((at) => at < count));
-  return pieceOf(
-    catalog,
-    catalog.videos.slice(0, count).map((_, at) => at),
-    lists,
+  const lists = catalog.lists.filter(
+    (list) => list.channels.length > 0 || list.videos.some((at) => at < count),
   );
+  const newest = catalog.videos.slice(0, count).map((_, at) => at);
+  return { ...pieceOf(catalog, newest, lists), scholars: catalog.scholars };
 }
 
 /** Everything of a scholar's: their videos, and the lists they are in or host, whole. */
@@ -259,6 +259,8 @@ export function scholarPiece(catalog: DawahCatalog, id: string): DawahCatalog {
   return pieceOf(catalog, [...videos, ...lists.flatMap((list) => list.videos)], lists);
 }
 
+/** Videos on the home page. */
+export const HOME_VIDEOS = 4;
 /** Posts in the feed before "show more", and with each press of it. */
 export const FEED_POSTS = 10;
 /** Videos of a scholar's page, in its HTML and at every "show more". */
@@ -455,3 +457,16 @@ export type DawahUpdates = {
   latest: string;
   videos: Arrival[];
 };
+
+/** What the pages ask the Worker of the live videos with (content/site.json, lib/dawah/live.ts). */
+export type Live = {
+  url: string;
+  /** The day the site's own library goes to: what was added since is asked for. */
+  since: string;
+  /** Those of that time the library has, and those the owner hides. */
+  skip: string[];
+};
+/** How long the Worker keeps a video: by then the site's own library must have it. */
+export const LIVE_DAYS = 60;
+/** Published this long before the last look, a video that turns up is an old one found late. */
+export const LATE_DAYS = 7;

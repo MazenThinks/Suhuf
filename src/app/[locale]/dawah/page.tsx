@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { DawahHub } from '@/components/dawah/dawah-hub';
 import { requireLocale } from '@/i18n/locale';
-import { frontOf, getDawah } from '@/lib/dawah/data';
+import { frontOf, getDawah, liveOf } from '@/lib/dawah/data';
 
 type Params = Promise<{ locale: string }>;
 
@@ -32,7 +32,7 @@ export default async function DawahPage({ params }: { params: Params }) {
           <p className="mt-4 text-ink-muted">{t('noScript')}</p>
         </noscript>
       </div>
-      <DawahHub front={frontOf(getDawah())} />
+      <DawahHub front={frontOf(getDawah())} live={liveOf() !== null} />
     </main>
   );
 }

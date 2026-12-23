@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
+import { expect, test } from './test';
 
 /** E2E_BASE_URL points the tests at a running dev server instead of the static export. */
 const againstDevServer = Boolean(process.env.E2E_BASE_URL);

@@ -5,8 +5,9 @@ node_modules/
 out/
 *.tsbuildinfo
 next-env.d.ts
-# made by Vercel's command-line tool
+# made by Vercel's and Cloudflare's command-line tools
 .vercel/
+.wrangler/
 
 # tests
 test-results/
@@ -17,6 +18,7 @@ coverage/
 .env
 .env.*
 !.env.example
+.dev.vars*
 .claude/settings.local.json
 
 # media is streamed from its sources, never committed

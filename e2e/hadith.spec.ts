@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import { bar, hydrated, message, playSurah } from './helpers';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /*
  * The Hadith section (spec §4.12; the owner's twenty-third pass): search, filters and topics; one

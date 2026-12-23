@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import { chooseMode, modeRadio, openSettings, settingsButton } from './helpers';
+import { expect, test } from './test';
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 

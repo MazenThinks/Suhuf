@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
@@ -12,6 +12,7 @@ import {
   toolbar,
 } from './helpers';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /**
  * The Quran workspace (spec §4.2, design system §5): the Surahs and the text. The column beside the

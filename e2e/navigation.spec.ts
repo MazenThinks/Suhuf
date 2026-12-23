@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import {
@@ -18,6 +18,7 @@ import {
   toolbar,
 } from './helpers';
 import { mockSources } from './mock-sources';
+import { expect, test } from './test';
 
 /**
  * Getting around while reading (design system §4, Navigation; §5, Quran workspace and player bar):

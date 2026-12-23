@@ -1,0 +1,21 @@
+// The Worker of the live videos (docs/LIVE_UPDATES_PLAN.md): the one backend Suhuf has, beside the
+// static site, which works without it. After a change here or in worker/, and after a new channel in
+// content/dawah/scholars.json or shows.json: pnpm live:deploy.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "suhuf-live",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  // No logs: nothing of a visit is kept.
+  "observability": { "enabled": false },
+  // Every half hour, away from the full hour, when everyone's programs run.
+  "triggers": { "crons": ["7,37 * * * *"] },
+  // Found by its name: no id of anyone's account in here.
+  "d1_databases": [{ "binding": "DB", "database_name": "suhuf-live" }],
+  "vars": {
+    // The sites whose pages may read the answer, besides localhost (any port).
+    "SITES": ["https://suhuff.vercel.app"]
+  }
+}

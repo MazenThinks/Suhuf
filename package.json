@@ -28,7 +28,11 @@
     "content:hadith-numbers": "python3 -I scripts/hadith-numbers.py",
     "content:dawah": "node scripts/dawah-import.mjs",
     "content:dawah-check": "node scripts/dawah-check.mjs",
-    "content:dawah-feeds": "node scripts/dawah-refresh.mjs"
+    "content:dawah-feeds": "node scripts/dawah-refresh.mjs",
+    "live:deploy": "node scripts/live-deploy.mjs",
+    "live:key": "wrangler secret put YOUTUBE_API_KEY --config worker/wrangler.jsonc",
+    "live:hide": "node scripts/live-hide.mjs",
+    "live:show": "node scripts/live-hide.mjs --show"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",
@@ -50,6 +54,7 @@
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
   }
 }
