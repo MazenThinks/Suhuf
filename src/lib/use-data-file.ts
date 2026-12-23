@@ -38,6 +38,43 @@ export type Loaded<T> = {
 };
 
 /**
+ * Several of them at once, in the order asked for: null until every one is here.
+ */
+export function useDataFiles<T>(paths: readonly string[]): {
+  data: T[] | null;
+  failed: boolean;
+  retry: () => void;
+} {
+  const [arrived, setArrived] = useState('');
+  const [failed, setFailed] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const key = paths.join(' ');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` asks for the same files again
+  useEffect(() => {
+    const wanted = key.split(' ').filter((path) => path !== '' && !loaded.has(path));
+    if (wanted.length === 0) return;
+    let live = true;
+    Promise.all(wanted.map((path) => load(path))).then(
+      () => live && setArrived(key),
+      () => live && setFailed(key),
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, attempt]);
+  void arrived;
+  const here = paths.every((path) => loaded.has(path));
+  return {
+    data: here ? paths.map((path) => loaded.get(path) as T) : null,
+    failed: !here && failed === key,
+    retry: () => {
+      setFailed('');
+      setAttempt((n) => n + 1);
+    },
+  };
+}
+
+/**
  * One of the site's own data files (/data/…), loaded once; nothing while `path` is null. `shape`
  * turns what is stored into what the pages use, once: the same function for the same path.
  */

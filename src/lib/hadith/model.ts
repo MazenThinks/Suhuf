@@ -2,9 +2,10 @@
  * The Hadith section's data as the browser receives it (architecture §3 and §5, Hadith). Written at
  * build time from content/hadith/ by lib/hadith/data.ts, loaded as it is needed:
  *
- * - /data/hadith/list-{locale}.json: a line for every Hadith, for browsing and the filters.
+ * - /data/hadith/card-{locale}-{n}.json: ten Hadiths as the main screen shows them, in its order.
+ * - /data/hadith/list-{locale}.json: a line for every Hadith, for the filters and a number's search.
  * - /data/hadith/text-{ar,en}.json: the texts folded for matching, only when something is searched.
- * - /data/hadith/{ar,en}-{n}.json: ten Hadiths whole, for the reader.
+ * - /data/hadith/{ar,en}-{n}.json: ten Hadiths whole, for the reader and a card's explanation.
  */
 
 export const COLLECTIONS = [
@@ -69,6 +70,23 @@ export type EnglishHadith = {
 
 export type HadithChunk<H> = { source: HadithSource; hadiths: H[] };
 
+/** What a card shows of a Hadith in one language: the source's fields, unchanged. */
+export type CardText = { title: string; text: string; grade: string; attribution: string };
+
+/** A Hadith on the main screen. */
+export type HadithCard = {
+  id: string;
+  /** The chunk its explanation is in (`/data/hadith/ar-{chunk}.json`). */
+  chunk: number;
+  narrators: { key: string; label: string; arabicOnly: boolean }[];
+  ar: CardText;
+  /** On the English pages, where the source has it; null otherwise. */
+  en: CardText | null;
+};
+
+/** Ten cards. The English pages' files hold texts of both languages, and so both version blocks. */
+export type HadithCards = { sources: HadithSource[]; hadiths: HadithCard[] };
+
 export type Topic = {
   id: string;
   parent: string | null;
@@ -80,12 +98,13 @@ export type Topic = {
 
 export type NarratorOption = { key: string; label: string; arabicOnly: boolean; count: number };
 
-/** A line of the list: what a row shows, and what the filters need. */
+/** A line of the list: what the filters need, and where its card is. */
 export type HadithLine = {
   id: string;
-  title: string;
-  /** The title is in the interface's language (otherwise it is Arabic). */
+  /** The source has it in the interface's language (otherwise in Arabic only). */
   own: boolean;
+  /** Its place on the main screen with no filter, from 0: its card's place in the card files. */
+  rank: number;
   /** Positions in the list's `narrators`. */
   narrators: number[];
   collections: Collection[];
@@ -112,7 +131,6 @@ export type PackedHadithList = {
   narratorList: HadithList['narrators'];
   topicList: Topic[];
   ids: number[];
-  titles: string[];
   own: string;
   narrators: number[][];
   collections: number[];
@@ -121,7 +139,18 @@ export type PackedHadithList = {
   numbers: string[];
 };
 
+/**
+ * Each Hadith's place on the main screen: those in the interface's language, then the others, in the
+ * source's order. `own` has "1" or "0" for each, in that order.
+ */
+export function ranksOf(own: string): number[] {
+  let mine = 0;
+  let others = own.split('1').length - 1;
+  return Array.from(own, (one) => (one === '1' ? mine++ : others++));
+}
+
 export function unpackList(packed: PackedHadithList): HadithList {
+  const ranks = ranksOf(packed.own);
   const parents = new Map(packed.topicList.map((topic) => [topic.id, topic.parent]));
   const paths = packed.topicList.map((topic) => {
     const path: string[] = [];
@@ -134,8 +163,8 @@ export function unpackList(packed: PackedHadithList): HadithList {
     topics: packed.topicList,
     hadiths: packed.ids.map((id, i) => ({
       id: String(id),
-      title: packed.titles[i] ?? '',
       own: packed.own[i] === '1',
+      rank: ranks[i] ?? 0,
       narrators: packed.narrators[i] ?? [],
       collections: COLLECTIONS.filter((_, bit) => (packed.collections[i] ?? 0) & (1 << bit)),
       grade: GRADES[Number(packed.grades[i])] ?? 'other',
@@ -166,8 +195,11 @@ export const NO_FILTERS: HadithFilters = {
   narrator: null,
 };
 
-/** Hadiths in a reader chunk: small, since each one read may be in another. */
+/** Hadiths in a reader chunk, and cards in a file: few, since each one read may be in another. */
 export const CHUNK_SIZE = 10;
+
+/** The file a card is in, by its place on the main screen (`rank`). */
+export const cardFileOf = (rank: number) => Math.floor(rank / CHUNK_SIZE) + 1;
 
 /** The chunk (from 1) a Hadith is in, given each chunk's first id; null if no Hadith has this id. */
 export function chunkOf(id: string, firstIds: readonly number[]): number | null {

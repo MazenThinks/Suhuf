@@ -10,6 +10,7 @@ export function SearchField({
   value,
   onChange,
   onFocus,
+  wide = false,
 }: {
   ref?: Ref<HTMLInputElement>;
   label: string;
@@ -18,10 +19,12 @@ export function SearchField({
   value: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
+  /** As wide as its place; otherwise as the reading column. */
+  wide?: boolean;
 }) {
   const id = useId();
   return (
-    <div className="relative max-w-reading">
+    <div className={wide ? 'relative' : 'relative max-w-reading'}>
       <label htmlFor={`${id}-q`} className="sr-only">
         {label}
       </label>

@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SkeletonLines } from '@/components/ui/skeleton';
@@ -12,7 +12,14 @@ import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
 import { formatNumber } from '@/lib/format';
 import { dorarSearchUrl, numberLinks, sourceUrl, sunnahSearchUrl } from '@/lib/hadith/links';
-import { type Loaded, lastResults, useArabicChunk, useEnglishChunk } from '@/lib/hadith/load';
+import {
+  type Loaded,
+  lastResults,
+  rememberResults,
+  useArabicChunk,
+  useEnglishChunk,
+  useHadithList,
+} from '@/lib/hadith/load';
 import {
   type ArabicHadith,
   chunkOf,
@@ -23,54 +30,7 @@ import {
   readerHref,
 } from '@/lib/hadith/model';
 import { startAtTop, useStartAtTop } from '@/lib/start-at-top';
-
-const linkClasses = 'text-accent underline underline-offset-4';
-
-/**
- * The source's text, exactly: a paragraph for each of its lines (or an entry, where the lines are a
- * list), with no character added, removed or changed. Arabic is always set in the reading Naskh,
- * never the interface's face, since it may quote the Quran.
- */
-function SourceText({
-  arabic,
-  size = 'text-hadith',
-  list = false,
-  className,
-  children,
-}: {
-  arabic: boolean;
-  /** The Arabic's size: the Hadith itself is set larger than what explains it. */
-  size?: 'text-hadith-matn' | 'text-hadith' | 'text-lg';
-  list?: boolean;
-  className?: string;
-  children: string;
-}) {
-  const lines = children
-    .split('\n')
-    .filter((line) => line.trim() !== '')
-    .map((line, i) => ({ key: `${i}`, line }));
-  const classes = cx(
-    'break-words',
-    arabic ? cx('font-hadith', size) : 'text-translation',
-    className,
-  );
-  const language = { lang: arabic ? 'ar' : 'en', dir: arabic ? 'rtl' : 'ltr' };
-  return list && lines.length > 1 ? (
-    <ul {...language} data-hadith-text className={cx('list-disc space-y-2 ps-6', classes)}>
-      {lines.map(({ key, line }) => (
-        <li key={key} className="marker:text-[0.6em] marker:text-ink-faint">
-          {line}
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <div {...language} data-hadith-text className={cx('space-y-3', classes)}>
-      {lines.map(({ key, line }) => (
-        <p key={key}>{line}</p>
-      ))}
-    </div>
-  );
-}
+import { ArabicParts, linkClasses, SourceText } from './hadith-text';
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -249,8 +209,20 @@ function Verify({ hadith }: { hadith: ArabicHadith }) {
 function Steps({ id }: { id: string }) {
   const t = useTranslations('Hadith');
   const locale = useLocale() as Locale;
-  const ids = lastResults()?.ids ?? [];
+  const results = lastResults();
+  // Opened from the main screen with nothing asked: among all of them, in its order.
+  const all = useHadithList(locale, results?.ids === null).data?.hadiths;
+  const ids = useMemo(
+    () =>
+      results?.ids ?? (all ? [...all].sort((a, b) => a.rank - b.rank).map((line) => line.id) : []),
+    [results, all],
+  );
   const at = ids.indexOf(id);
+  // The way back leads to the Hadith the reader has come to.
+  useEffect(() => {
+    if (results && at >= 0)
+      rememberResults({ ...results, at: id, shown: Math.max(results.shown, at + 1) });
+  }, [results, at, id]);
   if (at < 0 || ids.length < 2) return null;
   const step = (to: string | undefined, label: string, icon: ReactNode, end: boolean) =>
     to === undefined ? (
@@ -329,29 +301,7 @@ function Article({
     if (stepped && hadith.id) headingRef.current?.focus({ preventScroll: true });
   }, [stepped, hadith.id]);
 
-  const arabicParts = (
-    <>
-      <SourceText arabic className="mt-3">
-        {hadith.explanation}
-      </SourceText>
-      {hadith.benefits && (
-        <>
-          <h3 className="mt-6 font-semibold">{t('benefits')}</h3>
-          <SourceText arabic list className="mt-2">
-            {hadith.benefits}
-          </SourceText>
-        </>
-      )}
-      {hadith.wordMeanings && (
-        <>
-          <h3 className="mt-6 font-semibold">{t('wordMeanings')}</h3>
-          <SourceText arabic list className="mt-2">
-            {hadith.wordMeanings}
-          </SourceText>
-        </>
-      )}
-    </>
-  );
+  const arabicParts = <ArabicParts hadith={hadith} />;
   const version = {
     ar: t('versionAr', { version: versions.ar }),
     en: versions.en && t('versionEn', { version: versions.en }),
@@ -501,7 +451,7 @@ function Reader({ firstIds }: { firstIds: readonly number[] }) {
   const [results] = useState(lastResults);
   // The first Hadith leaves the focus where the page did.
   const [opened] = useState(id);
-  const from = results?.ids.includes(id) ? results.href : null;
+  const from = results && (results.ids?.includes(id) ?? true) ? results.href : null;
 
   const chunk = chunkOf(id, firstIds);
   const arabic = useArabicChunk(chunk);
@@ -521,7 +471,7 @@ function Reader({ firstIds }: { firstIds: readonly number[] }) {
             strokeWidth={1.5}
             className="size-4 shrink-0 rtl:-scale-x-100"
           />
-          {from ? t('backToResults') : t('backToHub')}
+          {from && from !== hubHref('', NO_FILTERS) ? t('backToResults') : t('backToHub')}
         </Link>
         {hadith?.english && (
           <Link

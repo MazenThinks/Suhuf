@@ -71,7 +71,12 @@ const problemsIn = (page: Page, root = 'body') =>
     for (const element of area.querySelectorAll('*')) {
       if (!shown(element)) continue;
       const { overflowX } = getComputedStyle(element);
-      if (/auto|scroll/.test(overflowX) && element.scrollWidth > element.clientWidth + 1)
+      // (The Hadith section's rows of collections and topics are meant to: one press, in one line.)
+      if (
+        /auto|scroll/.test(overflowX) &&
+        element.scrollWidth > element.clientWidth + 1 &&
+        !element.matches('[data-slides-sideways]')
+      )
         found.push(`${name(element)} scrolls sideways`);
       const box = element.getBoundingClientRect();
       if (box.left >= -1 && box.right <= width + 1) continue;
@@ -225,7 +230,7 @@ for (const locale of ['en', 'ar'] as const) {
           if (path.includes('?')) {
             await expect(
               page
-                .locator('main li > a[href*="/read/"], main dl, main li > a[href*="/watch/"]')
+                .locator('main article a[href*="/read/"], main dl, main li > a[href*="/watch/"]')
                 .or(page.getByText(message(locale, 'Hadith.empty')))
                 .or(page.getByText(message(locale, 'Dawah.empty')))
                 .first(),

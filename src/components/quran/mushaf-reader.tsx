@@ -775,6 +775,8 @@ export function MushafReader({
         const there = low - Math.ceil(top.getBoundingClientRect().top / height);
         if (low - there > NEAR) next = Math.max(1, there);
       }
+      // Two facing pages join together (and are always in one chunk): none stands alone.
+      if (spread && next % 2 === (step === 1 ? 1 : 0)) next += step;
       if (next < 1 || next > MUSHAF_PAGES) return;
       if (!pageData(next)) {
         loadPage(next).catch(() => {
@@ -788,7 +790,7 @@ export function MushafReader({
         const newLow = next - low + 1 > WINDOW ? next - WINDOW + 1 : low;
         if (newLow > low) keepPlace();
         setRange([newLow, next]);
-      } else if (next < low - 1) setRange([next, next]);
+      } else if (next < low - 2) setRange([next, spread ? next + 1 : next]);
       else {
         keepPlace();
         setRange([next, high - next + 1 > WINDOW ? next + WINDOW - 1 : high]);
@@ -799,8 +801,11 @@ export function MushafReader({
     };
     const watch = (end: Element | null, step: -1 | 1, rootMargin: string) => {
       const observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry?.isIntersecting && (upward || step === 1)) grow(step);
+        // The last word, where several come at once: read as the first, "not in reach" hid the
+        // "in reach" after it, and with nothing left to change no page was ever added again. (In the
+        // spread, where a page can join without the text growing, within five rows.)
+        (entries) => {
+          if (entries.at(-1)?.isIntersecting && (upward || step === 1)) grow(step);
         },
         { rootMargin },
       );
@@ -815,7 +820,7 @@ export function MushafReader({
     return () => {
       for (const end of ends) end.disconnect();
     };
-  }, [hydrated, mode, range, pagesVersion, edgeError, upward]);
+  }, [hydrated, mode, range, pagesVersion, edgeError, upward, spread]);
 
   // The reader's place as the reading settings opened (they hold the display mode since the
   // owner's sixteenth pass). The panel is part of the sticky toolbar: open, it covers the text the
@@ -965,7 +970,7 @@ export function MushafReader({
     if (!currentId || mode === 'focus') return;
     if (!element) return setCurrentInView(false);
     const observer = new IntersectionObserver(
-      ([entry]) => setCurrentInView(Boolean(entry?.isIntersecting)),
+      (entries) => setCurrentInView(Boolean(entries.at(-1)?.isIntersecting)),
       { rootMargin: `-${Math.round(below())}px 0px -64px 0px` },
     );
     observer.observe(element);

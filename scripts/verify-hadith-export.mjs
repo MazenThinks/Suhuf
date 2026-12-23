@@ -7,7 +7,11 @@
 // 2. The reader's files, out/data/hadith/{ar,en}-{n}.json, as a browser receives them: every Hadith
 //    once, in the snapshot's order, every field equal to the source's, with the source's version
 //    block in every file. A field where the source wrote only "..." or dashes is empty here.
-// 3. The list and the search texts: a line for every Hadith, with the source's own title.
+// 3. The main screen's cards, out/data/hadith/card-{ar,en}-{n}.json: every Hadith once, those in the
+//    page's language first, its title, text, attribution and grading equal to the source's, with the
+//    version block of each language in every file.
+// 4. The list and the search texts: a line for every Hadith.
+// 5. The ten Hadiths the main screen's own HTML carries, in both languages, whole.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -62,7 +66,22 @@ const read = (name) => {
   return JSON.parse(readFileSync(path, 'utf8'));
 };
 
+/** What a card shows, and the source's names for it. */
+const CARD_FIELDS = ['title', 'text', 'grade', 'attribution'].map((ours) => [
+  ours,
+  FIELDS.ar[ours],
+]);
+/** Text as React writes it into a page. */
+const inHtml = (text) =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+
 let texts = 0;
+let cardTexts = 0;
 for (const language of ['ar', 'en']) {
   const { info } = source.languages[language];
   const exported = [];
@@ -89,6 +108,63 @@ for (const language of ['ar', 'en']) {
     }
   });
 
+  // The cards: those with a text in the page's language, then the others.
+  const english = new Map(snapshot.en.map((row) => [row.id, row]));
+  const order =
+    language === 'ar'
+      ? snapshot.ar
+      : [
+          ...snapshot.ar.filter((row) => english.has(row.id)),
+          ...snapshot.ar.filter((row) => !english.has(row.id)),
+        ];
+  const cards = [];
+  for (let n = 1; ; n += 1) {
+    const file = read(`card-${language}-${n}.json`);
+    if (!file) break;
+    const blocks = (language === 'ar' ? ['ar'] : ['en', 'ar']).map((l) => source.languages[l].info);
+    if (JSON.stringify(file.sources.map((s) => s.info)) !== JSON.stringify(blocks)) {
+      fail(`card-${language}-${n}.json: the version block is missing`);
+    }
+    cards.push(...file.hadiths);
+  }
+  if (cards.length !== order.length) {
+    fail(`card-${language}: ${cards.length} Hadiths, ${order.length} in the snapshot`);
+  }
+  order.forEach((row, i) => {
+    const card = cards[i];
+    if (card?.id !== row.id) {
+      fail(`card-${language}: Hadith ${row.id} is not where it belongs (found ${card?.id})`);
+      return;
+    }
+    const translated = language === 'en' ? english.get(row.id) : undefined;
+    if ((card.en !== null) !== (translated !== undefined)) {
+      fail(`card-${language} ${row.id}: has an English text it shouldn't, or lacks one`);
+    }
+    for (const [text, from] of [
+      [card.ar, row],
+      ...(card.en && translated ? [[card.en, translated]] : []),
+    ]) {
+      for (const [ours, theirs] of CARD_FIELDS) {
+        if (text[ours] !== from[theirs]) {
+          fail(`card-${language} ${row.id}: ${ours} differs from the source`);
+        }
+        cardTexts += 1;
+      }
+    }
+  });
+
+  // The page's own HTML: each line of the first ten texts, as it is written in HTML.
+  const page = readFileSync(join(root, 'out', language, 'hadith', 'index.html'), 'utf8');
+  for (const row of order.slice(0, 10)) {
+    for (const text of [row, ...(language === 'en' ? [english.get(row.id)] : [])]) {
+      for (const line of (text?.hadith_text ?? '').split('\n')) {
+        if (line.trim() !== '' && !page.includes(`<p>${inHtml(line)}</p>`)) {
+          fail(`${language}/hadith/: the text of ${row.id} in the page differs from the source`);
+        }
+      }
+    }
+  }
+
   const list = read(`list-${language}.json`);
   const search = read(`text-${language}.json`);
   if (!list || !search) {
@@ -98,16 +174,16 @@ for (const language of ['ar', 'en']) {
   if (list.source.info !== info || search.source.info !== info) {
     fail(`${language}: the list or the search texts lack the version block`);
   }
-  const titles = new Map(expected.map((row) => [row.id, row.title]));
+  const own = new Set(expected.map((row) => row.id));
   if (list.ids.length !== snapshot.ar.length || search.texts.length !== snapshot.ar.length) {
     fail(`${language}: the list or the search texts don't have a line for every Hadith`);
   }
   snapshot.ar.forEach((row, i) => {
     if (String(list.ids[i]) !== row.id) fail(`list-${language}: line ${i} is not ${row.id}`);
-    if (list.titles[i] !== (titles.get(row.id) ?? row.title)) {
-      fail(`list-${language}: the title of ${row.id} differs from the source`);
+    if ((list.own[i] === '1') !== own.has(row.id)) {
+      fail(`list-${language}: ${row.id} is said to be in a language it isn't, or the reverse`);
     }
-    if ((search.texts[i] !== '') !== titles.has(row.id)) {
+    if ((search.texts[i] !== '') !== own.has(row.id)) {
       fail(`text-${language}: ${row.id} has a text it shouldn't, or lacks one`);
     }
   });
@@ -120,5 +196,5 @@ if (failures.length > 0) {
 }
 const { ar, en } = source.languages;
 console.log(
-  `verify-hadith-export: all ${snapshot.ar.length} Hadiths match HadeethEnc.com's text (Arabic v${ar.version}, English v${en.version} for ${snapshot.en.length} of them; ${texts} texts)`,
+  `verify-hadith-export: all ${snapshot.ar.length} Hadiths match HadeethEnc.com's text (Arabic v${ar.version}, English v${en.version} for ${snapshot.en.length} of them; ${texts} texts, and ${cardTexts} on the cards)`,
 );

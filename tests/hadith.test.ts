@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { credits } from '@/lib/credits';
 import {
+  chunkCount,
   firstIds,
+  getCards,
   getEnglishHadith,
   getHadithChunk,
   getHadithFacets,
@@ -12,7 +14,15 @@ import {
   getHadithTexts,
 } from '@/lib/hadith/data';
 import { dorarSearchUrl, numberLinks, sourceUrl, sunnahSearchUrl } from '@/lib/hadith/links';
-import { CHUNK_SIZE, chunkOf, hubHref, NO_FILTERS, readHub } from '@/lib/hadith/model';
+import {
+  CHUNK_SIZE,
+  cardFileOf,
+  chunkOf,
+  hubHref,
+  NO_FILTERS,
+  ranksOf,
+  readHub,
+} from '@/lib/hadith/model';
 import {
   collectionsOf,
   gradeOf,
@@ -53,6 +63,7 @@ describe('the snapshot of HadeethEnc.com', () => {
       expect(getHadithChunk(language, 1).source.info).toBe(info);
       expect(getHadithList(language).source.info).toBe(info);
       expect(getHadithTexts(language).source.info).toBe(info);
+      expect(getCards(language, 7).sources[0]?.info).toBe(info);
     }
   });
 
@@ -90,6 +101,43 @@ describe('the texts passed on', () => {
     }
     expect(getHadithFacets('en').own).toBe(rows.size);
     expect(rows.size).toBeLessThan(getHadiths().length);
+  });
+
+  it("are the source's on the main screen's cards, each Hadith once, where the list says", () => {
+    for (const locale of ['ar', 'en'] as const) {
+      const rows = {
+        ar: new Map(snapshot('ar').map((row) => [row.id, row])),
+        en: new Map(snapshot('en').map((row) => [row.id, row])),
+      };
+      const cards = Array.from({ length: chunkCount() }, (_, i) => getCards(locale, i + 1));
+      const all = cards.flatMap((file) => file.hadiths);
+      expect(new Set(all.map((card) => card.id)).size).toBe(rows.ar.size);
+      for (const card of all) {
+        const texts = [[card.ar, rows.ar.get(card.id)]] as const;
+        for (const [text, row] of [
+          ...texts,
+          ...(card.en ? [[card.en, rows.en.get(card.id)]] : []),
+        ]) {
+          expect(text).toEqual({
+            title: (row as Record<string, string>).title,
+            text: (row as Record<string, string>).hadith_text,
+            grade: (row as Record<string, string>).grade,
+            attribution: (row as Record<string, string>).takhrij,
+          });
+        }
+        expect(card.en !== null).toBe(locale === 'en' && rows.en.has(card.id));
+        expect(getHadithChunk('ar', card.chunk).hadiths.some((h) => h.id === card.id)).toBe(true);
+      }
+      for (const { id, rank } of getHadithList(locale).hadiths) {
+        expect(cards[cardFileOf(rank) - 1]?.hadiths[rank % CHUNK_SIZE]?.id).toBe(id);
+      }
+    }
+  });
+
+  it("list those in the page's language first, then the others, in the source's order", () => {
+    expect(ranksOf('10110')).toEqual([0, 3, 1, 2, 4]);
+    expect(ranksOf('111')).toEqual([0, 1, 2]);
+    expect(ranksOf('')).toEqual([]);
   });
 
   it('never show a placeholder as content', () => {

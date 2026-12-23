@@ -242,6 +242,31 @@ test.describe('page by page, on a computer', () => {
     await at(page, 293, 294);
   });
 
+  for (const spread of [false, true]) {
+    test(`turned faster than it slides (${spread ? 'two pages' : 'one page'}): a page is always there`, async ({
+      page,
+    }) => {
+      await open(page, '/en/quran/', { mushafSpread: spread });
+      await at(page, ...(spread ? [1, 2] : [1]));
+      const blank = () =>
+        page.evaluate(() => {
+          const row = document.querySelector('.mushaf-slides')?.getBoundingClientRect();
+          return ![...document.querySelectorAll('.mushaf-slides [data-page]')].some((each) => {
+            const box = each.getBoundingClientRect();
+            return row && box.left < row.right && box.right > row.left;
+          });
+        });
+      let blanks = 0;
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForTimeout(60);
+        if (await blank()) blanks += 1;
+      }
+      expect(blanks).toBe(0);
+      await at(page, ...(spread ? [51, 52] : [26]));
+    });
+  }
+
   test('a recitation turns the page after its last Ayah; a turn by hand stays, and back', async ({
     page,
   }) => {

@@ -11,9 +11,12 @@ import {
   CHUNK_SIZE,
   COLLECTIONS,
   type Collection,
+  chunkOf,
   type EnglishHadith,
   GRADES,
   type Grade,
+  type HadithCard,
+  type HadithCards,
   type HadithChunk,
   type HadithList,
   type HadithSource,
@@ -21,6 +24,7 @@ import {
   type Narrator,
   type NarratorOption,
   type PackedHadithList,
+  ranksOf,
   type Topic,
   unpackList,
 } from './model';
@@ -208,13 +212,70 @@ export function getHadithChunk(
   };
 }
 
+/** "1" for each Hadith the source has in this language, "0" for the others, in its order. */
+const ownIn = (locale: Locale) =>
+  load()
+    .arabic.map((h) => (locale === 'ar' || h.english ? '1' : '0'))
+    .join('');
+
+/** Narrators as the filter names them: in the interface's language, or in Arabic if it has no other. */
+const narratorName = (key: string, locale: Locale) => {
+  const { ar, en } = load().narrators.get(key) ?? { ar: key, en: null };
+  const label = locale === 'ar' ? ar : en;
+  return { key, label: label ?? ar, arabicOnly: label === null };
+};
+
+const ordered = new Map<Locale, ArabicHadith[]>();
+
+/** The Hadiths as the main screen lists them. */
+function inOrder(locale: Locale): ArabicHadith[] {
+  const made = ordered.get(locale);
+  if (made) return made;
+  const ranks = ranksOf(ownIn(locale));
+  const list: ArabicHadith[] = [];
+  load().arabic.forEach((hadith, at) => {
+    list[ranks[at] ?? at] = hadith;
+  });
+  ordered.set(locale, list);
+  return list;
+}
+
+/** Card file `n` (from 1): ten Hadiths as the main screen shows them. */
+export function getCards(locale: Locale, n: number): HadithCards {
+  const { source, english } = load();
+  const starts = firstIds();
+  return {
+    sources: locale === 'ar' ? [source.ar] : [source.en, source.ar],
+    hadiths: inOrder(locale)
+      .slice((n - 1) * CHUNK_SIZE, n * CHUNK_SIZE)
+      .map((hadith): HadithCard => {
+        const text = ({ title, text, grade, attribution }: ArabicHadith | EnglishHadith) => ({
+          title,
+          text,
+          grade,
+          attribution,
+        });
+        const own = locale === 'en' ? english.get(hadith.id) : undefined;
+        return {
+          id: hadith.id,
+          chunk: chunkOf(hadith.id, starts) ?? 1,
+          narrators: [...new Set(hadith.narrators.map((one) => one.key))].map((key) =>
+            narratorName(key, locale),
+          ),
+          ar: text(hadith),
+          en: own ? text(own) : null,
+        };
+      }),
+  };
+}
+
 const lists = new Map<Locale, PackedHadithList>();
 
-/** The list for a language: a Hadith without a text in it keeps its Arabic title. */
+/** The list for a language. The texts and titles are in the cards. */
 export function getPackedList(locale: Locale): PackedHadithList {
   const made = lists.get(locale);
   if (made) return made;
-  const { source, arabic, english, topics, narrators } = load();
+  const { source, arabic, topics, narrators } = load();
 
   // Each topic with the Hadiths under it, however deep; one with none is left out.
   const under = new Map<string, Set<string>>();
@@ -236,18 +297,12 @@ export function getPackedList(locale: Locale): PackedHadithList {
   const keys = [...narrators.keys()];
   const narratorAt = new Map(keys.map((key, i) => [key, i]));
 
-  const own = (h: ArabicHadith) => locale === 'ar' || h.english;
   const list: PackedHadithList = {
     source: source[locale],
-    narratorList: keys.map((key) => {
-      const { ar, en } = narrators.get(key) ?? { ar: key, en: null };
-      const label = locale === 'ar' ? ar : en;
-      return { key, label: label ?? ar, arabicOnly: label === null };
-    }),
+    narratorList: keys.map((key) => narratorName(key, locale)),
     topicList,
     ids: arabic.map((h) => Number(h.id)),
-    titles: arabic.map((h) => (locale === 'ar' ? h.title : (english.get(h.id)?.title ?? h.title))),
-    own: arabic.map((h) => (own(h) ? '1' : '0')).join(''),
+    own: ownIn(locale),
     narrators: arabic.map((h) => [
       ...new Set(h.narrators.flatMap((n) => narratorAt.get(n.key) ?? [])),
     ]),

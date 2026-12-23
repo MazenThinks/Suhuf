@@ -88,6 +88,9 @@
   /* Arabic Hadith texts: an explanation at 20px, and the Hadith itself at 25px */
   --text-hadith: 1.25rem;
   --text-hadith--line-height: 1.95;
+  /* and on the main screen's cards, 23px */
+  --text-hadith-card: 1.4375rem;
+  --text-hadith-card--line-height: 2;
   --text-hadith-matn: 1.5625rem;
   --text-hadith-matn--line-height: 2.1;
 
@@ -1426,6 +1429,57 @@ html[dir='ltr'] .mushaf-slides > * {
   :root[data-header-hidden] [data-slide-step]:not(:focus-visible) {
     opacity: 0;
     pointer-events: none;
+  }
+}
+
+/*
+ * The Hadith section's main screen (components/hadith/; the owner's thirtieth pass). A long text on a
+ * card is folded to ten lines, by style alone: every character of it is on the page, for screen
+ * readers and the browser's own search, and "Show the whole text" opens it. Which card folds, below
+ * and from 1200px, is hadith-card.tsx's to say.
+ */
+@media (width < 75rem) {
+  .hadith-fold {
+    max-height: 10lh;
+    overflow: hidden;
+    mask-image: linear-gradient(to top, transparent, #000 3lh);
+  }
+}
+@media (width >= 75rem) {
+  .hadith-fold-wide {
+    max-height: 10lh;
+    overflow: hidden;
+    mask-image: linear-gradient(to top, transparent, #000 3lh);
+  }
+}
+/* `lh` is the text's own: a line of Arabic is taller than one of English. */
+:is(.hadith-fold, .hadith-fold-wide):has([lang='ar']) {
+  font-size: var(--text-hadith-card);
+  line-height: var(--text-hadith-card--line-height);
+}
+:is(.hadith-fold, .hadith-fold-wide):has([lang='en']) {
+  font-size: var(--text-translation);
+  line-height: var(--text-translation--line-height);
+}
+/* A phone's rows of topics and collections slide sideways, with no scrollbar drawn. */
+.quiet-scroller {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* From 900px the filters stand beside the Hadiths, in sight however far they go. */
+@media (width >= 56.25rem) {
+  .hadith-side {
+    position: sticky;
+    top: calc(var(--header-shown) + 1rem);
+    align-self: start;
+    max-height: calc(100dvh - var(--header-height) - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Room for a focus ring at the column's edges. */
+    margin: -0.25rem -0.5rem;
+    padding: 0.25rem 0.5rem;
   }
 }
 

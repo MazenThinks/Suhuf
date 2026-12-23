@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { HadithHub } from '@/components/hadith/hadith-hub';
 import { requireLocale } from '@/i18n/locale';
-import { formatNumber } from '@/lib/format';
-import { getHadithFacets } from '@/lib/hadith/data';
+import { getCards, getHadithFacets } from '@/lib/hadith/data';
 
 type Params = Promise<{ locale: string }>;
 
@@ -18,21 +17,31 @@ export default async function HadithPage({ params }: { params: Params }) {
   setRequestLocale(locale);
   const t = await getTranslations('Hadith');
   const facets = getHadithFacets(locale);
-  const english = getHadithFacets('en').own;
+  const first = getCards(locale, 1);
+  const [one = '', two] = first.sources.map(({ version }, i) =>
+    t(locale === 'ar' || i === 1 ? 'versionAr' : 'versionEn', { version }),
+  );
 
   return (
-    <main id="main" className="mx-auto max-w-content px-4 py-10 sm:px-6 md:py-14">
+    <main id="main" className="mx-auto max-w-content px-4 py-6 sm:px-6 md:py-12">
       <h1 className="text-xl font-semibold md:text-2xl">{t('title')}</h1>
-      <p className="mt-3 max-w-reading text-ink-muted">
-        {t('intro', {
-          total: formatNumber(facets.total, locale),
-          own: formatNumber(english, locale),
+      <p className="mt-2 max-w-reading text-ink-muted max-sm:text-sm">
+        {t.rich('intro', {
+          link: (chunks) => (
+            <a
+              href="https://hadeethenc.com"
+              className="touch-area inline-block text-accent underline underline-offset-4"
+            >
+              {chunks}
+            </a>
+          ),
+          versions: two ? t('and', { one, two }) : one,
         })}
       </p>
       <noscript>
         <p className="mt-4 text-ink-muted">{t('noScript')}</p>
       </noscript>
-      <HadithHub facets={facets} />
+      <HadithHub facets={facets} first={first} />
     </main>
   );
 }

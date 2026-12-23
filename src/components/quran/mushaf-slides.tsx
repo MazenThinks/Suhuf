@@ -84,14 +84,15 @@ export default function MushafSlides({
     });
   }, []);
 
-  // The page asked for: slid to from beside it, else shown at once.
+  // The page asked for: slid to from beside it, else shown at once. Beside it is where the row is,
+  // not where it was going: turned faster than it slides, it would fall behind the pages drawn.
   const placed = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `here` reads the row as it is.
   useLayoutEffect(() => {
     const from = heading.current ?? here();
     if (placed.current && from === slide) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    go(slide, placed.current && !reduce && Math.abs(from - slide) <= NEAR);
+    go(slide, placed.current && !reduce && Math.abs(here() - slide) <= NEAR);
     placed.current = true;
   }, [slide, go]);
   // One page or two, or another width: the same page, where it now is.

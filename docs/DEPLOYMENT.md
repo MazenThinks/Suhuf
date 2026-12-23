@@ -115,7 +115,12 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 - [ ] **The words in it** change colour with the voice, and the waveform fills without a jerk: compare a reciter whose note says the published times are used with one whose note says an estimate.
 - [ ] **Background sound**: open it, turn on *Rain*, press *Listen with the recitation*, move its slider. Listen with headphones to all six: they were made by calculation and nobody has judged them by ear yet. Then make a video with one: it is under the recitation, never over it.
 
-**4. Hadith** (from "Check it elsewhere" on each)
+**4. Hadith** (`/ar/hadith/`, then in English)
+- [ ] The Hadiths are there at once, the Arabic clear. Slide the collections and the topics sideways with a finger: the page itself doesn't move. Choose one of each: the count and the cards change.
+- [ ] Open *Explanation* in a card, then *Full details*, then go back: the same card is on the screen.
+- [ ] Search for a word, then "بخاري 1258". A long Hadith opens with *Show the whole text*.
+
+From "Check it elsewhere" on each:
 - [ ] `/hadith/read/?id=1751`, `3045` and `3395`: sunnah.com opens the same Hadith.
 - [ ] `66540`: only searches, as its number isn't confirmed. `65211`: in Arabic only, and the English page says so.
 - [ ] Dorar.net's search opens with results.

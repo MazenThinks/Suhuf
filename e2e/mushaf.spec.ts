@@ -605,6 +605,85 @@ test.describe('two facing pages', () => {
     await expect(toolbar(page).getByRole('button', { name: 'Two facing pages' })).toHaveCount(0);
     expect(problems).toEqual([]);
   });
+
+  /** The pages in the window, and whether each stands beside the one it faces. */
+  const facing = (page: Page) =>
+    page.evaluate(() => {
+      const pages = [...document.querySelectorAll<HTMLElement>('.mushaf-pages > [data-page]')];
+      const boxes = new Map(
+        pages.map((each) => [Number(each.dataset.page), each.getBoundingClientRect()]),
+      );
+      const seen = [...boxes].filter(([, box]) => box.bottom > 100 && box.top < innerHeight);
+      return {
+        last: Math.max(...seen.map(([n]) => n)),
+        first: Math.min(...seen.map(([n]) => n)),
+        apart: seen.flatMap(([n, box]) => {
+          const beside = boxes.get(n % 2 ? n + 1 : n - 1);
+          const right = beside && (n % 2 ? box.left > beside.left : box.left < beside.left);
+          return beside && right && Math.abs(beside.top - box.top) < 1 ? [] : [n];
+        }),
+      };
+    });
+
+  // The owner's thirtieth pass: scrolled at some speeds, the pages stopped coming after a few.
+  for (const [locale, gap] of [
+    ['en', 60],
+    ['ar', 110],
+  ] as const) {
+    test(`(${locale}) the whole Mushaf can be paged through, a key every ${gap}ms, there and back`, async ({
+      page,
+      context,
+    }) => {
+      const problems = watchConsole(page);
+      await savePreferences(context, { translation: null, mushafSpread: true });
+      await page.goto(`/${locale}/quran/`);
+      await hydrated(page);
+      const press = async (key: string, times: number) => {
+        for (let i = 0; i < times; i++) {
+          await page.keyboard.press(key);
+          await page.waitForTimeout(gap);
+        }
+      };
+      await press('PageDown', 45);
+      await expect.poll(async () => (await facing(page)).last).toBeGreaterThan(40);
+      expect((await facing(page)).apart).toEqual([]);
+      const { first } = await facing(page);
+      await press('PageUp', 20);
+      await expect.poll(async () => (await facing(page)).first).toBeLessThan(first - 10);
+      expect((await facing(page)).apart).toEqual([]);
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test('to both ends of the Mushaf', async ({ page, context }) => {
+    const often = { intervals: [100], timeout: 10_000 };
+    await savePreferences(context, { translation: null, mushafSpread: true });
+    await page.goto('/en/quran/#page-593');
+    await hydrated(page);
+    await expect(page.locator('#page-594')).toBeInViewport();
+    await page.mouse.move(720, 450);
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 800);
+        return page.evaluate(
+          () => scrollY + innerHeight >= document.documentElement.scrollHeight - 2,
+        );
+      }, often)
+      .toBe(true);
+    await expect(page.locator('#page-604')).toHaveCount(1);
+    expect((await facing(page)).apart).toEqual([]);
+
+    await page.goto('/ar/quran/#page-14');
+    await hydrated(page);
+    await expect(page.locator('#page-14')).toBeInViewport();
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, -800);
+        return (await facing(page)).first;
+      }, often)
+      .toBe(1);
+    await expect.poll(async () => (await facing(page)).apart).toEqual([]);
+  });
 });
 
 test.describe('a range across Surahs and divisions', () => {
