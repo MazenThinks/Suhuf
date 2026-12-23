@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Eraser, Play, Share2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Check, Eraser, Play, Share2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   type RefObject,
@@ -22,8 +22,15 @@ import { cx } from '@/lib/cx';
 import type { Place } from '@/lib/divisions';
 import { focusInPlace } from '@/lib/focus';
 import { formatNumber, surahName } from '@/lib/format';
-import { HIGHLIGHT_COLORS, type HighlightColor, highlightKey } from '@/lib/library/model';
+import {
+  type BookmarkTarget,
+  bookmarkKey,
+  HIGHLIGHT_COLORS,
+  type HighlightColor,
+  highlightKey,
+} from '@/lib/library/model';
 import { comparePlaces, nextPlace, placeOfId } from '@/lib/mushaf';
+import { selectedLines } from '@/lib/selection-band';
 import { surahs } from '@/lib/surah-list';
 import { useCatalog } from '@/lib/use-catalog';
 import { useLibrary, withLibrary } from '@/stores/library';
@@ -33,32 +40,68 @@ import { usePreferences } from '@/stores/preferences';
 export type AyahMenuRequest = { span: AyahSpan; anchor: HTMLElement } | null;
 
 type Open = AyahSpan & {
-  /** What it stands at: the text selected, a highlighted Ayah clicked, or the button pressed. */
+  /**
+   * What it stands at: the text selected, a highlighted Ayah or an Ayah's number pressed, or the
+   * button pressed.
+   */
   by: 'selection' | 'mark' | 'button';
   anchor: HTMLElement | null;
 };
 
 /** How long a selection rests (a phone's handles report every step) before the menu shows. */
 const SETTLE_MS = 220;
-const GAP = 10;
+/** Between the menu and what it stands at: clear of the selected lines' band. */
+const GAP = 14;
 /** Under a phone's selection: clear of the handle that hangs from its end. */
 const HANDLE_GAP = 30;
 const EDGE = 8;
-/** Where the reader's controls step aside with the header (globals.css, [data-steps-aside]). */
+/** What floats along the window's edges, where the menu may stand beside the text. */
+const FLOATING = '.workspace-dock > *, [data-player-edge], [data-reader-notch]';
 
 const icon = 'size-5';
 
+type Line = { left: number; right: number; top: number; bottom: number };
+
 /** The first and last lines of what the menu stands at, in the window. */
-function lines(open: Open): { first: DOMRect; last: DOMRect } | null {
-  let rects: DOMRect[] = [];
+function linesAt(open: Open, view: Element | null): { first: Line; last: Line } | null {
+  let rects: Line[] = [];
   if (open.by === 'selection') {
+    // Quran text line by line, as its band is drawn; and a translation's own boxes.
     const selection = document.getSelection();
-    if (selection?.rangeCount) rects = [...selection.getRangeAt(0).getClientRects()];
+    if (view) rects = selectedLines(view);
+    if (selection?.rangeCount) rects.push(...selection.getRangeAt(0).getClientRects());
   } else if (open.anchor?.isConnected) rects = [...open.anchor.getClientRects()];
-  const shown = rects.filter((rect) => rect.width > 0 && rect.height > 0);
-  const first = shown[0];
-  const last = shown.at(-1);
+  let first: Line | undefined;
+  let last: Line | undefined;
+  for (const rect of rects) {
+    if (rect.right <= rect.left || rect.bottom <= rect.top) continue;
+    if (!first || rect.top < first.top) first = rect;
+    if (!last || rect.bottom > last.bottom) last = rect;
+  }
   return first && last ? { first, last } : null;
+}
+
+/** A finger's reach around the middle of an Ayah's number, in px. */
+const REACH = 22;
+
+/** The end-of-Ayah sign, with its number, pressed: under a cursor, itself; under a finger, near it. */
+function numberAt(
+  view: HTMLElement,
+  { target, clientX: x, clientY: y }: MouseEvent,
+): HTMLElement | null {
+  if (!window.matchMedia('(pointer: coarse)').matches)
+    return (target as Element).closest<HTMLElement>('.ayah-end');
+  let nearest: HTMLElement | null = null;
+  let least = REACH;
+  for (const sign of view.querySelectorAll<HTMLElement>('.ayah-end')) {
+    const { left, right, top, bottom } = sign.getBoundingClientRect();
+    const away = Math.hypot(x - (left + right) / 2, y - (top + bottom) / 2);
+    if (away < least) {
+      least = away;
+      nearest = sign;
+    }
+  }
+  return nearest;
 }
 
 /**
@@ -93,15 +136,18 @@ function colorsOf(span: AyahSpan, highlights: Record<string, { color: HighlightC
 
 /**
  * The menu for Ayahs picked in the text (the owner's twenty-first pass): select some of the text
- * with the pointer, press a highlighted Ayah, or press an Ayah's "Highlight" button, and a small
- * pill floats by it: four highlight colours, "Remove the highlight", "Play this Ayah" with the
- * reciter chosen, and share. It is always of whole Ayahs, across Surahs too.
+ * with the pointer, press an Ayah's number or a highlighted Ayah, or press an Ayah's "Highlight"
+ * button, and a small pill floats by it: four highlight colours, "Remove the highlight", a bookmark
+ * (the owner's twenty-sixth pass: of the last Ayah picked, where the reader stopped), "Play this
+ * Ayah" with the reciter chosen, and share. It is always of whole Ayahs, across Surahs too.
  *
- * It stands above what is picked, inside the reading area, and goes with it as the page scrolls. On
- * a touch screen it stands below, clear of the handles: the system's own menu is above, and would
- * cover it. It never takes focus from a selection; opened from a button it does, and Escape gives
- * it back. Highlights are My Library's (this device only): where the browser can't keep one, the
- * colours are left out.
+ * It stands above what is picked, inside the reading area, and goes with it as the page scrolls:
+ * below it where there is no room above, and where there is none below either (a selection taller
+ * than the window), beside the text, upright, so it doesn't lie over the lines selected. On a touch
+ * screen it stands below, clear of the handles: the system's own menu is above, and would cover it.
+ * It never takes focus from a selection; opened from a button it does, and Escape gives it back.
+ * Highlights and bookmarks are My Library's (this device only): where the browser can't keep one,
+ * they are left out.
  */
 export default function AyahMenu({
   view,
@@ -132,9 +178,10 @@ export default function AyahMenu({
   openRef.current = open;
   const menuRef = useRef<HTMLFieldSetElement>(null);
   const catalog = useCatalog();
-  const saved = usePreferences((s) => s.recitation);
+  const recitation = usePreferences((s) => s.recitation);
   const canSave = useLibraryStatus() !== 'unavailable';
   const highlights = useLibrary((s) => s.highlights);
+  const bookmarks = useLibrary((s) => s.bookmarks);
   const problem = useLibraryProblem();
 
   const close = useCallback(
@@ -187,13 +234,14 @@ export default function AyahMenu({
       if (held) soon(0);
       held = false;
     };
-    // A highlighted Ayah pressed: its menu, to change or remove the colour.
+    // An Ayah's number or a highlighted Ayah pressed: its menu.
     const text = view.current;
     const onClick = (event: MouseEvent) => {
       if (!text || !(event.target instanceof Element)) return;
       if (event.target.closest('button, a, input, select, label')) return;
       if (document.getSelection()?.isCollapsed === false) return;
-      const mark = markAt(text, event.clientX, event.clientY);
+      const { clientX: x, clientY: y } = event;
+      const mark = numberAt(text, event) ?? markAt(text, x, y);
       const place = placeOfId(mark?.closest('[id^="ayah-"]')?.id ?? '');
       if (mark && place) setOpen({ from: place, to: place, by: 'mark', anchor: mark });
       // On a phone, a tap anywhere else brings the controls back over the page, or sends them away.
@@ -236,12 +284,52 @@ export default function AyahMenu({
     return () => document.removeEventListener('keydown', onEscape, true);
   }, [isOpen]);
 
+  // Upright beside the text, by the end of what is selected, where one of its sides has the room;
+  // else false, and it keeps to its own row.
+  const beside = (menu: HTMLElement, last: Line, from: number, until: number) => {
+    const texts = [...(view.current?.querySelectorAll('.quran-text') ?? [])].map((text) =>
+      (text.closest('.page-frame') ?? text).getBoundingClientRect(),
+    );
+    const left = Math.min(...texts.map((box) => box.left));
+    const right = Math.max(...texts.map((box) => box.right));
+    menu.dataset.beside = '';
+    const { offsetWidth: width, offsetHeight: height } = menu;
+    const y = Math.max(from, Math.min(until, last.bottom) - height);
+    const taken = [...document.querySelectorAll(FLOATING)].map((box) =>
+      box.getBoundingClientRect(),
+    );
+    const x = [right + GAP, left - GAP - width].find(
+      (x) =>
+        x >= EDGE &&
+        x + width <= document.documentElement.clientWidth - EDGE &&
+        !taken.some(
+          (box) =>
+            box.width > 0 &&
+            box.left < x + width + EDGE &&
+            x - EDGE < box.right &&
+            box.top < y + height + EDGE &&
+            y - EDGE < box.bottom,
+        ),
+    );
+    if (x === undefined || y + height > until + 1) {
+      delete menu.dataset.beside;
+      return false;
+    }
+    menu.style.top = `${y}px`;
+    menu.style.left = `${x}px`;
+    return true;
+  };
+
   // Its place, set on the element itself: it goes with the text as the page scrolls.
   const place = useEffectEvent(() => {
     const menu = menuRef.current;
     if (!menu || !open) return;
-    const at = lines(open);
-    if (!at) return;
+    const at = linesAt(open, view.current);
+    if (!at) {
+      menu.style.visibility = 'hidden';
+      return;
+    }
+    delete menu.dataset.beside;
     const { offsetWidth: width, offsetHeight: height } = menu;
     const from = top() + EDGE;
     const until = bottom() - height - EDGE;
@@ -252,7 +340,13 @@ export default function AyahMenu({
     const below = at.last.bottom + (native ? HANDLE_GAP : GAP);
     const under = native || (touch ? below <= until : above < from);
     const line = under ? at.last : at.first;
-    const x = line.left + line.width / 2 - width / 2;
+    // What it is for is off the screen: so is the menu, until the reader scrolls back. (Beside the
+    // player's bar, on a phone held sideways, an Ayah's buttons are still on it.)
+    const away = at.last.bottom < top() || at.first.top > window.innerHeight;
+    menu.style.visibility = away ? 'hidden' : '';
+    if (!native && above < from && below > until && beside(menu, at.last, from, bottom() - EDGE))
+      return;
+    const x = (line.left + line.right) / 2 - width / 2;
     menu.style.top = `${Math.max(from, Math.min(until, under ? below : above))}px`;
     // Within the text's column where it has the room, so it never lies over a side panel.
     const windowWidth = document.documentElement.clientWidth;
@@ -261,10 +355,6 @@ export default function AyahMenu({
     const start = Math.max(EDGE, roomy ? column.left : 0);
     const end = Math.min(windowWidth - EDGE, roomy ? column.right : windowWidth) - width;
     menu.style.left = `${Math.max(start, Math.min(end, x))}px`;
-    // What it is for is off the screen: so is the menu, until the reader scrolls back. (Beside the
-    // player's bar, on a phone held sideways, an Ayah's buttons are still on it.)
-    const away = at.last.bottom < top() || at.first.top > window.innerHeight;
-    menu.style.visibility = away ? 'hidden' : '';
   });
   useLayoutEffect(() => {
     if (!open) return;
@@ -319,14 +409,26 @@ export default function AyahMenu({
     );
     done();
   };
+  // Where the reader stopped: the last Ayah picked.
+  const stopped: BookmarkTarget = { kind: 'ayah', surah: to[0], ayah: to[1] };
+  const stoppedAt = t('one', { surah: values.toSurah, from: values.to });
+  const saved = bookmarkKey(stopped) in bookmarks;
+  const bookmark = () => {
+    withLibrary((library) => library.toggleBookmark(stopped)).then(
+      (kept) => say(t(kept ? 'bookmarked' : 'unbookmarked', { place: stoppedAt })),
+      (error: unknown) => say(problem(error)),
+    );
+    done();
+  };
   const play = () => {
     if (!catalog) return;
-    const played = playAyahs(catalog, saved, open);
+    const played = playAyahs(catalog, recitation, open);
     if (!played) say(tRange('noRecording'));
     else if (played.other) say(tRange('other', { reciter: played.using.reciter[locale] }));
     done();
   };
 
+  const Mark = saved ? BookmarkCheck : Bookmark;
   return (
     <fieldset
       ref={menuRef}
@@ -334,7 +436,7 @@ export default function AyahMenu({
       aria-label={t('label', { subject })}
       // A press in the menu keeps the text selected.
       onPointerDown={(event) => event.preventDefault()}
-      className="fixed z-30 flex min-w-0 select-none items-center gap-0.5 rounded-full border border-rule bg-paper-raised p-1 shadow-drop motion-safe:animate-menu-in"
+      className="group/menu fixed z-30 flex min-w-0 select-none items-center gap-0.5 rounded-full border border-rule bg-paper-raised p-1 shadow-drop data-beside:flex-col motion-safe:animate-menu-in"
     >
       {canSave && (
         <>
@@ -369,7 +471,18 @@ export default function AyahMenu({
               icon={<Eraser aria-hidden="true" strokeWidth={1.5} className={icon} />}
             />
           )}
-          <span aria-hidden="true" className="mx-1 h-5 w-px bg-rule" />
+          <span
+            aria-hidden="true"
+            className="mx-1 h-5 w-px bg-rule group-data-beside/menu:mx-0 group-data-beside/menu:my-1 group-data-beside/menu:h-px group-data-beside/menu:w-5"
+          />
+          <IconButton
+            size="sm"
+            label={t('bookmark', { place: stoppedAt })}
+            aria-pressed={saved}
+            onClick={bookmark}
+            className="max-[24rem]:size-8"
+            icon={<Mark aria-hidden="true" strokeWidth={1.5} className={icon} />}
+          />
         </>
       )}
       <button
@@ -380,10 +493,13 @@ export default function AyahMenu({
         className={cx(
           'touch-area inline-flex h-9 items-center gap-1.5 rounded-full ps-2 pe-3 text-sm font-semibold text-accent',
           'transition-colors duration-150 hover:bg-paper-sunken disabled:text-ink-faint max-sm:pe-2',
+          'group-data-beside/menu:px-2',
         )}
       >
         <Play aria-hidden="true" strokeWidth={1.5} className={icon} />
-        <span className="max-sm:sr-only">{t(single ? 'play' : 'playRange')}</span>
+        <span className="max-sm:sr-only group-data-beside/menu:sr-only">
+          {t(single ? 'play' : 'playRange')}
+        </span>
       </button>
       <IconButton
         size="sm"

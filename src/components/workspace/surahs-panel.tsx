@@ -1,6 +1,6 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { Bookmark, Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   type MouseEvent,
@@ -12,7 +12,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { SurahCalligraphy } from '@/components/quran/surah-banner';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { SegmentedControl } from '@/components/ui/segmented';
@@ -32,9 +31,11 @@ import { formatNumber, surahName } from '@/lib/format';
 import { type SurahType, surahs } from '@/lib/surah-list';
 import { matchesSurah, parseSurahQuery, type SurahQuery } from '@/lib/surah-search';
 import { closeDrawer, type SurahTab, useWorkspace } from '@/stores/workspace';
+import { BookmarksList } from './bookmarks-list';
+import { RowTitle, surahRowClasses } from './panel-row';
 
 type Filter = 'all' | SurahType;
-type DivisionTab = Exclude<SurahTab, 'surahs'>;
+type DivisionTab = Exclude<SurahTab, 'surahs' | 'bookmarks'>;
 
 /** What each division tab lists. The Hizb tab lists half Hizb, so either half can be reached. */
 const TAB_UNITS: Record<DivisionTab, Unit> = { juz: 'juz', hizb: 'half', page: 'page' };
@@ -97,32 +98,10 @@ function divisionHash(division: Division): string {
 }
 
 /**
- * Every row of every list (Surahs, Juz', Hizb, pages): at least 40px, centred on the Surah's
- * calligraphy, its focus ring drawn inside (the row is a contained box, globals.css .surah-row,
- * which would clip one drawn outside). The marked row also reads in semibold, so it never depends
- * on color alone.
- */
-const surahRowClasses =
-  'flex min-h-10 items-center gap-3 rounded-control px-3 py-1.5 max-[22rem]:gap-2 max-[22rem]:px-2 max-[22rem]:text-sm transition-colors duration-150 hover:bg-paper-sunken focus-visible:-outline-offset-2 aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent';
-
-/**
- * A Surah's title in a row, as its header draws it, compact (the owner's tenth and eleventh
- * passes): the King Fahd Complex's calligraphy, after an en dash in English (the English name
- * comes first). One scheme in every list of the panel; decoration, hidden from screen readers.
- */
-function RowTitle({ surah, english }: { surah: number; english: boolean }) {
-  return (
-    <span aria-hidden="true" className="surah-row-title">
-      {english && <span className="text-ink-muted">–</span>}
-      <SurahCalligraphy surah={surah} />
-    </span>
-  );
-}
-
-/**
  * The workspace's Surahs panel (spec §4.1), in its column or its drawer: one search over four
  * lists. The Surahs (by name, number or reference; Makki or Madani), and where each Juz', Hizb
- * (and its second half) and Mushaf page begins, from Tanzil's metadata. The Surah, Juz', half
+ * (and its second half) and Mushaf page begins, from Tanzil's metadata; and a fifth, the reader's
+ * own places (bookmarks-list.tsx; the owner's twenty-sixth pass). The Surah, Juz', half
  * Hizb and page the reader is at are marked and kept in view. A Surah opens its route; a division
  * or an Ayah is a place in the Mushaf already open, which the reader goes to. Loaded on demand.
  */
@@ -154,7 +133,7 @@ export default function SurahsPanel({
     useWorkspace.setState({ focusRequest: null });
   }, [focusRequest]);
 
-  const unit = tab === 'surahs' ? null : TAB_UNITS[tab];
+  const unit = tab === 'surahs' || tab === 'bookmarks' ? null : TAB_UNITS[tab];
   const divisions = useMemo(() => (unit ? divisionsOf(unit) : []), [unit]);
   const hereIn = unit && place ? unitOf(unit, place.surah, place.ayah) : null;
 
@@ -357,22 +336,41 @@ export default function SurahsPanel({
     });
   }
 
+  const tabs = (
+    <SegmentedControl<SurahTab>
+      legend={tw('tabsLegend')}
+      fill
+      name={`${id}-tab`}
+      value={tab}
+      onChange={(value) => useWorkspace.setState({ surahsTab: value })}
+      options={[
+        { value: 'surahs', label: tw('tabs.surahs') },
+        { value: 'juz', label: tw('tabs.juz') },
+        { value: 'hizb', label: tw('tabs.hizb') },
+        { value: 'page', label: tw('tabs.page') },
+        {
+          value: 'bookmarks',
+          label: tw('tabs.bookmarks'),
+          icon: <Bookmark aria-hidden="true" strokeWidth={1.5} className="size-4.5" />,
+          iconOnly: true,
+        },
+      ]}
+    />
+  );
+
+  if (tab === 'bookmarks') {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="border-b border-rule p-3">{tabs}</div>
+        <BookmarksList onNavigate={onNavigate} jump={jump} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="space-y-3 border-b border-rule px-3 pt-3 pb-3">
-        <SegmentedControl<SurahTab>
-          legend={tw('tabsLegend')}
-          fill
-          name={`${id}-tab`}
-          value={tab}
-          onChange={(value) => useWorkspace.setState({ surahsTab: value })}
-          options={[
-            { value: 'surahs', label: tw('tabs.surahs') },
-            { value: 'juz', label: tw('tabs.juz') },
-            { value: 'hizb', label: tw('tabs.hizb') },
-            { value: 'page', label: tw('tabs.page') },
-          ]}
-        />
+        {tabs}
         <div className="relative">
           <label htmlFor={`${id}-q`} className="sr-only">
             {unit ? tw(`searchDivision.${tab as DivisionTab}`) : t('searchLabel')}

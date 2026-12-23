@@ -3,7 +3,13 @@
 import type { ReactNode } from 'react';
 import { cx } from '@/lib/cx';
 
-export type SegmentedOption<T extends string> = { value: T; label: string; icon?: ReactNode };
+export type SegmentedOption<T extends string> = {
+  value: T;
+  label: string;
+  icon?: ReactNode;
+  /** Draw this option's icon alone; with `fill`, each option then takes the room it needs. */
+  iconOnly?: boolean;
+};
 
 /**
  * A small group of radio buttons drawn as one control (design system §5, like the Ayah display
@@ -44,7 +50,8 @@ export function SegmentedControl<T extends string>({
             ? columns === 3
               ? 'grid grid-cols-3'
               : cx(
-                  'grid auto-cols-fr grid-flow-col',
+                  'grid grid-flow-col',
+                  !options.some((option) => option.iconOnly) && 'auto-cols-fr',
                   fill === 'phone' && 'sm:inline-flex sm:max-w-full',
                 )
             : 'inline-flex max-w-full flex-wrap',
@@ -53,7 +60,7 @@ export function SegmentedControl<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            title={iconsOnly ? option.label : undefined}
+            title={iconsOnly || option.iconOnly ? option.label : undefined}
             className={cx(
               // relative: the hidden radio sits inside its label (a touch screen reader finds it there).
               // Taller for a finger.
@@ -75,7 +82,11 @@ export function SegmentedControl<T extends string>({
               className="sr-only"
             />
             {option.icon}
-            {iconsOnly ? <span className="sr-only">{option.label}</span> : option.label}
+            {iconsOnly || option.iconOnly ? (
+              <span className="sr-only">{option.label}</span>
+            ) : (
+              option.label
+            )}
           </label>
         ))}
       </div>

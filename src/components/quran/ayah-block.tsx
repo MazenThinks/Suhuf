@@ -56,6 +56,7 @@ export function AyahBlock({
   translation,
   current = false,
   mark,
+  saved,
   actions,
   id = `ayah-${number}`,
 }: {
@@ -65,6 +66,8 @@ export function AyahBlock({
   current?: boolean;
   /** The colour the reader highlighted it in. */
   mark?: HighlightColor;
+  /** Bookmarked: a ribbon at its number (globals.css); the bookmark button says it. */
+  saved?: boolean;
   actions?: ReactNode;
   /** Anchor for links to this Ayah. Override only when a page shows more than one Surah. */
   id?: string;
@@ -75,6 +78,7 @@ export function AyahBlock({
       id={id}
       aria-current={current ? 'true' : undefined}
       data-band="block"
+      data-saved={saved || undefined}
       className="group relative scroll-mt-40 scroll-mb-24 px-4 py-4"
     >
       <span className="sr-only">{t('ayahNumber', { number })}</span>

@@ -301,6 +301,44 @@
     0 0 0 calc(0.12em + 1.5px) var(--accent);
 }
 
+/* Text copied is the text alone, without the words for screen readers ("Ayah 101") between Ayahs. */
+[data-reader-view] .sr-only {
+  user-select: none;
+}
+
+/*
+ * Quran text selected in the reader (lib/selection-band.ts; the owner's twenty-sixth pass): the
+ * selection is the browser's, but its band is one shape for the paragraph, line meeting line, drawn
+ * beneath the text and the highlights on a layer of its own. The browser's own, a box a word, left
+ * bare gaps between the words of a filled line and cut off the marks that reach past a word. The
+ * browser's stays until the script has loaded, on iOS (which draws its own and takes no colour from
+ * a page) and in forced colours.
+ */
+@media (forced-colors: none) {
+  @supports not (-webkit-touch-callout: none) {
+    [data-selection] .quran-text {
+      &::selection,
+      & ::selection {
+        background-color: transparent;
+        color: currentcolor;
+      }
+    }
+    .quran-text[data-selected] {
+      position: relative;
+      &::before {
+        content: '';
+        position: absolute;
+        /* REACH_MOST on each side. */
+        inset: 0 -8px;
+        z-index: -2;
+        background-color: var(--accent-soft);
+        clip-path: var(--selection);
+        pointer-events: none;
+      }
+    }
+  }
+}
+
 /*
  * Ayah per line's focus (the owner's thirteenth pass; a switch in the toolbar, saved): the Ayahs
  * around the active one (the one recited while the page follows it, else the one at the middle of
@@ -1581,6 +1619,36 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
 }
 
 /*
+ * In the reader an Ayah's number opens its menu (components/quran/ayah-menu.tsx; the owner's
+ * twenty-sixth pass), and a bookmarked Ayah's has a small ribbon hanging from it. Drawn over the
+ * sign, it takes no room and adds no character.
+ */
+@media (hover: hover) and (pointer: fine) {
+  [data-selection] .ayah-end {
+    cursor: pointer;
+    &:hover {
+      color: var(--accent);
+    }
+  }
+}
+[data-saved] .ayah-end {
+  position: relative;
+  color: var(--accent);
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 0;
+    margin-inline: auto;
+    width: 0.3em;
+    height: 0.55em;
+    translate: 0 0.5em;
+    background-color: var(--accent);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  }
+}
+
+/*
  * Touch screens (design system §4, Phones and touch; the owner's twenty-second pass).
  *
  * touch-area: a control drawn small keeps its size and takes a finger's press around it: 44px tall
@@ -1815,7 +1883,12 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   }
 }
 
-/* Reduced motion must win over every transition and animation, so !important is intended here. */
+/*
+ * Reduced motion must win over every transition and animation, so !important is intended here. No
+ * transition at all, rather than a very short one: that would be one of every property of every
+ * element, and a style just set would still measure as it was (lib/mushaf-lines measures what it
+ * sets, and filled the lines over and over).
+ */
 /* biome-ignore-start lint/complexity/noImportantStyles: see above */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1823,7 +1896,7 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

@@ -14,6 +14,7 @@ import { BACKUP_MAX_BYTES, type BackupProblem, type Bookmark } from '@/lib/libra
 import { type Catalog, useCatalog } from '@/lib/use-catalog';
 import { useLibrary, withLibrary } from '@/stores/library';
 import { withEngine } from '@/stores/player';
+import { ContinueReading } from './continue-reading';
 import { HistoryList, SurahLabel, surahMetas } from './history-list';
 import { Playlists } from './playlists';
 import { useLibraryProblem, useLibraryStatus } from './use-library';
@@ -72,6 +73,10 @@ export function LibraryView() {
 
   return (
     <>
+      {/* The last place read in the Quran, if there is one. */}
+      <div className="mt-6 empty:hidden">
+        <ContinueReading />
+      </div>
       <Section
         id={`${id}-history`}
         title={t('continueTitle')}

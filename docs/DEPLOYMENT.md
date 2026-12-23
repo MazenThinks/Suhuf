@@ -95,6 +95,9 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 - [ ] **Page by page** (tap the text, then the last button of the small bar at the top): swipe right for the next page, left for the one before; one swipe turns one page, and a slanted swipe doesn't move the page up or down. The page stands whole. Tap: the buttons come and go. Pinch to zoom still works.
 - [ ] Play from there: the player is a strip at the bottom edge, under the last line and clear of the iPhone's home bar, and the page turns after Ayah 29.
 - [ ] One Ayah: next and previous; the frame stays in place while the Ayah changes. Try Al-Baqarah 282, the longest.
+- [ ] **Bookmarks**: tap an Ayah's number, then the bookmark in the small menu: a ribbon shows under the number. Open *Surahs* at the top, then the bookmark tab: it is there, and a tap goes to it.
+- [ ] **Stop and resume**: read a page or two, close the browser, open the home page: "Continue from …" goes back to where you were. Open *Quran* instead: the same is offered at the bottom.
+- [ ] Press long on a word and drag the handles over a few lines: the phone's own selection, with Suhuf's menu under it, not over the lines selected. On Android the band is Suhuf's, one clean shape; on an iPhone it is the system's.
 - [ ] Turn the phone sideways, switch dark and light, Arabic and English.
 
 **2. Sound with the screen locked** (the one most likely to differ from the tests)

@@ -47,6 +47,7 @@
   },
   "Quran": {
     "ayahNumber": "Ayah {number}",
+    "ayahSaved": "Ayah {number}, bookmarked",
     "actionsLabel": "Ayah actions",
     "actions": {
       "bookmark": "Bookmark",
@@ -135,7 +136,7 @@
   },
   "States": {
     "loading": "Loading",
-    "empty": "No bookmarks yet. Tap the bookmark icon next to any Ayah.",
+    "empty": "No bookmarks yet. In the Quran, press an Ayah's number, then the bookmark.",
     "emptyAction": "Open the Quran",
     "error": "The translation couldn't be loaded.",
     "retry": "Try again",
@@ -151,7 +152,7 @@
     "typefacesTitle": "Fonts and icons",
     "license": "License:",
     "privacyTitle": "Privacy",
-    "privacy": "Suhuf has no accounts, no ads and no analytics. Your choices of language, appearance and reading settings are saved in your browser only.",
+    "privacy": "Suhuf has no accounts, no ads and no analytics. Your choices of language, appearance and reading settings, and your last place in the Quran, are saved in your browser only.",
     "privacyPictures": "The videos' pictures on the Dawah pages come from YouTube, so Google can see that a Dawah page was opened. A switch over the feed turns them off. A video itself is asked for only when you press Play.",
     "privacyLive": "The home page and the Dawah pages also ask a small service of Suhuf's own, which runs at Cloudflare, for the newest videos. It keeps nothing about you. It learns of new videos through YouTube API Services: by using these pages you agree to the YouTube Terms of Service, and the Google Privacy Policy applies. Links to both are above, beside YouTube.",
     "translationsTitle": "Translations",
@@ -531,6 +532,9 @@
     "remove": "Remove the highlight",
     "highlighted": "Highlighted in {color}",
     "removed": "Highlight removed",
+    "bookmark": "Bookmark {place}",
+    "bookmarked": "Bookmarked: {place}",
+    "unbookmarked": "Bookmark removed: {place}",
     "colors": {
       "gold": "gold",
       "green": "green",
@@ -791,7 +795,8 @@
       "surahs": "Surahs",
       "juz": "Juz'",
       "hizb": "Hizb",
-      "page": "Pages"
+      "page": "Pages",
+      "bookmarks": "Bookmarks"
     },
     "searchDivision": {
       "juz": "Juz' number or Surah",
@@ -808,9 +813,20 @@
     "onPage": ", page {page}",
     "surahIndex": "All Surahs, with their meanings"
   },
+  "Bookmarks": {
+    "lastRead": "Last read",
+    "lastReadEmpty": "As you read, your place is kept here, on this device only.",
+    "continueFrom": "Continue from {place}",
+    "dismiss": "Not now",
+    "forget": "Forget this place",
+    "list": "Bookmarks",
+    "empty": "No bookmarks yet. In the text, press an Ayah's number (or select some of its words), then the bookmark.",
+    "remove": "Remove the bookmark: {place}",
+    "all": "All of My Library"
+  },
   "Hints": {
     "label": "Tip:",
     "dismiss": "Dismiss tip",
-    "mushaf": "This is the whole Mushaf, page after page: keep scrolling, or open Surahs to jump to any Surah, Juz', Hizb or page. Reading settings, above, change the display: Mushaf pages, one Ayah per line with its translation, or one Ayah at a time."
+    "mushaf": "This is the whole Mushaf, page after page. Open Surahs to jump to any Surah, Juz', page or bookmark; press an Ayah's number to bookmark, highlight or play it. Reading settings, above, change the display: pages, one Ayah per line, or one Ayah at a time."
   }
 }

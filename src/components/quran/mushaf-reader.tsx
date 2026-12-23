@@ -76,16 +76,17 @@ import {
   useSpread,
   useWorkspace,
 } from '@/stores/workspace';
-import type { AyahMenuRequest } from './ayah-menu';
 import { AyahFocus, MushafPageView, type ReaderCurrent } from './mushaf-view';
+import type { AyahMenuRequest } from './reader-extras';
 import { RELOAD_KEY, ReaderPlaceScript } from './reader-place-script';
 import { SurahTitle } from './surah-banner';
 import type { SurahTexts, TranslationReport } from './translation-source';
 
 // Loaded the first time a reader opens a Tafsir.
 const TafsirDialog = dynamic(() => import('./tafsir-dialog'), { ssr: false });
-// Loaded after the page: the menu for the text selected (highlight, play, share).
-const AyahMenu = dynamic(() => import('./ayah-menu'), { ssr: false });
+// Loaded after the page: the band and the menu for the text selected (highlight, bookmark, play,
+// share), and the way back to the last place read.
+const ReaderExtras = dynamic(() => import('./reader-extras'), { ssr: false });
 // Loaded for a reader who turns the Mushaf page by page.
 const MushafSlides = dynamic(() => import('./mushaf-slides'), { ssr: false });
 // Loaded the first time some Ayahs are shared.
@@ -102,6 +103,8 @@ const NARROWEST = '@max-[19.5rem]:size-8';
 /** Where a wheel, key or touch belongs to something else than the text (see `upward`). */
 const ELSEWHERE =
   '[data-panel], dialog, input, textarea, select, [contenteditable], [role="listbox"]';
+const elsewhere = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(ELSEWHERE) !== null;
 
 /** The locked frame (One Ayah, page by page) whole again: the page at its top, the credits no longer over it. */
 function uncoverFrame() {
@@ -662,7 +665,8 @@ export function MushafReader({
     };
     bring(jump.smooth && !reduce);
     // The text above can still grow (a web font loading, pages added above), which would push the
-    // target down. Keep it in place until the reader scrolls or types, or for 10 seconds.
+    // target down. Keep it in place until the reader scrolls or types, or for 10 seconds. (Not what
+    // they press in a panel: the list of bookmarks they came from stays under the pointer.)
     const view = viewRef.current;
     if (!view) return;
     // A page joining below as one is dropped above can leave the text as tall as it was (a phone's
@@ -686,14 +690,17 @@ export function MushafReader({
       keepPlace();
       observer.disconnect();
       window.clearTimeout(timer);
-      for (const type of interactions) window.removeEventListener(type, stop);
+      for (const type of interactions) window.removeEventListener(type, touched);
     };
     const done = () => {
       stop();
       setJump(null);
     };
+    const touched = (event: Event) => {
+      if (!elsewhere(event.target)) done();
+    };
     const timer = window.setTimeout(done, 10_000);
-    for (const type of interactions) window.addEventListener(type, done, { passive: true });
+    for (const type of interactions) window.addEventListener(type, touched, { passive: true });
     return stop;
   }, [hydrated, jump, framed, keepPlace, glide]);
 
@@ -711,9 +718,6 @@ export function MushafReader({
       if (y < lastY.current - 1 && !holding.current) allow();
       lastY.current = y;
     };
-    // Not a wheel, key or finger meant for a panel, a drawer or a field (Home in the reciters' list).
-    const elsewhere = (target: EventTarget | null) =>
-      target instanceof Element && target.closest(ELSEWHERE) !== null;
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY < 0 && !elsewhere(event.target)) allow();
     };
@@ -1637,7 +1641,7 @@ export function MushafReader({
       )}
 
       {hydrated && (
-        <AyahMenu
+        <ReaderExtras
           view={viewRef}
           top={below}
           bottom={readingBottom}

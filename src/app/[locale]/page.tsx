@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { HomeLatest } from '@/components/dawah/home-latest';
 import { ContinueListening } from '@/components/library/continue-listening';
+import { ContinueReading } from '@/components/library/continue-reading';
 import { FeaturedReciters } from '@/components/reciters/featured-reciters';
 import { requireLocale } from '@/i18n/locale';
 import { Link } from '@/i18n/navigation';
@@ -41,6 +42,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             {label}
           </Link>
         ))}
+        <ContinueReading />
       </div>
 
       <FeaturedReciters

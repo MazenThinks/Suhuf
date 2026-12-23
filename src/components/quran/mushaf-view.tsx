@@ -75,11 +75,12 @@ function PageHead({ page, variant }: { page: MushafPage; variant: 'lines' | 'flo
       </div>
     );
   }
-  // A quiet line over the page: its number at the start, its Juz' and Hizb at the end. On a phone,
+  // A quiet line over the page: its number at the start, its Juz' and Hizb at the end, left out of
+  // text selected across pages. On a phone,
   // where the controls step aside for it, the Surah it begins in too, as a printed page's own line.
   const meta = surahs[(page.segments[0]?.surah ?? 0) - 1];
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 text-xs text-ink-muted max-sm:px-2.5 max-sm:pb-0.5 max-sm:leading-5">
+    <div className="flex select-none flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 text-xs text-ink-muted max-sm:px-2.5 max-sm:pb-0.5 max-sm:leading-5">
       {meta && <p className="truncate sm:hidden">{surahName(meta, locale)}</p>}
       <h2 className="font-semibold">{title}</h2>
       <p>{divisions}</p>
@@ -153,6 +154,7 @@ export function MushafPageView({
                     translation={handlers.translationOf?.(segment.surah, number)}
                     current={isCurrent(segment.surah, number)}
                     mark={handlers.markOf?.(segment.surah, number)}
+                    saved={handlers.bookmarked?.(segment.surah, number)}
                     actions={
                       actions && (
                         <AyahActions
@@ -185,13 +187,13 @@ export function MushafPageView({
         {title(segment)}
         <OpeningMedallion>
           {bismillah(segment)}
-          <FlowText segment={segment} current={current} markOf={handlers.markOf} centred />
+          <FlowText segment={segment} current={current} handlers={handlers} centred />
         </OpeningMedallion>
       </Fragment>
     ) : (
       <Fragment key={segment.surah}>
         {head(segment)}
-        <FlowText segment={segment} current={current} markOf={handlers.markOf} centred={false} />
+        <FlowText segment={segment} current={current} handlers={handlers} centred={false} />
       </Fragment>
     ),
   );
@@ -278,12 +280,12 @@ function OpeningMedallion({ children }: { children: ReactNode }) {
 function FlowText({
   segment,
   current,
-  markOf,
+  handlers,
   centred,
 }: {
   segment: MushafSegment;
   current: ReaderCurrent;
-  markOf?: AyahHandlers['markOf'];
+  handlers: AyahHandlers;
   /** Pages 1 and 2, whose short lines the Mushaf centres as they are. */
   centred: boolean;
 }) {
@@ -312,7 +314,8 @@ function FlowText({
       >
         {numbers(segment.from, segment.to).map((number) => {
           const isCurrent = current?.surah === segment.surah && current.ayah === number;
-          const mark = markOf?.(segment.surah, number);
+          const mark = handlers.markOf?.(segment.surah, number);
+          const saved = handlers.bookmarked?.(segment.surah, number);
           const text = segment.ayahs[number - segment.from] ?? '';
           const starts = breaks.get(number) ?? [];
           const signStarts = starts.length > 0 && starts.includes(wordGroups(text).length);
@@ -324,11 +327,12 @@ function FlowText({
                 aria-current={isCurrent ? 'true' : undefined}
                 data-band="inline"
                 data-mark={mark}
+                data-saved={saved || undefined}
                 className="scroll-mt-40 scroll-mb-24"
               >
                 <span>
                   <span lang={locale} className="sr-only">
-                    {t('ayahNumber', { number })}{' '}
+                    {t(saved ? 'ayahSaved' : 'ayahNumber', { number })}{' '}
                   </span>
                   {mark && <MarkedLabel color={mark} />}
                   <AyahText text={text} words breaks={starts} />
@@ -534,6 +538,7 @@ export function AyahFocus({
             <div
               id={ayahId(surah, ayah)}
               aria-current={current === 'ayah' ? 'true' : undefined}
+              data-saved={bookmarked || undefined}
               className="px-2 py-2"
             >
               {text === null ? (

@@ -39,8 +39,8 @@ export const SPREAD_QUERY = '(width >= 80rem)';
 
 const PREFERENCE = { surahs: 'surahsPanel' } as const;
 
-/** The Surahs panel's lists: the Surahs, or where each Juz', Hizb or page begins. */
-export const SURAH_TABS = ['surahs', 'juz', 'hizb', 'page'] as const;
+/** The Surahs panel's lists: the Surahs, where each Juz', Hizb or page begins, or the reader's places. */
+export const SURAH_TABS = ['surahs', 'juz', 'hizb', 'page', 'bookmarks'] as const;
 export type SurahTab = (typeof SURAH_TABS)[number];
 
 type WorkspaceState = {
