@@ -317,6 +317,9 @@ export default function PlayerDock() {
           : t('errorUnavailable')
       : undefined;
   const seek = (seconds: number) => withEngine((engine) => engine.seek(seconds + spanStart));
+  const seekSlider = (
+    <SeekSlider position={position} duration={duration} buffered={state.buffered} onSeek={seek} />
+  );
   const canNext = canStep(state.queue, state.index, 1);
   const canPrevious = canStep(state.queue, state.index, -1);
 
@@ -344,6 +347,7 @@ export default function PlayerDock() {
             .filter(Boolean)
             .join(' · '),
           error,
+          exact: seekSlider,
           // One file per Ayah: the place among them, not the seconds of each.
           seek:
             state.sync === 'per-ayah' && to > from ? (
@@ -355,12 +359,7 @@ export default function PlayerDock() {
                 onAyah={(ayah) => withEngine((engine) => void engine.goToAyah(ayah))}
               />
             ) : (
-              <SeekSlider
-                position={position}
-                duration={duration}
-                buffered={state.buffered}
-                onSeek={seek}
-              />
+              seekSlider
             ),
         }}
         volume={
@@ -379,6 +378,7 @@ export default function PlayerDock() {
         onNext={() => withEngine((engine) => engine.stepSurah(1))}
         more={
           <PlayerControls
+            around={form === 'card'}
             position={position}
             duration={duration}
             buffered={state.buffered}

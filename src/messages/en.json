@@ -310,7 +310,6 @@
     "narratorUnnamed": "As the text of the Hadith names them",
     "source": "Source",
     "number": "Number",
-    "gradeSource": "The grading is HadeethEnc.com's, in its own words.",
     "topicsLabel": "Topics",
     "otherLanguage": "Read it in Arabic",
     "explanation": "Explanation",
@@ -332,7 +331,6 @@
     "verifyDorar": "Search Dorar.net",
     "verifyDorarNote": "Rulings of the Hadith scholars, in Arabic",
     "newTab": "(opens in a new tab)",
-    "credit": "Text and explanation from <link>HadeethEnc.com</link>, unchanged: {versions}. Found a mistake? Please tell HadeethEnc.com.",
     "versionAr": "Arabic version {version}",
     "versionEn": "English version {version}",
     "and": "{one} and {two}"

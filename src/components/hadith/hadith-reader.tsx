@@ -132,7 +132,6 @@ function Reference({ hadith, english }: { hadith: ArabicHadith; english: English
         <Fact label={t('grade')}>
           {own && <p>{own.grade}</p>}
           <p>{inArabic(hadith.grade)}</p>
-          <p className="mt-1 text-sm text-ink-muted">{t('gradeSource')}</p>
         </Fact>
         {hadith.topics.length > 0 && (
           <Fact label={t('topicsLabel')}>
@@ -274,14 +273,11 @@ function Article({
   hadith,
   english,
   stepped,
-  versions,
 }: {
   hadith: ArabicHadith;
   english: EnglishHadith | null;
   /** Reached from another Hadith: the focus moves to this one. */
   stepped: boolean;
-  /** Of the source's files, in Arabic and in English (their terms ask for them to be shown). */
-  versions: { ar: string; en: string | null };
 }) {
   const t = useTranslations('Hadith');
   const locale = useLocale() as Locale;
@@ -302,10 +298,6 @@ function Article({
   }, [stepped, hadith.id]);
 
   const arabicParts = <ArabicParts hadith={hadith} />;
-  const version = {
-    ar: t('versionAr', { version: versions.ar }),
-    en: versions.en && t('versionEn', { version: versions.en }),
-  };
 
   return (
     <article>
@@ -378,17 +370,6 @@ function Article({
           </SourceText>
         </More>
       )}
-
-      <p className="mt-8 text-sm text-ink-muted">
-        {t.rich('credit', {
-          link: (chunks) => (
-            <a href="https://hadeethenc.com" className={cx('touch-area inline-block', linkClasses)}>
-              {chunks}
-            </a>
-          ),
-          versions: own && version.en ? t('and', { one: version.en, two: version.ar }) : version.ar,
-        })}
-      </p>
     </article>
   );
 }
@@ -437,7 +418,6 @@ function Body({
       hadith={hadith}
       english={(english || null)?.hadiths.find((h) => h.id === hadith.id) ?? null}
       stepped={stepped}
-      versions={{ ar: arabic.source.version, en: english ? english.source.version : null }}
     />
   );
 }

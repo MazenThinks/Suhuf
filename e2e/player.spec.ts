@@ -106,7 +106,7 @@ for (const locale of ['en', 'ar'] as const) {
 
     // At the end of the Surah it stops (the owner's tenth pass: Repeat range 1, nothing after it).
     await openPlayer(page, locale);
-    await moreControls(page, locale)
+    await bar(page)
       .getByRole('slider', { name: message(locale, 'Player.seek') })
       .press('End');
     await expect
@@ -218,7 +218,7 @@ test('a VBR recording is followed from its start only, and says so when a move l
   await expect(rangeSection(page)).not.toContainText(message('en', 'Range.repeatVerseUnavailable'));
 
   // A move within the file: the Ayah is no longer known exactly, so nothing is highlighted.
-  await panel.getByRole('slider', { name: 'Position' }).press('ArrowRight');
+  await bar(page).getByRole('slider', { name: 'Position' }).press('ArrowRight');
   await expect(panel).toContainText(message('en', 'Player.syncLost'));
   await expect(page.locator('main').getByText(message('en', 'Player.syncLost'))).toBeVisible();
   await expect(page.locator('main [aria-current="true"]')).toHaveCount(0);
@@ -627,12 +627,15 @@ test('the bar expands in place on hover, on keyboard focus and on a press; Escap
   await expect(more).toBeHidden();
   await expect(bar(page).locator(':scope > fieldset')).toHaveJSProperty('inert', true);
   const place = await row.boundingBox();
+  if (!place) throw new Error('no row');
 
-  // A resting pointer opens it, upward: the bar's own row stays where it was.
+  // A resting pointer opens it, around the bar's own row, which stays where it was.
   await title.hover();
   await expect(title).toHaveAttribute('aria-expanded', 'true');
   await expect(more.getByRole('button', { name: 'Next Ayah' })).toBeVisible();
-  expect(await row.boundingBox()).toEqual(place);
+  const now = await row.boundingBox();
+  expect(now).toMatchObject({ x: place.x, width: place.width, height: place.height });
+  expect(now?.y).toBeCloseTo(place.y, 1);
   // Escape folds it with the pointer still on it (WCAG 1.4.13); it stays folded until the pointer
   // leaves and comes back.
   await page.keyboard.press('Escape');
@@ -673,6 +676,138 @@ test('the bar expands in place on hover, on keyboard focus and on a press; Escap
   await expect(title).toHaveAttribute('aria-expanded', 'false');
   await expect(more).toBeHidden();
 });
+
+/*
+ * One surface (the owner's thirty-first pass): the bar grows, in every form; nothing opens beside
+ * it. What was under the pointer stays under it, in every frame of the way.
+ */
+for (const locale of ['en', 'ar'] as const) {
+  for (const [form, width, height, playing] of [
+    ['the card', 1440, 900, true],
+    ['the stack', 1000, 720, true],
+    ['the idle bar', 1280, 800, false],
+    ['the strip on a phone', 390, 844, true],
+    ['the stack beside a phone held sideways', 932, 430, true],
+  ] as const) {
+    test(`(${locale}) ${form} opens in place, as one surface`, async ({ page, context }) => {
+      await mockSources(context);
+      await savePreferences(context, { translation: null });
+      await page.setViewportSize({ width, height });
+      await page.goto(`/${locale}/quran/112/`);
+      await hydrated(page);
+      if (playing) {
+        await playSurah(page, 112, locale);
+        await expect(bar(page)).toContainText(surahTitle(locale, 112));
+        await bar(page)
+          .getByRole('button', { name: message(locale, 'Player.pause'), exact: true })
+          .click();
+      }
+      await page.mouse.move(width / 2, 90);
+      const title = playerTitle(page, locale);
+      await expect(title).toHaveAttribute('aria-expanded', 'false');
+      const rects = () =>
+        bar(page).evaluate((section) => {
+          const of = (element: Element | null) => {
+            const { left, right, top, bottom } = (element as Element).getBoundingClientRect();
+            return { left, right, top, bottom };
+          };
+          return { bar: of(section), row: of(section.querySelector('[data-player-main]')) };
+        });
+      await expect(moreControls(page, locale)).toBeHidden();
+      const folded = await rects();
+
+      // Every frame, from the press until it rests open.
+      const frames = bar(page).evaluate(async (section) => {
+        const row = section.querySelector('[data-player-main]') as Element;
+        const seen: { row: number[]; bar: number[] }[] = [];
+        const start = performance.now();
+        while (performance.now() - start < 900) {
+          await new Promise(requestAnimationFrame);
+          const [r, b] = [row.getBoundingClientRect(), section.getBoundingClientRect()];
+          seen.push({ row: [r.x, r.y], bar: [b.left, b.right, b.top, b.bottom] });
+        }
+        return seen;
+      });
+      await title.click();
+      await expect(title).toHaveAttribute('aria-expanded', 'true');
+      for (const frame of await frames) {
+        // (Within what the browser rounds a centred height to, a 64th of a pixel or two.)
+        expect(Math.abs((frame.row[0] ?? 0) - folded.row.left)).toBeLessThan(0.05);
+        expect(Math.abs((frame.row[1] ?? 0) - folded.row.top)).toBeLessThan(0.05);
+      }
+      const open = await rects();
+      // Grown around where it was, within the window; still at its own edge.
+      expect(open.bar.left).toBeLessThanOrEqual(folded.bar.left + 0.5);
+      expect(open.bar.right).toBeGreaterThanOrEqual(folded.bar.right - 0.5);
+      expect(open.bar.top).toBeLessThan(folded.bar.top);
+      expect(open.bar.bottom).toBeGreaterThanOrEqual(folded.bar.bottom - 0.5);
+      expect(open.bar.left).toBeGreaterThanOrEqual(0);
+      expect(open.bar.right).toBeLessThanOrEqual(width);
+      expect(open.bar.top).toBeGreaterThanOrEqual(0);
+      expect(open.bar.bottom).toBeLessThanOrEqual(height);
+      if (width >= 900) {
+        const [was, is] =
+          locale === 'ar' ? [folded.bar.left, open.bar.left] : [folded.bar.right, open.bar.right];
+        expect(is).toBeCloseTo(was, 0);
+      }
+
+      const inside = await bar(page).evaluate((section) => {
+        const all = section.getBoundingClientRect();
+        const outside: string[] = [];
+        const boxed: string[] = [];
+        for (const element of section.querySelectorAll(
+          '[data-player-main], fieldset, fieldset *',
+        )) {
+          const css = getComputedStyle(element);
+          // (A photo's ring and a switch's knob are shadows too: what is as wide as a box counts.)
+          if (css.boxShadow !== 'none' && element.getBoundingClientRect().width > 100)
+            boxed.push(element.className.toString());
+          if (element.closest('.sr-only') || !element.matches('button, a, input, select, h3, p'))
+            continue;
+          const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+          // (What a scrolled column hides is no control outside the bar.)
+          const area = element.closest('[data-scroll-area]')?.getBoundingClientRect();
+          if (width < 2 || height < 2 || (area && (top >= area.bottom || bottom <= area.top)))
+            continue;
+          if (left < all.left - 1 || right > all.right + 1)
+            outside.push(element.outerHTML.slice(0, 90));
+          if (!area && (top < all.top - 1 || bottom > all.bottom + 1))
+            outside.push(element.outerHTML.slice(0, 90));
+        }
+        // No control lies over another.
+        const controls = [...section.querySelectorAll('button, a, select, input')].flatMap(
+          (one) => {
+            const { x, y, width, height } = one.getBoundingClientRect();
+            const at = document.elementFromPoint(x + width / 2, y + height / 2);
+            const shown =
+              one.checkVisibility({ visibilityProperty: true }) && width > 2 && height > 2;
+            const area = one.closest('[data-scroll-area]')?.getBoundingClientRect();
+            const scrolledOut = area && (y + height / 2 < area.top || y + height / 2 > area.bottom);
+            const reached =
+              at === one || one.contains(at) || Boolean(at?.contains(one) && at.closest('label'));
+            return shown && !scrolledOut && !reached ? [one.outerHTML.slice(0, 120)] : [];
+          },
+        );
+        return { outside, boxed, covered: controls };
+      });
+      expect(inside.outside).toEqual([]);
+      expect(inside.covered).toEqual([]);
+      // Nothing in it is a box of its own that floats: the shadow is the bar's alone.
+      expect(inside.boxed).toEqual([]);
+      if (playing) {
+        // One position slider and one volume, whatever the form.
+        const seek = bar(page).getByRole('slider', { name: message(locale, 'Player.seek') });
+        await expect(seek).toHaveCount(1);
+      }
+      await expectNoAxeViolations(page);
+
+      // Folded again, it is as it was.
+      await page.keyboard.press('Escape');
+      await expect(moreControls(page, locale)).toBeHidden();
+      await expect.poll(rects).toEqual(folded);
+    });
+  }
+}
 
 test('with reduced motion, the bar opens and folds without moving', async ({ page, context }) => {
   await mockSources(context);
@@ -806,8 +941,8 @@ test('Repeat range 2: two Ayahs twice, then it stops; the seek bar covers only t
   await playRange(page);
   await expectHighlights(page, ['ayah-67-3', 'ayah-67-4', 'ayah-67-3', 'ayah-67-4'], 15_000);
   // Mocked timings: Ayah 3 starts at 3 s, Ayah 4 ends at 4.8 s.
-  const panel = await openPlayer(page);
-  await expect(panel.getByRole('slider', { name: 'Position' })).toHaveAttribute('max', '1');
+  await openPlayer(page);
+  await expect(bar(page).getByRole('slider', { name: 'Position' })).toHaveAttribute('max', '1');
   await expect.poll(async () => (await mediaState(page)).state, { timeout: 10_000 }).toBe('paused');
   await page.waitForTimeout(1500);
   expect(await highlights(page)).toEqual(['ayah-67-3', 'ayah-67-4', 'ayah-67-3', 'ayah-67-4']);
@@ -910,7 +1045,7 @@ test('a page that spans two Surahs: queued one item per Surah, played in order, 
 
   // Ayah 11 is the Surah's last: this item plays to the end of its file (here, the mock's silence).
   const panel = await openPlayer(page);
-  await panel.getByRole('slider', { name: 'Position' }).press('End');
+  await bar(page).getByRole('slider', { name: 'Position' }).press('End');
   // Then Al-Munaafiqoon from its start, Bismillah included, to Ayah 4, and no further.
   await expect(bar(page)).toContainText('Surah Al-Munaafiqoon', { timeout: 10_000 });
   await expect(bar(page)).toContainText('Your range · Ayahs 1–4');

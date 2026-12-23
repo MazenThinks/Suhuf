@@ -713,8 +713,8 @@ test.describe('a range across Surahs and divisions', () => {
     await expectHighlights(page, ['ayah-62-9', 'ayah-62-10']);
 
     // Al-Jumu'ah's last Ayah plays to the end of its file; then Al-Munafiqun opens with it.
-    const player = await openPlayer(page);
-    const seek = player.getByRole('slider', { name: 'Position' });
+    await openPlayer(page);
+    const seek = bar(page).getByRole('slider', { name: 'Position' });
     await expect(seek).toBeEnabled();
     await seek.press('End');
     await expect(bar(page)).toContainText('Your range · Ayahs 1–4', { timeout: 10_000 });
@@ -757,7 +757,7 @@ test.describe('a range across Surahs and divisions', () => {
     // To An-Naas, and no further: the last Surah's end is the range's.
     await player.getByRole('listitem').last().getByRole('button').first().click();
     await expect(bar(page)).toContainText('Surah An-Naas');
-    const seek = player.getByRole('slider', { name: 'Position' });
+    const seek = bar(page).getByRole('slider', { name: 'Position' });
     await expect(seek).toBeEnabled();
     await seek.press('End');
     await expect

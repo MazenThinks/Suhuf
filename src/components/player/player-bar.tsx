@@ -40,10 +40,11 @@ const HOVER_CLOSE_MS = 400;
  * (RangeEditor) is one hover away.
  *
  * Expanding in place (owner, 2026-12-18, in place of the full player's side panel): with `more`,
- * the bar reveals those controls, upward above its own row, or from 900px in a card beside it, while
- * a mouse rests on it (not on the mini-player's sliders, which are used in place), while keyboard
- * focus is inside it, or once the title is pressed (a tap on a touch screen); pressed again, Escape
- * or a press elsewhere folds it back. The row stays where it is. Folded, the extra controls are
+ * the bar itself grows to show those controls, upward above its own row, or from 900px toward the
+ * text (one surface, never a second box beside it: the owner's thirty-first pass), while a mouse
+ * rests on it (not on the mini-player's sliders, which are used in place), while keyboard focus is
+ * inside it, or once the title is pressed (a tap on a touch screen); pressed again, Escape or a
+ * press elsewhere folds it back. Its own row stays where it is. Folded, the extra controls are
  * inert and hidden, so they are neither tabbed to nor read. A native select inside (the speed)
  * keeps it open while its list is open. The larger photo behind the controls shows with them.
  *
@@ -275,19 +276,23 @@ export function PlayerBar({
         if ((event.target as Element).matches('select')) setChoosing(false);
       }}
       className={cx(
-        'isolate flex border border-rule bg-paper-raised/95 shadow-float backdrop-blur-sm',
+        'isolate flex border border-rule shadow-float backdrop-blur-sm',
+        edge && expanded ? 'bg-paper-raised' : 'bg-paper-raised/95',
         // Quiet: without its shadow, and fainter.
         'quiet:border-rule/60 quiet:bg-paper/90 quiet:shadow-none',
-        'motion-safe:transition-[background-color,border-color,box-shadow,max-width] motion-safe:duration-300',
+        'motion-safe:transition-[background-color,border-color,border-radius,box-shadow,max-width] motion-safe:duration-300',
         edge
-          ? // A rail along the end edge, at mid-height; its controls open beside it (absolute).
+          ? // Along the end edge, at mid-height: it grows toward the text and as much up as down, so
+            // its own column, at its end, stays exactly where it is. (Centred by its margins: a
+            // translation could set the text on half a pixel. Clipped, not hidden: nothing focused in
+            // it may scroll it.)
             cx(
-              'fixed end-3 top-1/2 z-40 -translate-y-1/2 flex-col',
-              mini?.form === 'card'
-                ? 'w-56 rounded-[1.25rem] p-3'
+              'fixed inset-y-0 end-3 z-40 my-auto h-fit flex-row-reverse items-center overflow-clip',
+              expanded || mini?.form === 'card'
+                ? 'rounded-[1.25rem]'
                 : mini
-                  ? 'w-18 rounded-[1.75rem] px-1.5 py-2.5'
-                  : 'rounded-full p-1.5',
+                  ? 'rounded-[1.75rem]'
+                  : 'rounded-[1.625rem]',
             )
           : cx(
               // A pill floating over the page, as wide as the reading column at most (expanded). The
@@ -305,9 +310,8 @@ export function PlayerBar({
             ),
       )}
     >
-      {/* The reciter, faintly, at the bar's lower end (the owner's seventeenth pass): in the rail,
-          in its card instead. */}
-      {!edge && (!mini || expanded) && <PlayerPhoto photo={photo} />}
+      {/* The reciter, faintly, at the bar's lower end (the owner's seventeenth pass). */}
+      {((!mini && !edge) || expanded) && <PlayerPhoto photo={photo} />}
       {/* The bar's own row: first for the keyboard and screen readers, drawn at the bottom (in the
           rail, the rail itself). */}
       <div
@@ -315,9 +319,11 @@ export function PlayerBar({
         className={cx(
           'relative flex shrink-0 items-center',
           edge
-            ? mini
-              ? 'flex-col gap-2'
-              : 'flex-col gap-1.5'
+            ? mini?.form === 'card'
+              ? 'w-55.5 flex-col gap-2 p-3'
+              : mini
+                ? 'w-17.5 flex-col gap-2 px-1.5 py-2.5'
+                : 'flex-col gap-1.5 p-1.5'
             : mini
               ? 'h-15 gap-2 px-3 max-[22rem]:gap-1.5 max-[22rem]:px-2'
               : 'h-15 gap-2 ps-5 pe-2',
@@ -375,56 +381,44 @@ export function PlayerBar({
         )}
       </div>
       {more && (
-        // Below 900px, folded to no height (and hidden once folded), unfolding upward over 300ms
-        // (none with reduced motion); in the rail, a card beside it that fades in. Taller than
-        // the screen allows, it scrolls.
+        // Folded to nothing (and hidden once folded), unfolding over 300ms (at once with reduced
+        // motion): upward above the row, or along the end edge toward the text. Taller than the
+        // screen allows, it scrolls.
         <fieldset
           ref={moreRef}
           id={moreId}
           aria-label={t('moreControls')}
           inert={!expanded}
-          className={
-            edge
-              ? cx(
-                  // The padding at its end bridges the gap to the rail, so the pointer can cross.
-                  'absolute end-full top-1/2 w-[min(23rem,calc(100vw-6rem))] min-w-0 -translate-y-1/2 pe-2',
-                  'motion-safe:transition-[opacity,visibility] motion-safe:duration-200 motion-safe:ease-enter',
-                  expanded ? 'visible opacity-100' : 'invisible opacity-0',
-                )
-              : cx(
-                  'grid min-w-0 motion-safe:transition-[grid-template-rows,visibility] motion-safe:duration-300 motion-safe:ease-enter',
-                  expanded ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]',
-                )
-          }
+          className={cx(
+            'grid min-w-0 motion-safe:transition-[grid-template-rows,width,visibility] motion-safe:duration-300 motion-safe:ease-enter',
+            expanded ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]',
+            // It keeps its full width as it is uncovered, so no line of it breaks anew.
+            edge && cx('justify-end overflow-clip', expanded ? 'w-78' : 'w-0'),
+          )}
         >
-          {edge ? (
-            <div className="relative isolate flex max-h-[calc(100dvh-2*var(--header-shown)-1rem)] flex-col overflow-hidden rounded-sheet border border-rule bg-paper-raised shadow-float">
-              <PlayerPhoto photo={photo} />
+          <div className={cx('min-h-0 overflow-hidden', edge && 'w-78')}>
+            <div
+              data-scroll-area
+              className={cx(
+                'overflow-y-auto overscroll-contain px-4 pt-4 pb-1',
+                edge
+                  ? 'max-h-[calc(100dvh-2*var(--header-shown)-1rem)] pe-2 pb-3'
+                  : 'max-h-[min(70dvh,36rem)] sm:px-5',
+                // As tall, at least, as what stands around the mini-player in its own column.
+                mini?.form === 'card' && 'min-h-80',
+              )}
+            >
               {/* What would play, at the top of its controls (its button is only an icon, named so
                   already). The mini-player beside them says what does. */}
-              {!mini && (
-                <div aria-hidden="true" className="shrink-0 border-b border-rule px-5 py-2.5">
+              {edge && !mini && (
+                <div aria-hidden="true" className="mb-3 border-b border-rule pb-3">
                   <p className="truncate font-semibold">{title}</p>
                   <p className="truncate text-sm text-ink-muted">{subtitle}</p>
                 </div>
               )}
-              <div
-                data-scroll-area
-                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-1 sm:px-5"
-              >
-                {more}
-              </div>
+              {more}
             </div>
-          ) : (
-            <div className="min-h-0 overflow-hidden">
-              <div
-                data-scroll-area
-                className="max-h-[min(70dvh,36rem)] overflow-y-auto overscroll-contain px-4 pt-4 pb-1 sm:px-5"
-              >
-                {more}
-              </div>
-            </div>
-          )}
+          </div>
         </fieldset>
       )}
     </section>

@@ -10,6 +10,7 @@ import {
   mediaState,
   message,
   modeRadio,
+  moreControls,
   openSettings,
   playerTitle,
   playSurah,
@@ -176,12 +177,15 @@ test.describe('wide screens', () => {
     await expect.poll(async () => Number(await position.inputValue())).toBeGreaterThan(15);
     await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
     await position.fill('1');
-    // Opened, one position slider still: the full controls'. The mini-player stays where it was.
-    const mini = await box(bar(page));
+    // Opened, one position slider still: its own. The mini-player stays where it was.
+    const mini = bar(page).locator('[data-player-main]');
+    const place = await box(mini);
     await playerTitle(page).hover();
     await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(position).toHaveCount(1);
-    expect(await box(bar(page))).toEqual(mini);
+    const now = await box(mini);
+    expect(now).toMatchObject({ x: place.x, width: place.width, height: place.height });
+    expect(now.y).toBeCloseTo(place.y, 1);
     await slider.fill('30');
     await expect.poll(() => savedPlayer(page)).toMatchObject({ volume: 0.3, muted: false });
     await volume.getByRole('button', { name: 'Mute' }).click();
@@ -203,6 +207,7 @@ test.describe('wide screens', () => {
     // (The pointer was on the bar, which it expanded: it folds a moment after the pointer leaves.)
     await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(bar(page)).toHaveAttribute('data-player-edge', '');
+    await expect(moreControls(page)).toBeHidden();
     const rail = await box(bar(page));
     // Whether its shadow is gone (every layer transparent).
     const shadowless = () =>
@@ -240,6 +245,7 @@ test.describe('wide screens', () => {
     await expect(face).toBeVisible();
     await expect(position).toBeVisible();
     await expect(slider).toBeVisible();
+    await expect(moreControls(page)).toBeHidden();
     const stack = await box(bar(page));
     expect(stack.width).toBeLessThanOrEqual(76);
     expect(stack.x).toBeGreaterThanOrEqual(
@@ -255,6 +261,7 @@ test.describe('wide screens', () => {
     await page.mouse.move(400, 200);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await expect(playerTitle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(moreControls(page)).toBeHidden();
     const pill = await box(bar(page));
     await expect(bar(page)).toHaveAttribute('data-player-quiet', '', { timeout: 6000 });
     await expect(face).toBeVisible();

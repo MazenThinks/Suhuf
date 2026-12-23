@@ -214,8 +214,11 @@ for (const locale of ['en', 'ar'] as const) {
       'https://sunnah.com/search?q=',
     ]);
     for (const { rel } of addresses) expect(rel).toMatch(/noopener|noreferrer/);
-    // The version, which the source's terms ask for.
-    await expect(page.locator('main')).toContainText('1.8.0');
+    // The source's own page, first under "Check it elsewhere", names it; the notes under the grading
+    // and at the end are gone (the owner's thirty-first pass), the credit with the version numbers
+    // staying under the main page's heading.
+    await expect(page.locator('main a[href^="https://hadeethenc.com/"]')).toHaveCount(1);
+    await expect(page.locator('main')).not.toContainText('1.8.0');
     await expectNoAxeViolations(page);
     expect(problems).toEqual([]);
   });

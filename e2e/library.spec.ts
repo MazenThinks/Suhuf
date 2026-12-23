@@ -144,9 +144,9 @@ test('journey 4: a playlist of three Surahs from two reciters plays through, in 
   await page.getByRole('button', { name: 'Play Evening' }).click();
   await expect(bar(page)).toContainText(surahTitle('en', 112));
   await expect(bar(page)).toContainText('Mishary Alafasi');
-  const panel = await openPlayer(page);
+  await openPlayer(page);
   // The seek bar works once the file's length is known (it is disabled until then).
-  const seek = panel.getByRole('slider', { name: 'Position' });
+  const seek = bar(page).getByRole('slider', { name: 'Position' });
   await expect(seek).toBeEnabled();
   await seek.press('End');
   await expect(bar(page)).toContainText(surahTitle('en', 113), { timeout: 10_000 });
@@ -218,10 +218,12 @@ test('continue listening: the home page resumes a Surah where it stopped', async
     .getByRole('button', { name: 'Continue Al-Mulk, recited by Mishary Alafasi' })
     .click();
   await expect(bar(page)).toContainText(surahTitle('en', 67));
-  const panel = await openPlayer(page);
+  await openPlayer(page);
   // It goes on from where it stopped, not from the start.
   await expect
-    .poll(async () => Number(await panel.getByRole('slider', { name: 'Position' }).inputValue()))
+    .poll(async () =>
+      Number(await bar(page).getByRole('slider', { name: 'Position' }).inputValue()),
+    )
     .toBeGreaterThanOrEqual(3);
   expect(problems).toEqual([]);
 });

@@ -94,6 +94,7 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 - [ ] **Scroll on through twenty pages or so**, down and then up, slowly and with a flick: the text moves only with your finger. No jump, no slip to the side, no bounce at the ends. This was tested with an emulated phone; an iPhone decides.
 - [ ] **Page by page** (tap the text, then the last button of the small bar at the top): swipe right for the next page, left for the one before; one swipe turns one page, and a slanted swipe doesn't move the page up or down. The page stands whole. Tap: the buttons come and go. Pinch to zoom still works.
 - [ ] Play from there: the player is a strip at the bottom edge, under the last line and clear of the iPhone's home bar, and the page turns after Ayah 29.
+- [ ] Tap the reciter's name in that strip: the strip itself grows upward and shows everything on one surface; nothing opens beside or over it. Tap the name again: it folds.
 - [ ] One Ayah: next and previous; the frame stays in place while the Ayah changes. Try Al-Baqarah 282, the longest.
 - [ ] **Bookmarks**: tap an Ayah's number, then the bookmark in the small menu: a ribbon shows under the number. Open *Surahs* at the top, then the bookmark tab: it is there, and a tap goes to it.
 - [ ] **Stop and resume**: read a page or two, close the browser, open the home page: "Continue from …" goes back to where you were. Open *Quran* instead: the same is offered at the bottom.

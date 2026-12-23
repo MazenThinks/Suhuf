@@ -304,8 +304,8 @@ type Box = [number, number, number, number];
 
 /**
  * What the player bar shows over a photo of one `color`, each with its worst contrast against the
- * pixels behind it and the least it needs: every line of text and every icon 4.5:1, every switch
- * and filled button 3:1 against what is around it (WCAG 2.2, 1.4.11).
+ * pixels behind it and the least it needs: every line of text and every icon 4.5:1, every switch,
+ * filled button and slider's track 3:1 against what is around it (WCAG 2.2, 1.4.11).
  */
 async function contrastOverPhoto(page: Page, color: string) {
   // Unfolded and at rest: what it measures must be where the screenshot finds it.
@@ -319,7 +319,7 @@ async function contrastOverPhoto(page: Page, color: string) {
   );
   const lines = await page.evaluate((fill) => {
     const layer = document.querySelector<HTMLElement>('[data-player-docked] [data-player-photo]');
-    // What the photo lies behind: the pill, or the rail's card (not the rail beside it).
+    // What the photo lies behind: the whole bar, in every form.
     const bar = layer?.parentElement;
     if (!bar || !layer) throw new Error('no photo in the bar');
     layer.style.setProperty('--photo', `linear-gradient(${fill}, ${fill})`);
@@ -347,7 +347,8 @@ async function contrastOverPhoto(page: Page, color: string) {
       const text = `icon: ${nameOf(icon)}`;
       found.push({ text, color: getComputedStyle(icon).color, box: boxOf(rect), least: 4.5 });
     }
-    for (const shape of bar.querySelectorAll('[role="switch"] > span, [data-player-main] button')) {
+    const shapes = '[role="switch"] > span, [data-player-main] button, :has(+ .seek-slider) > div';
+    for (const shape of bar.querySelectorAll(shapes)) {
       const rect = shape.getBoundingClientRect();
       const color = getComputedStyle(shape).backgroundColor;
       if (!visible(shape) || !shows(rect) || !color.startsWith('rgb(')) continue;
@@ -359,6 +360,7 @@ async function contrastOverPhoto(page: Page, color: string) {
       const parent = text.parentElement;
       if (!parent || !text.data.trim() || !parent.checkVisibility({ visibilityProperty: true }))
         continue;
+      if (parent.closest('.sr-only')) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       for (const rect of range.getClientRects()) {
@@ -371,7 +373,7 @@ async function contrastOverPhoto(page: Page, color: string) {
   }, color);
   const hidden = await page.addStyleTag({
     content: `[data-player-docked] * { color: transparent !important; transition: none !important; }
-      [data-player-docked] svg { opacity: 0 !important; }
+      [data-player-docked] :is(svg, .seek-slider) { opacity: 0 !important; }
       [data-toast] { visibility: hidden !important; }`,
   });
   const shot = (await page.screenshot({ scale: 'css' })).toString('base64');
@@ -506,7 +508,7 @@ test.describe('photos', () => {
       expect(style.image).toContain(PHOTO);
       expect(style).toMatchObject({ z: '-1', events: 'none' });
       await expect(layer).toHaveCSS('opacity', '0.28');
-      // Most of the card's width (the owner's twentieth pass).
+      // Most of the bar's width (the owner's twentieth pass).
       expect((await layer.boundingBox())?.width).toBe(304);
       // Every control over it is still what a press reaches.
       for (const control of await moreControls(page).getByRole('button').all()) {
@@ -524,7 +526,7 @@ test.describe('photos', () => {
       await page.locator('body').click({ position: { x: 5, y: 300 } });
       await page.mouse.move(5, 300);
       await expect(page.locator('[data-player-docked]')).toHaveAttribute('data-player-quiet', '');
-      await expect(layer).toHaveCSS('opacity', '0');
+      await expect(layer).toHaveCount(0);
     });
   }
 
@@ -570,7 +572,7 @@ test.describe('photos', () => {
           ).toEqual([]);
         }
       };
-      // The rail's card, then the phone's pill: as they open, and with a number that can't be.
+      // Along the end edge, then the phone's strip: as they open, and with a number that can't be.
       for (const [width, height] of [
         [1440, 900],
         [390, 844],

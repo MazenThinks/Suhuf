@@ -38,8 +38,9 @@ export type QueueEntry = { key: string; title: string; subtitle: string };
 const icon = 'size-5';
 
 /**
- * The player's further controls (design system §5), revealed in place above the floating bar's own
- * row when it expands (PlayerBar; owner, 2026-12-18: no side panel). Top to bottom: why playback
+ * The player's further controls (design system §5), revealed in the floating bar itself as it grows
+ * (PlayerBar; owner, 2026-12-18: no side panel): above its own row, or from 900px beside it, where
+ * the wide form has what works the playback around the mini-player (`around`). Top to bottom: why playback
  * stopped or failed (with Try again), the seek bar and times with "Ayah 3 of 30", the controls
  * (previous Surah, previous/next Ayah when the recording can be followed, speed, the queue, the
  * bookmark, stop), the queue under its button, the reciter (ReciterPicker: who recites, and in which
@@ -51,6 +52,7 @@ const icon = 'size-5';
  * Without handlers it is a static specimen (the design review page).
  */
 export function PlayerControls({
+  around = false,
   position,
   duration,
   buffered = 0,
@@ -79,6 +81,12 @@ export function PlayerControls({
   saveQueueLabel,
   onSaveQueue,
 }: {
+  /**
+   * What works the playback stands around the mini-player, in the bar's own column: the queue, the
+   * bookmark and stop above it, the times, the speed and the steps below (from where the bar is wide
+   * enough: MiniForm's card). The mini-player's slider is then the one there is.
+   */
+  around?: boolean;
   /** Seconds */
   position: number;
   /** Seconds */
@@ -126,6 +134,81 @@ export function PlayerControls({
   const canStepAyah = sync === 'available' || sync === 'per-ayah';
   const positionLabel = formatDuration(position, locale);
   const durationLabel = formatDuration(duration, locale);
+  const times = (
+    <div className="flex justify-between gap-2 text-xs text-ink-muted tabular-nums">
+      <span>{positionLabel}</span>
+      {ayahLabel && (
+        <span dir="auto" className="truncate">
+          {ayahLabel}
+        </span>
+      )}
+      <span>{duration > 0 ? durationLabel : '–:––'}</span>
+    </div>
+  );
+  const steps = (
+    // Media controls keep their left-to-right order in both languages (§8).
+    <div dir="ltr" className="flex shrink-0 items-center gap-1">
+      <IconButton
+        label={t('previousSurah')}
+        onClick={() => onStepSurah?.(-1)}
+        disabled={!canPreviousSurah}
+        icon={<SkipBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
+      />
+      {canStepAyah && (
+        <>
+          <IconButton
+            label={t('previousAyah')}
+            onClick={() => onStepAyah?.(-1)}
+            icon={<StepBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
+          />
+          <IconButton
+            label={t('nextAyah')}
+            onClick={() => onStepAyah?.(1)}
+            icon={<StepForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
+          />
+        </>
+      )}
+    </div>
+  );
+  const speedField = (
+    <label className="inline-flex h-10 min-w-0 items-center gap-1 text-sm text-ink-muted">
+      {!around && <Gauge aria-hidden="true" strokeWidth={1.5} className={icon} />}
+      <span className="sr-only">{t('speed')}</span>
+      <select
+        value={String(speed)}
+        onChange={(event) => onSpeed?.(Number(event.target.value))}
+        className="h-9 min-w-0 rounded-control border border-rule bg-paper px-2 text-ink pointer-coarse:h-11"
+      >
+        {SPEEDS.map((value) => (
+          <option key={value} value={String(value)}>
+            {`${formatNumber(value, locale)}×`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const tools = (
+    <>
+      {queue && (
+        <IconButton
+          label={t('queue')}
+          aria-expanded={queueOpen}
+          aria-controls={`${id}-queue`}
+          onClick={() => setQueueOpen((open) => !open)}
+          className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
+          icon={<ListMusic aria-hidden="true" strokeWidth={1.5} className={icon} />}
+        />
+      )}
+      {bookmark}
+      {onStop && (
+        <IconButton
+          label={t('stop')}
+          onClick={onStop}
+          icon={<X aria-hidden="true" strokeWidth={1.5} className={icon} />}
+        />
+      )}
+    </>
+  );
 
   return (
     // data-sync: how the recitation is followed, for the tests (only its failures are said).
@@ -141,82 +224,44 @@ export function PlayerControls({
         </div>
       )}
 
-      <div dir="ltr">
-        <SeekSlider position={position} duration={duration} buffered={buffered} onSeek={onSeek} />
-        <div className="flex justify-between gap-2 text-xs text-ink-muted tabular-nums">
-          <span>{positionLabel}</span>
-          {ayahLabel && (
-            <span dir="auto" className="truncate">
-              {ayahLabel}
-            </span>
-          )}
-          <span>{duration > 0 ? durationLabel : '–:––'}</span>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        {/* Media controls keep their left-to-right order in both languages (§8). */}
-        <div dir="ltr" className="flex items-center gap-1">
-          <IconButton
-            label={t('previousSurah')}
-            onClick={() => onStepSurah?.(-1)}
-            disabled={!canPreviousSurah}
-            icon={<SkipBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
-          />
-          {canStepAyah && (
-            <>
-              <IconButton
-                label={t('previousAyah')}
-                onClick={() => onStepAyah?.(-1)}
-                icon={<StepBack aria-hidden="true" strokeWidth={1.5} className={icon} />}
-              />
-              <IconButton
-                label={t('nextAyah')}
-                onClick={() => onStepAyah?.(1)}
-                icon={<StepForward aria-hidden="true" strokeWidth={1.5} className={icon} />}
-              />
-            </>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <label className="inline-flex h-10 items-center gap-1 text-sm text-ink-muted">
-            <Gauge aria-hidden="true" strokeWidth={1.5} className={icon} />
-            <span className="sr-only">{t('speed')}</span>
-            <select
-              value={String(speed)}
-              onChange={(event) => onSpeed?.(Number(event.target.value))}
-              className="h-9 rounded-control border border-rule bg-paper px-2 text-ink pointer-coarse:h-11"
-            >
-              {SPEEDS.map((value) => (
-                <option key={value} value={String(value)}>
-                  {`${formatNumber(value, locale)}×`}
-                </option>
-              ))}
-            </select>
-          </label>
-          {queue && (
-            <IconButton
-              label={t('queue')}
-              aria-expanded={queueOpen}
-              aria-controls={`${id}-queue`}
-              onClick={() => setQueueOpen((open) => !open)}
-              className="aria-expanded:bg-paper-sunken aria-expanded:text-accent"
-              icon={<ListMusic aria-hidden="true" strokeWidth={1.5} className={icon} />}
+      {around ? (
+        <>
+          <div className="absolute end-0 bottom-[calc(50%+var(--player-row)/2)] flex w-55.5 justify-end gap-1 px-3">
+            {tools}
+          </div>
+          <div className="absolute end-0 top-[calc(50%+var(--player-row)/2)] w-55.5 px-3">
+            <div dir="ltr" className="space-y-2">
+              {times}
+              <div className="flex items-center justify-between gap-1">
+                {speedField}
+                {steps}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div dir="ltr">
+            <SeekSlider
+              position={position}
+              duration={duration}
+              buffered={buffered}
+              onSeek={onSeek}
             />
-          )}
-          {bookmark}
-          {onStop && (
-            <IconButton
-              label={t('stop')}
-              onClick={onStop}
-              icon={<X aria-hidden="true" strokeWidth={1.5} className={icon} />}
-            />
-          )}
-        </div>
-      </div>
+            {times}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            {steps}
+            <div className="flex flex-wrap items-center gap-1">
+              {speedField}
+              {tools}
+            </div>
+          </div>
+        </>
+      )}
 
       {queue && queueOpen && (
-        <div id={`${id}-queue`} className="border-t border-rule pt-3">
+        <div id={`${id}-queue`} className={cx((!around || error) && 'border-t border-rule pt-3')}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
               {t('queueHeading', { count: formatNumber(queue.length, locale) })}
@@ -280,7 +325,12 @@ export function PlayerControls({
         </div>
       )}
 
-      {reciter && <div className="border-t border-rule pt-3">{reciter}</div>}
+      {reciter && (
+        // First in its column, it has nothing to be ruled off from.
+        <div className={cx((!around || error || queueOpen) && 'border-t border-rule pt-3')}>
+          {reciter}
+        </div>
+      )}
 
       {range && <div className="border-t border-rule pt-3">{range}</div>}
 

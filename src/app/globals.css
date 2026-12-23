@@ -1874,15 +1874,15 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
 /*
  * The reciter's photo behind the player (components/player/player-bar.tsx, PlayerPhoto; the
  * owner's seventeenth pass, larger and stronger since the twentieth): in the bar's lower end
- * corner (in the rail's card, the card's), the photo's whole square at 19rem, most of the card, so
- * the face shows behind the range's fields. At 28%, a little desaturated, it fades up and toward
+ * corner, the photo's whole square at 19rem, most of the bar's width, so the face shows behind the
+ * controls. At 28%, a little desaturated, it fades up and toward
  * the start into the bar's surface: the labels at the start sit where it is nearly gone. Under the
  * bar's content (the bar isolates its own stacking), clipped to its rounded corners. Folded, a
  * phone's pill shows a strip of it at the same scale, so nothing jumps as it opens. Gone while the
  * bar is quiet.
  *
- * What lies over it is a step stronger, so that every word and icon keeps 4.5:1 and every switch
- * 3:1 whatever the photo, a white or a black one too (e2e/reciters.spec.ts measures the pixels):
+ * What lies over it is a step stronger, so that every word and icon keeps 4.5:1, every switch and
+ * the slider's track 3:1 whatever the photo, a white or a black one too (e2e/reciters.spec.ts measures the pixels):
  * change the strength and these colours together.
  */
 .player-photo {
@@ -1916,10 +1916,10 @@ html[data-index-group='hizb'] [data-index-grouping='surah'] {
   --ink-muted: #dad5ca;
   --danger: #f6c9c1;
 }
-.player-photo ~ * [role='switch'] {
+.player-photo ~ * :is([role='switch'], :has(> .seek-slider)) {
   --ink-faint: #5f5b52;
 }
-[data-theme='dark'] .player-photo ~ * [role='switch'] {
+[data-theme='dark'] .player-photo ~ * :is([role='switch'], :has(> .seek-slider)) {
   --ink-faint: #b5b0a5;
 }
 /* The fields let the face through; a list that opens from one does not. */

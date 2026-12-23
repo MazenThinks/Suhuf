@@ -310,7 +310,6 @@
     "narratorUnnamed": "كما في نص الحديث",
     "source": "التخريج",
     "number": "الرقم",
-    "gradeSource": "الحكم كما ورد في HadeethEnc.com بلفظه.",
     "topicsLabel": "الموضوعات",
     "otherLanguage": "اقرأه بالإنجليزية",
     "explanation": "الشرح",
@@ -332,7 +331,6 @@
     "verifyDorar": "ابحث في الدرر السنية",
     "verifyDorarNote": "أحكام المحدّثين على الأحاديث",
     "newTab": "(يفتح في لسان جديد)",
-    "credit": "النص والشرح من <link>HadeethEnc.com</link> دون تغيير: {versions}. وجدت خطأ؟ نرجو إبلاغ HadeethEnc.com به.",
     "versionAr": "النسخة العربية {version}",
     "versionEn": "النسخة الإنجليزية {version}",
     "and": "{one} و{two}"

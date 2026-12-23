@@ -21,8 +21,10 @@ export type Mini = {
   range: string;
   /** Why nothing plays, in place of who recites and the range. */
   error?: string;
-  /** SeekSlider. */
+  /** Its slider: the place in the recitation, or among the Ayahs of the range (AyahSlider). */
   seek: ReactNode;
+  /** The card's while it is open, the seconds shown under it (SeekSlider), where it isn't `seek`. */
+  exact?: ReactNode;
 };
 
 /**
@@ -30,11 +32,12 @@ export type Mini = {
  * reciter's photo (or monogram), the Surah, who recites, the range, the position to move in, the
  * volume, play/pause and next Surah, all working in place. The names and the photo are the button
  * that opens the full controls (PlayerBar), and hovering or focusing the bar opens them too, except
- * over the sliders, which are used where they are. It stays put while the full controls are open;
- * then the position slider is theirs alone, and its room here is kept, so nothing moves.
+ * over the sliders, which are used where they are. It stays put while the full controls are open. The
+ * card's slider stays with it, the one there is; the narrower forms give way to the controls' wide
+ * one, and its room here is kept, so nothing moves.
  */
 export function MiniPlayer({
-  mini: { form, code, reciter, surah, range, error, seek },
+  mini: { form, code, reciter, surah, range, error, seek, exact = seek },
   title,
   label,
   open,
@@ -108,9 +111,10 @@ export function MiniPlayer({
       )}
     </>
   );
+  const card = form === 'card';
   const slider = (
-    <div data-mini-slider className={cx(open && 'invisible')}>
-      {seek}
+    <div data-mini-slider className={cx(open && !card && 'invisible')}>
+      {open && card ? exact : seek}
     </div>
   );
   if (form === 'pill') {

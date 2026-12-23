@@ -37,8 +37,8 @@
       },
       "url": "https://hadeethenc.com/",
       "provides": {
-        "ar": "نصوص الأحاديث وتخريجها وأحكامها وشرحها وفوائدها ومعاني كلماتها ومراجعها وموضوعاتها، بالعربية والإنجليزية. تُعرض كما نُشرت دون تغيير، مع رقم النسخة في صفحة كل حديث، ولا يُترجم منها شيء آليًّا.",
-        "en": "The Hadiths, with their attribution, grading, explanation, lessons, word meanings, references and topics, in Arabic and English. Shown exactly as published, with the version number on each Hadith's page; nothing is translated by machine."
+        "ar": "نصوص الأحاديث وتخريجها وأحكامها وشرحها وفوائدها ومعاني كلماتها ومراجعها وموضوعاتها، بالعربية والإنجليزية. تُعرض كما نُشرت دون تغيير، ورقم النسخة في صفحة الحديث الرئيسية، ولا يُترجم منها شيء آليًّا. ومن وجد خطأ فيها فليبلّغ الموسوعة به.",
+        "en": "The Hadiths, with their attribution, grading, explanation, lessons, word meanings, references and topics, in Arabic and English. Shown exactly as published, with the version number on the main Hadith page; nothing is translated by machine. If you find a mistake in them, please tell HadeethEnc.com."
       },
       "license": null
     },
