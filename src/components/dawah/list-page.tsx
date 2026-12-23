@@ -76,19 +76,19 @@ function ListView({ catalog, list }: { catalog: DawahCatalog; list: DawahList })
       </div>
       {list.partial && <p className="mt-3 max-w-reading text-sm text-ink-muted">{t('partial')}</p>}
       <ol ref={rows} className="mt-6 border-t border-rule">
-        {list.videos
-          .slice(0, shown)
-          .flatMap((at, i) =>
-            videoEntry(catalog, lists, at).map((video) => (
-              <VideoRow
-                key={video.id}
-                video={video}
-                scholars={catalog.scholars}
-                list={list.id}
-                number={list.show ? undefined : formatNumber(i + 1, locale)}
-              />
-            )),
-          )}
+        {list.videos.slice(0, shown).flatMap((at, i) =>
+          videoEntry(catalog, lists, at).map((video) => (
+            <VideoRow
+              key={video.id}
+              video={video}
+              scholars={catalog.scholars}
+              list={list.id}
+              // Of one scholar: named over the list, and not again in every row.
+              own={list.scholars.length === 1 ? list.scholars[0] : undefined}
+              number={list.show ? undefined : formatNumber(i + 1, locale)}
+            />
+          )),
+        )}
       </ol>
       {count > shown && (
         <Button

@@ -1,6 +1,14 @@
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { type ScholarName, scholarHref, type Titled } from '@/lib/dawah/model';
+import {
+  kindOf,
+  listHref,
+  type ScholarName,
+  scholarHref,
+  type Titled,
+  type VideoEntry,
+} from '@/lib/dawah/model';
+import { startAtTop } from '@/lib/start-at-top';
 
 /**
  * A title from a channel, as the channel wrote it. In English, the owner's own English title where
@@ -20,6 +28,49 @@ export function TitleText({ title }: { title: Titled }) {
 /** The same as plain text: for a label or the window's title. */
 export const plainTitle = (title: Titled, locale: string) =>
   locale === 'ar' ? title.ar : (title.en ?? title.ar);
+
+/**
+ * What a video is and what it is part of, in one line: "Book explanation · ...", "Podcast · ...",
+ * "Short". Nothing for a video that stands alone.
+ */
+export function PartOf({
+  video,
+  link = false,
+  className,
+}: {
+  video: VideoEntry;
+  /** To the playlist or the show; not inside a row that is a link itself. */
+  link?: boolean;
+  className?: string;
+}) {
+  const t = useTranslations('Dawah');
+  const { list } = video;
+  const kind = kindOf(video) ?? list?.kind;
+  if (!kind) return null;
+  return (
+    <span className={`block text-sm text-ink-muted wrap-break-word ${className ?? ''}`}>
+      <span className="font-semibold text-accent">{t(`kinds.${kind}`)}</span>
+      {list && (
+        <>
+          <span aria-hidden="true"> · </span>
+          <span className="sr-only">: </span>
+          {link ? (
+            <Link
+              href={listHref(list.id)}
+              {...startAtTop}
+              prefetch={false}
+              className="touch-area underline decoration-rule decoration-2 underline-offset-4 hover:text-accent hover:decoration-accent"
+            >
+              <TitleText title={list.title} />
+            </Link>
+          ) : (
+            <TitleText title={list.title} />
+          )}
+        </>
+      )}
+    </span>
+  );
+}
 
 const nameOf = (scholar: ScholarName, locale: string) =>
   locale === 'ar' ? scholar.name.ar : scholar.name.en;

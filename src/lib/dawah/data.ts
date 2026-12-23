@@ -253,10 +253,9 @@ export function resolveDawah(content: DawahContent, live = liveAddress !== null)
   // Read from the feeds, or from an export that stopped halfway: not all of it.
   const partial = new Set(content.catalogs.flatMap((c) => (c.complete ? [] : [c.source.id])));
   const titles = new Map(content.catalogs.map((c) => [c.source.id, c.source.title]));
-  const channel = ({ id, handle }: OwnedChannel): Channel => ({
-    id,
-    title: titles.get(id) || handle || id,
-  });
+  /** Before a channel is read its name isn't known: its handle stands for it, or its owner's name. */
+  const channelsOf = (owner: { channels: OwnedChannel[] }, name: string): Channel[] =>
+    owner.channels.map(({ id, handle }) => ({ id, title: titles.get(id) || handle || name }));
   const isPartial = (channels: OwnedChannel[]) => channels.some((c) => partial.has(c.id));
   const oldest = (channels: OwnedChannel[]) =>
     content.catalogs
@@ -281,7 +280,7 @@ export function resolveDawah(content: DawahContent, live = liveAddress !== null)
       title: { ar: show.title.ar, en: show.title.en },
       book: show.book ?? null,
       scholars: inOrder(show.hosts),
-      channels: show.channels.map(channel),
+      channels: channelsOf(show, show.title.ar),
       partial: isPartial(show.channels),
       // A book from its first lesson on; a podcast from its latest episode back.
       videos: at(episodes).sort((a, b) => (show.kind === 'book-explanation' ? b - a : a - b)),
@@ -309,7 +308,7 @@ export function resolveDawah(content: DawahContent, live = liveAddress !== null)
     });
   }
   // Those with the newest video first.
-  const newest = (list: DawahList) => Math.min(...list.videos, order.length);
+  const newest = (list: DawahList) => list.videos.reduce((a, b) => Math.min(a, b), order.length);
   lists.sort((a, b) => newest(a) - newest(b));
 
   const videos = order.map((video): Video => {
@@ -333,12 +332,12 @@ export function resolveDawah(content: DawahContent, live = liveAddress !== null)
   // One channel may be several scholars', or a show's with several hosts.
   const channels = new Map<string, SourceChannel>();
   for (const { channels: own, ids } of [
-    ...content.scholars.map((s) => ({ channels: s.channels, ids: [s.id] })),
-    ...content.shows.map((s) => ({ channels: s.channels, ids: s.hosts })),
+    ...content.scholars.map((s) => ({ channels: channelsOf(s, s.name.ar), ids: [s.id] })),
+    ...content.shows.map((s) => ({ channels: channelsOf(s, s.title.ar), ids: s.hosts })),
   ])
     for (const each of own)
       channels.set(each.id, {
-        ...channel(each),
+        ...each,
         scholars: inOrder([...(channels.get(each.id)?.scholars ?? []), ...ids]),
       });
 
@@ -348,7 +347,7 @@ export function resolveDawah(content: DawahContent, live = liveAddress !== null)
       id: s.id,
       name: s.name,
       bio: { ar: s.bio?.ar ?? null, en: s.bio?.en ?? null },
-      channels: s.channels.map(channel),
+      channels: channelsOf(s, s.name.ar),
       partial: isPartial(s.channels),
       checked: oldest(s.channels),
       videos: videos.filter((v) => v.scholars.includes(s.id)).length,
@@ -409,6 +408,11 @@ export function liveOf(content = readContent(), url = liveAddress): Live | null 
 
 /** Someone to follow: a scholar, or a show with a channel of its own. */
 export type Source = {
+  /** The scholar's or the show's own. */
+  id: string;
+  /** What a show is, and whose; null and nobody for a scholar. */
+  kind: ListKind | null;
+  hosts: string[];
   /** The scholar's id; for a show, its channels', which are what is followed. */
   follow: string[];
   name: Titled;
@@ -426,7 +430,7 @@ export type DawahFront = {
   latest: string;
   scholars: Pick<Scholar, 'id' | 'name' | 'videos'>[];
   channels: SourceChannel[];
-  /** Those who posted last first. */
+  /** Those who posted last first; everyone chosen, whether or not their channel was read yet. */
   sources: Source[];
   /** Not all of the channels' videos are here. */
   partial: boolean;
@@ -438,14 +442,19 @@ export type DawahFront = {
 
 export const LIST_CARDS = 6;
 
+/** Of videos in the catalog's order, or a list's. */
 const newestDay = (catalog: DawahCatalog, videos: number[]) =>
-  catalog.videos[Math.min(...videos)]?.published ?? null;
+  catalog.videos[videos.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY)]?.published ??
+  null;
 const videosOf = (catalog: DawahCatalog, wanted: (video: Video) => boolean) =>
   catalog.videos.flatMap((video, at) => (wanted(video) ? [at] : []));
 
 export function frontOf(catalog: DawahCatalog): DawahFront {
   const sources: Source[] = [
     ...catalog.scholars.map((scholar) => ({
+      id: scholar.id,
+      kind: null,
+      hosts: [],
       follow: [scholar.id],
       name: scholar.name,
       href: scholarHref(scholar.id),
@@ -458,6 +467,9 @@ export function frontOf(catalog: DawahCatalog): DawahFront {
     ...catalog.lists
       .filter((list) => list.channels.length > 0)
       .map((show) => ({
+        id: show.id,
+        kind: show.kind,
+        hosts: show.scholars,
         follow: show.channels.map((channel) => channel.id),
         name: show.title,
         href: listHref(show.id),
@@ -471,9 +483,8 @@ export function frontOf(catalog: DawahCatalog): DawahFront {
     latest: updatesOf(catalog).latest,
     scholars: catalog.scholars.map(({ id, name, videos }) => ({ id, name, videos })),
     channels: catalog.channels,
-    sources: sources
-      .filter((source) => source.videos > 0)
-      .sort((a, b) => (b.latest ?? '').localeCompare(a.latest ?? '')),
+    // One whose channel hasn't been read yet comes last, and says so.
+    sources: sources.sort((a, b) => (b.latest ?? '').localeCompare(a.latest ?? '')),
     partial: [...catalog.scholars, ...catalog.lists].some((owner) => owner.partial),
     first: packCatalog(newestPiece(catalog, FEED_POSTS)),
     lists: LIST_KINDS.map((kind) => {
@@ -528,6 +539,8 @@ export type ProfileFront = {
   total: number;
   listTotal: number;
   latest: string | null;
+  /** Not all the videos of their channels are here. */
+  partial: boolean;
 };
 
 export const PROFILE_CARDS = 12;
@@ -565,6 +578,7 @@ export function profileOf(catalog: DawahCatalog, id: string): ProfileFront | nul
     total: scholar.videos,
     listTotal: scholar.lists,
     latest: newestDay(catalog, theirs),
+    partial: scholar.partial && scholar.videos > 0,
   };
 }
 

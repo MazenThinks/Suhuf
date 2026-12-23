@@ -1,110 +1,213 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Monogram } from '@/components/ui/monogram';
+import { type ReactNode, useId } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
 import type { Source } from '@/lib/dawah/data';
-import type { SourceChannel } from '@/lib/dawah/model';
+import { hubHref, type ScholarName, type SourceChannel } from '@/lib/dawah/model';
 import { formatNumber } from '@/lib/format';
 import { startAtTop } from '@/lib/start-at-top';
+import { Avatar } from './avatar';
 import { FollowButton } from './follow-button';
-import { plainTitle, TitleText } from './titles';
+import { plainTitle, ScholarNames, TitleText } from './titles';
+import { Day } from './video-row';
 
-/** Shown before "show all": the feed goes on under them on a phone. */
-const FIRST = 8;
+/** The day of their latest, or that nothing of theirs has been read yet. */
+function Latest({ source }: { source: Source }) {
+  const t = useTranslations('Dawah');
+  return source.latest
+    ? t.rich('lastVideo', { date: () => <Day day={source.latest ?? ''} /> })
+    : t('noneYet');
+}
 
 /**
- * Scholars and shows, each with its Follow button: rows among the posts, or a column beside them
- * where the window has room for one (`rails`).
+ * Everyone chosen for Suhuf, or those a search names: a row each with what they are, how much there
+ * is of theirs, their latest, and Follow. Nobody leaves the list for being followed, so nothing
+ * moves under the finger.
  */
-export function People({
-  title,
-  note,
+export function Directory({
   sources,
+  scholars,
   channels,
-  quiet = false,
-  className,
 }: {
-  title: string;
-  note?: string;
   sources: readonly Source[];
+  scholars: readonly ScholarName[];
   channels: readonly SourceChannel[];
-  /** Those already followed: among the posts only the way to each, as small as can be. */
-  quiet?: boolean;
-  className?: string;
 }) {
   const t = useTranslations('Dawah');
   const locale = useLocale() as Locale;
+  return (
+    <ul className="border-t border-rule">
+      {sources.map((source) => {
+        const name = plainTitle(source.name, locale);
+        return (
+          <li
+            key={source.id}
+            className="flex items-center gap-3 border-b border-rule py-3 sm:gap-4"
+          >
+            <Avatar id={source.id} name={name} />
+            <div className="min-w-0 flex-1">
+              <Link
+                href={source.href}
+                {...startAtTop}
+                prefetch={false}
+                className="touch-area relative z-1 inline-block font-semibold wrap-break-word hover:text-accent"
+              >
+                <TitleText title={source.name} />
+              </Link>
+              <p className="dotted-list flex flex-wrap text-sm text-ink-muted">
+                {source.kind && (
+                  <span>
+                    {t.rich('showBy', {
+                      kind: t(`kinds.${source.kind}`),
+                      names: () => <ScholarNames ids={source.hosts} scholars={scholars} />,
+                    })}
+                  </span>
+                )}
+                {source.videos > 0 && (
+                  <span>
+                    {t('videosCount', {
+                      count: source.videos,
+                      formatted: formatNumber(source.videos, locale),
+                    })}
+                  </span>
+                )}
+                <span>
+                  <Latest source={source} />
+                </span>
+              </p>
+            </div>
+            <FollowButton ids={source.follow} name={name} channels={channels} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A heading in a column beside the feed, with the way to all of what it begins. */
+export function Beside({
+  title,
+  more,
+  className,
+  children,
+}: {
+  title: string;
+  more?: { href: string; label: string } | false;
+  className?: string;
+  children: ReactNode;
+}) {
   const id = useId();
-  const [all, setAll] = useState(false);
-  const shown = quiet || all ? sources : sources.slice(0, FIRST);
   return (
     <section aria-labelledby={id} className={cx('min-w-0', className)}>
-      <h2 id={id} className="font-semibold">
-        {title}
-      </h2>
-      {note && <p className="mt-0.5 text-sm text-ink-muted">{note}</p>}
-      <ul
-        className={
-          quiet
-            ? 'mt-3 flex flex-wrap gap-2 rails:mt-1 rails:block'
-            : 'mt-1 grid gap-x-8 sm:grid-cols-2 rails:grid-cols-1'
-        }
-      >
-        {shown.map((source) => {
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id={id} className="font-semibold">
+          {title}
+        </h2>
+        {more && (
+          <Link
+            href={more.href}
+            {...startAtTop}
+            className="touch-area text-sm text-accent underline underline-offset-4"
+          >
+            {more.label}
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Shown beside the feed: few enough that the column never needs to scroll by itself. */
+const FEW = 5;
+
+/** Some of them beside the feed: who they are, their latest, and Follow where it is a suggestion. */
+export function FewPeople({
+  title,
+  sources,
+  channels,
+  suggest = false,
+  more,
+  className,
+}: {
+  title: string;
+  sources: readonly Source[];
+  channels: readonly SourceChannel[];
+  suggest?: boolean;
+  /** Words of the link to everyone. */
+  more: string;
+  className?: string;
+}) {
+  const locale = useLocale() as Locale;
+  return (
+    <Beside
+      title={title}
+      more={{ href: hubHref('', { view: 'discover' }), label: more }}
+      className={className}
+    >
+      <ul className="mt-1">
+        {sources.slice(0, FEW).map((source) => {
           const name = plainTitle(source.name, locale);
           return (
             <li
-              key={source.href}
-              className={cx(
-                'relative flex min-w-0 items-center',
-                quiet
-                  ? 'gap-2 rounded-full border border-rule bg-paper-raised p-1 pe-4 hover:border-accent rails:gap-3 rails:rounded-none rails:border-0 rails:border-b rails:bg-transparent rails:px-0 rails:py-3'
-                  : 'gap-3 border-b border-rule py-3',
-              )}
+              key={source.id}
+              className="flex min-h-14 items-center gap-3 border-b border-rule py-2 last:border-0"
             >
-              <Monogram name={name} size="sm" />
+              <Avatar id={source.id} name={name} size="sm" />
               <div className="min-w-0 flex-1">
                 <Link
                   href={source.href}
                   {...startAtTop}
                   prefetch={false}
-                  className={cx(
-                    'block text-sm font-semibold wrap-break-word hover:text-accent',
-                    // The whole pill is the link.
-                    quiet
-                      ? 'max-rails:after:absolute max-rails:after:inset-0 rails:-my-3 rails:py-3'
-                      : 'touch-area',
-                  )}
+                  className="touch-area inline-block text-sm font-semibold wrap-break-word hover:text-accent"
                 >
                   <TitleText title={source.name} />
                 </Link>
-                <p className={cx('text-xs text-ink-muted', quiet && 'max-rails:hidden')}>
-                  {t('videosCount', {
-                    count: source.videos,
-                    formatted: formatNumber(source.videos, locale),
-                  })}
+                <p className="text-xs text-ink-muted">
+                  <Latest source={source} />
                 </p>
               </div>
-              <FollowButton
-                ids={source.follow}
-                name={name}
-                channels={channels}
-                className={cx(quiet && 'max-rails:hidden')}
-              />
+              {suggest && (
+                <FollowButton ids={source.follow} name={name} channels={channels} look="icon" />
+              )}
             </li>
           );
         })}
       </ul>
-      {shown.length < sources.length && (
-        <Button size="sm" className="mt-3" onClick={() => setAll(true)}>
-          {t('allOf', { count: formatNumber(sources.length, locale) })}
-        </Button>
-      )}
+    </Beside>
+  );
+}
+
+/** Those followed, over their videos where there is no column beside them: a press away, in a row. */
+export function FollowedRow({ sources }: { sources: readonly Source[] }) {
+  const t = useTranslations('Dawah');
+  const locale = useLocale() as Locale;
+  return (
+    <section aria-label={t('mine')} className="rails:hidden">
+      <ul
+        data-slides-sideways
+        className="quiet-scroller -mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 sm:-mx-6 sm:px-6"
+      >
+        {sources.map((source) => {
+          const name = plainTitle(source.name, locale);
+          return (
+            <li key={source.id} className="shrink-0">
+              <Link
+                href={source.href}
+                {...startAtTop}
+                prefetch={false}
+                className="flex min-h-11 items-center gap-2 rounded-full bg-paper-sunken py-1 ps-1.5 pe-4 text-sm font-semibold hover:text-accent"
+              >
+                <Avatar id={source.id} name={name} size="sm" />
+                <TitleText title={source.name} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

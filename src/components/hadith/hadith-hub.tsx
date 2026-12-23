@@ -308,7 +308,7 @@ function Hub({ facets, first, params }: HubProps & { params: URLSearchParams | n
                     variant="ghost"
                     aria-label={t('clear')}
                     onClick={clear}
-                    className="-ms-3 text-accent"
+                    className="-ms-3"
                   >
                     {t('clearShort')}
                   </Button>

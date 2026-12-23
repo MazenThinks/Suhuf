@@ -90,8 +90,16 @@ const later = (day: string | null, videos: readonly Video[]) =>
     .at(-1) ?? null;
 
 const cardWith = (list: ListEntry, fresh: readonly Video[]): ListEntry => {
-  const own = fresh.filter((video) => isOn(list.channels, video));
-  return { ...list, count: list.count + own.length, last: later(list.last, own) };
+  const own = fresh.filter((video) => isOn(list.channels, video)).sort(newestFirst);
+  const last = later(list.last, own);
+  const [newest] = own;
+  return {
+    ...list,
+    count: list.count + own.length,
+    last,
+    // The newest stands for the list.
+    ...(newest && newest.published === last && { cover: newest.id, on: newest.channel }),
+  };
 };
 
 /** The hub's numbers and days with them; its videos go through `withArrivals`. */

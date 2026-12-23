@@ -1,30 +1,29 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
-import { Monogram } from '@/components/ui/monogram';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import {
   type DawahCatalog,
-  kindOf,
-  listHref,
+  scholarHref,
   type VideoEntry,
   watchHref,
   youtubeVideo,
 } from '@/lib/dawah/model';
-import { formatDuration } from '@/lib/format';
 import { startAtTop } from '@/lib/start-at-top';
+import { Avatar } from './avatar';
 import { FollowButton } from './follow-button';
 import { OutLink } from './links';
-import { plainTitle, ScholarNames, TitleText } from './titles';
+import { PartOf, plainTitle, ScholarNames, TitleText } from './titles';
 import { VideoFrame } from './video-frame';
-import { Day, Tag } from './video-row';
+import { Day, Length, Tag } from './video-row';
 
 /** Says once, for all the posts of a page, where a video plays from. */
 export const PLAY_NOTE = 'dawah-play-note';
 
 /**
- * One video in the feed: whose it is and when, its title as the channel wrote it, the video itself,
- * and what it is part of. It plays where it is; the title opens its own page.
+ * One video in the feed, read from the top: whose it is, on which channel and when; the playlist,
+ * book or show it is part of; its title as the channel wrote it; and the video, with its length in
+ * the corner. It plays where it is; the name opens the scholar's page, the title the video's.
  */
 export function Post({
   video,
@@ -45,31 +44,41 @@ export function Post({
   const [first] = scholars;
   const name = first ? first.name[locale] : '';
   const channel = catalog.channels.find((c) => c.id === video.channel);
-  // Named only for someone with several: otherwise it says the name again.
-  const several =
-    first !== undefined && catalog.channels.filter((c) => c.scholars.includes(first.id)).length > 1;
-  const kind = kindOf(video);
+  // Not where it would say the name again.
+  const named = channel && !scholars.some((s) => Object.values(s.name).includes(channel.title));
   return (
     <article
       aria-labelledby={id}
       className="overflow-hidden rounded-sheet border border-rule bg-paper-raised"
     >
-      {/* On a phone the channel and the day have a line of their own, under the name and the button. */}
-      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 pt-4 max-sm:gap-y-2">
-        <div className="sm:row-span-2">
-          <Monogram name={name} />
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 pt-3.5">
+        <div className="row-span-2">
+          <Avatar id={first?.id} name={name} />
         </div>
-        <p className="font-semibold wrap-break-word sm:self-end">
-          <ScholarNames ids={video.scholars} scholars={scholars} links="quiet" />
+        {/* What is pressed in the first line reaches over the second, for a finger. */}
+        <p className="relative z-1 min-w-0 self-end font-semibold wrap-break-word">
+          {first && scholars.length === 1 ? (
+            <Link
+              href={scholarHref(first.id)}
+              {...startAtTop}
+              prefetch={false}
+              // The circle before the name is part of the link.
+              className="touch-area relative inline-block before:absolute before:-start-14 before:top-0 before:size-11 before:rounded-full hover:text-accent"
+            >
+              {name}
+            </Link>
+          ) : (
+            <ScholarNames ids={video.scholars} scholars={scholars} links="quiet" />
+          )}
         </p>
-        <div className="sm:row-span-2">
+        <div className="relative z-1 -me-2">
           {follow && first && scholars.length === 1 && (
-            <FollowButton ids={[first.id]} name={name} channels={catalog.channels} />
+            <FollowButton ids={[first.id]} name={name} channels={catalog.channels} look="quiet" />
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 text-sm text-ink-muted max-sm:col-span-3 sm:col-start-2 sm:self-start">
+        <div className="col-span-2 flex flex-wrap items-center gap-x-3 self-start text-sm text-ink-muted">
           <p className="dotted-list flex flex-wrap items-center">
-            {several && channel && (
+            {named && (
               <span>
                 <bdi dir="auto">{channel.title}</bdi>
               </span>
@@ -79,29 +88,25 @@ export function Post({
                 <Day day={video.published} />
               </span>
             )}
-            {video.seconds !== null && (
-              <span>
-                <span className="sr-only">{t('duration')} </span>
-                {formatDuration(video.seconds, locale)}
-              </span>
-            )}
+            {/* Otherwise it is in the picture's corner. */}
+            {!video.embeds && video.seconds !== null && <Length seconds={video.seconds} />}
           </p>
           {isNew && <Tag accent>{t('new')}</Tag>}
         </div>
       </header>
-      <h3
-        id={id}
-        className="px-4 pt-3 pb-3.5 text-lg leading-relaxed font-semibold wrap-break-word"
-      >
-        <Link
-          href={watchHref(video.id, video.list?.id)}
-          {...startAtTop}
-          prefetch={false}
-          className="hover:text-accent"
-        >
-          <TitleText title={video.title} />
-        </Link>
-      </h3>
+      <div className="px-4 pt-2.5 pb-3.5">
+        <PartOf video={video} link />
+        <h3 id={id} className="text-lg leading-relaxed font-semibold wrap-break-word">
+          <Link
+            href={watchHref(video.id, video.list?.id)}
+            {...startAtTop}
+            prefetch={false}
+            className="hover:text-accent"
+          >
+            <TitleText title={video.title} />
+          </Link>
+        </h3>
+      </div>
       {video.embeds ? (
         <div className="star-ground relative bg-paper-sunken">
           <VideoFrame video={video} title={plainTitle(video.title, locale)} note={PLAY_NOTE} />
@@ -113,27 +118,6 @@ export function Post({
             <OutLink href={youtubeVideo(video.id)}>{t('onYoutube')}</OutLink>
           </p>
         </div>
-      )}
-      {(kind || video.list) && (
-        <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm text-ink-muted pointer-coarse:py-4">
-          {kind && <Tag accent={kind !== 'short'}>{t(`kinds.${kind}`)}</Tag>}
-          {video.list && (
-            <span className="min-w-0 wrap-break-word">
-              {t.rich('inList', {
-                list: () => (
-                  <Link
-                    href={listHref(video.list?.id ?? '')}
-                    {...startAtTop}
-                    prefetch={false}
-                    className="touch-area text-accent underline underline-offset-4"
-                  >
-                    <TitleText title={video.list?.title ?? { ar: '', en: null }} />
-                  </Link>
-                ),
-              })}
-            </span>
-          )}
-        </footer>
       )}
     </article>
   );

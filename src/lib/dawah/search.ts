@@ -8,7 +8,7 @@ import {
   type DawahCatalog,
   type DawahFilters,
   type DawahList,
-  isShort,
+  isOfType,
   LIST_KINDS,
   listsByVideo,
   type Titled,
@@ -55,6 +55,13 @@ function indexOf(catalog: DawahCatalog): Index {
   return index;
 }
 
+/** Whether a name has every word asked for: the scholars and shows a search is about. */
+export function isNamed(name: Titled, query: string) {
+  const text = foldText(both(name));
+  const words = foldText(query).split(' ').filter(Boolean);
+  return words.length > 0 && words.every((word) => text.includes(word));
+}
+
 export type DawahFound = { lists: DawahList[]; videos: number[] };
 
 /**
@@ -64,7 +71,7 @@ export type DawahFound = { lists: DawahList[]; videos: number[] };
 export function searchDawah(
   catalog: DawahCatalog,
   query: string,
-  { scholar, type }: DawahFilters,
+  { scholar, type }: Pick<DawahFilters, 'scholar' | 'type'>,
 ): DawahFound {
   const index = indexOf(catalog);
   const phrase = foldText(query);
@@ -84,13 +91,7 @@ export function searchDawah(
   const videos: { at: number; score: number }[] = [];
   catalog.videos.forEach((video, at) => {
     if (scholar !== null && !video.scholars.includes(scholar)) return;
-    if (type === 'short' && !isShort(video)) return;
-    if (
-      kind !== null &&
-      video.kind !== kind &&
-      !(index.lists.get(at) ?? []).some((list) => list.kind === kind)
-    )
-      return;
+    if (type !== null && type !== 'all' && !isOfType(video, index.lists.get(at), type)) return;
     if (!has(index.videoText[at] ?? '')) return;
     const title = index.titles[at] ?? '';
     videos.push({ at, score: title.includes(phrase) ? 2 : has(title) ? 1 : 0 });

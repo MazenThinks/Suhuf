@@ -142,6 +142,7 @@ function Around({ catalog, list, at }: { catalog: DawahCatalog; list: DawahList;
                 video={entry}
                 scholars={catalog.scholars}
                 list={list.id}
+                own={list.scholars.length === 1 ? list.scholars[0] : undefined}
                 number={list.show ? undefined : formatNumber(from + i + 1, locale)}
                 current={video === at}
               />
@@ -309,7 +310,7 @@ function Watch() {
   const failed = known || !isNew ? file : newest;
   return (
     <>
-      <BackLink href={hubHref('', { scholar: null, type: null })}>{t('backToHub')}</BackLink>
+      <BackLink href={hubHref('', {})}>{t('backToHub')}</BackLink>
       <div className="mt-5">
         {failed.failed ? (
           <LoadFailed retry={failed.retry} />

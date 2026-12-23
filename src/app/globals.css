@@ -198,6 +198,30 @@
 }
 
 /*
+ * A few short facts in a flex row that may wrap, a dot between them. The dot stands before each, and
+ * the strip where a line begins is cut off: no dot begins a line, or is left at the end of one.
+ */
+@utility dotted-list {
+  --dot-room: 1rem;
+  margin-inline-start: calc(var(--dot-room) * -1);
+  clip-path: inset(0 0 0 var(--dot-room));
+  &:dir(rtl) {
+    clip-path: inset(0 var(--dot-room) 0 0);
+  }
+  & > * {
+    position: relative;
+    padding-inline-start: var(--dot-room);
+  }
+  & > *::before {
+    content: '·';
+    position: absolute;
+    inset-inline-start: 0;
+    width: var(--dot-room);
+    text-align: center;
+  }
+}
+
+/*
  * The Ayah being recited (design system §5; refined in the owner's sixteenth pass), in the reader's
  * accent at its softest (--accent-soft), fading in and out over 200ms. Nothing moves or resizes.
  *
@@ -656,14 +680,6 @@
   --star-fade: linear-gradient(to right, transparent 50%, #000 130%);
   &:dir(rtl) {
     --star-fade: linear-gradient(to left, transparent 50%, #000 130%);
-  }
-}
-
-/* A few short facts in a row, a dot between them. */
-@utility dotted-list {
-  & > :not(:last-child)::after {
-    content: '·';
-    margin-inline: 0.5rem;
   }
 }
 
@@ -1466,6 +1482,26 @@ html[dir='ltr'] .mushaf-slides > * {
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
+  }
+}
+/*
+ * Who there is to follow and the newest series, beside the Dawah feed from 1280px: in sight as it
+ * goes on, and short enough never to scroll by themselves, or to end below the window: two series
+ * in a window under 800px high. In one under 640px they go with the page.
+ */
+@media (width >= 80rem) and (height >= 40rem) {
+  .dawah-side {
+    position: sticky;
+    top: calc(var(--header-shown) + 1rem);
+    align-self: start;
+  }
+}
+@media (width >= 80rem) and (height < 50rem) {
+  .dawah-series li:nth-child(n + 3) {
+    display: none;
+  }
+  .dawah-series li:nth-child(2) {
+    border: 0;
   }
 }
 /* From 900px the filters stand beside the Hadiths, in sight however far they go. */

@@ -121,6 +121,8 @@ In `scholars.json`, one entry:
 - A channel of several speakers that isn't a podcast (إنه القرآن) goes here too, under the channel's name.
 - `bio`: your own words, or `null` (nothing is shown). Never machine-written.
 
+They show at once, before their channel is read: last in *Discover*, with a page that says so and has the way to YouTube. Nothing waits for the export, and a missing or broken one stops no build.
+
 Then read the channel, by either way [above](#bring-in-the-channels-videos-old-ones-too): `--all` reads only what has no fresh file yet. If the live videos are on, run `pnpm live:deploy` as well, here and after a new show with a channel of its own: the service at Cloudflare carries its own copy of the list of channels.
 
 ## Add a show, or a host to one
@@ -148,6 +150,16 @@ The same episodes appear on each host's page, beside what is theirs alone, and c
 
 Amgad Samir's two book explanations are gathered by `titles`, so they stay tagged when his exports bring the playlists. If one of his playlists turns out to be the same series under other words, add its id to the show's `playlists`.
 
+## A photo of a scholar or a show
+
+Optional: without one the first letter of the name stands in a circle. Put your own file in `assets/dawah-photos/`, named by the id, such as `amgad-samir.jpg` (the names and the rules are in the README there), then:
+
+```bash
+python3 -I scripts/reciter-photos.py --dawah
+```
+
+(On Windows `python` instead of `python3`; it needs `pip install pillow` once.) Commit `assets/dawah-photos/`, `public/dawah-photos/` and `content/dawah-photos.json`. The repository is public: only photos you may publish.
+
 ## Say what a playlist is
 
 Playlists come by themselves, as plain playlists. In `playlists.json`, by the playlist's id:
@@ -167,7 +179,7 @@ A video says which playlist it belongs to by itself. In several, the one that sa
 
 ## What a scholar's page holds
 
-Everything Suhuf has of them, from all their channels, in tabs: videos, Shorts, book explanations, podcasts and playlists. Once an export or the API has read their channels, that is their whole archive; without one, the latest 15 of each channel, and the page says that not every video is here. Nothing needs to be set: the tabs follow from `shows.json`, `playlists.json` and the catalogs, and a tab with nothing in it isn't shown.
+Everything Suhuf has of them, from all their channels, under one search, in tabs: videos, Shorts, book explanations, podcasts and playlists. Once an export or the API has read their channels, that is their whole archive; without one, the latest 15 of each channel, and the page says that not every video is here. Nothing needs to be set: the tabs follow from `shows.json`, `playlists.json` and the catalogs, and a tab with nothing in it isn't shown.
 
 ## Shorts
 

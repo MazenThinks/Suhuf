@@ -127,12 +127,14 @@ From "Check it elsewhere" on each:
 - [ ] Dorar.net's search opens with results.
 
 **5. Dawah**
-- [ ] The videos' pictures are there, Shorts upright; *Show pictures* off: they go, also after a reload.
+- [ ] The videos' pictures are there, Shorts upright; under the button at the end of the bar (*View options*), *Show pictures* off: they go, also after a reload.
+- [ ] The kinds slide sideways under the finger, and the page doesn't; *Book explanations*: the books first, then their videos.
+- [ ] **Discover**: follow two or three; nobody moves. Search a scholar's name: the way to their page is the first result.
 - [ ] Play a video in the feed: picture, sound, full screen, phone turned. Start another: the first pauses.
 - [ ] Start a recitation, then a video, then the other way round: each pauses the other.
 - [ ] **Follow** a scholar, close the browser, open Dawah again: it opens on *Following*.
-- [ ] **Show Shorts** off: they leave the feed and the home page, also after a reload.
-- [ ] A scholar's page: the tabs, the search, oldest first.
+- [ ] **Show Shorts** off (under the same button): they leave the feed and the home page, also after a reload.
+- [ ] A scholar's page: the tabs, the search, and the arrows button that turns the order around.
 - [ ] Once the live videos are on: a video uploaded since the last build is in the feed within about two hours, opens and plays.
 
 The full list for launch, computers included, is in the roadmap, Phase 11.

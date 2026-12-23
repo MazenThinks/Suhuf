@@ -27,7 +27,7 @@ export default async function DawahPage({ params }: { params: Params }) {
       />
       <div className="mx-auto max-w-160">
         <h1 className="text-xl font-semibold md:text-2xl">{t('title')}</h1>
-        <p className="mt-2 text-ink-muted">{t('intro')}</p>
+        <p className="mt-1.5 text-ink-muted">{t('intro')}</p>
         <noscript>
           <p className="mt-4 text-ink-muted">{t('noScript')}</p>
         </noscript>

@@ -1,10 +1,11 @@
 'use client';
 
+import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Suspense, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Chips } from '@/components/ui/chips';
+import { Choices } from '@/components/ui/choices';
 import { FilterSelect } from '@/components/ui/filter-select';
 import { Notice } from '@/components/ui/notice';
 import { SearchField } from '@/components/ui/search-field';
@@ -33,7 +34,7 @@ import { formatNumber } from '@/lib/format';
 import { useAddressSearch } from '@/lib/use-address-search';
 import { FollowButton } from './follow-button';
 import { OutLink } from './links';
-import { ListCards } from './list-card';
+import { ListRows } from './list-row';
 import { LoadFailed } from './load-failed';
 import { Day, VideoRow } from './video-row';
 
@@ -69,6 +70,7 @@ function Channels({ front }: { front: ProfileFront }) {
           </li>
         ))}
       </ul>
+      {front.partial && <p className="mt-3 text-sm text-ink-muted">{t('partial')}</p>}
     </section>
   );
 }
@@ -80,8 +82,12 @@ export function ProfileFacts({ front: built }: { front: ProfileFront }) {
   const { taken } = useNewArrivals();
   const { total, listTotal, latest } = profileWith(built, taken);
   return (
-    <p className="dotted-list mt-0.5 flex flex-wrap text-ink-muted">
-      <span>{t('videosCount', { count: total, formatted: formatNumber(total, locale) })}</span>
+    <p className="dotted-list flex flex-wrap text-sm text-ink-muted sm:text-base">
+      <span>
+        {total > 0
+          ? t('videosCount', { count: total, formatted: formatNumber(total, locale) })
+          : t('noneYet')}
+      </span>
       {listTotal > 0 && (
         <span>
           {t('listsCount', { count: listTotal, formatted: formatNumber(listTotal, locale) })}
@@ -167,87 +173,113 @@ function Shelf({ front, taken, params }: ShelfProps & { params: URLSearchParams 
     input.current?.focus();
   };
 
+  const reach = () => setTouched(true);
+  const turn = `${t('order')}: ${t(oldest ? 'oldestFirst' : 'newestFirst')}`;
+  const Turned = oldest ? ArrowUpNarrowWide : ArrowDownWideNarrow;
+
   return (
     <div className="min-w-0">
-      <Chips
-        legend={t('tabsLegend')}
-        name="dawah-tab"
-        value={tab}
-        onChange={(next) => search.set({ tab: next, channel: null })}
-        options={front.tabs.map((each) => ({
-          value: each.tab,
-          label: t(`tabs.${each.tab}`),
-          count: formatNumber(each.count, locale),
-        }))}
+      <SearchField
+        ref={input}
+        label={t('profileSearch', { name: front.name[locale] })}
+        placeholder={t('profileSearch', { name: front.name[locale] })}
+        hint={t('searchHint')}
+        value={search.query}
+        onChange={search.setQuery}
+        onFocus={reach}
+        wide
       />
-      <div className="mt-4">
-        <SearchField
-          ref={input}
-          label={t('profileSearch', { name: front.name[locale] })}
-          placeholder={t('profileSearch', { name: front.name[locale] })}
-          hint={t('searchHint')}
-          value={search.query}
-          onChange={search.setQuery}
-          onFocus={() => setTouched(true)}
+      {/* What a tab needs is asked for as the pointer comes near it. */}
+      <search
+        aria-label={t('tabsLegend')}
+        className="mt-2 block md:mt-3"
+        onPointerEnter={reach}
+        onFocus={reach}
+      >
+        <Choices
+          legend={t('tabsLegend')}
+          name="dawah-tab"
+          value={tab}
+          onChange={(next) => search.set({ tab: next, channel: null })}
+          options={front.tabs.map((each) => ({
+            value: each.tab,
+            label: t(`tabs.${each.tab}`),
+            count: each.count,
+          }))}
         />
-      </div>
-      {!kind && (
-        <div className="mt-3 grid max-w-reading grid-cols-2 gap-3">
-          <FilterSelect<'oldest'>
-            label={t('order')}
-            any={t('newestFirst')}
-            value={oldest ? 'oldest' : null}
-            onChange={(order) => search.set({ oldest: order !== null })}
-            options={[{ value: 'oldest', label: t('oldestFirst') }]}
-          />
-          {front.channels.length > 1 && (
-            <FilterSelect
-              label={t('channel')}
-              any={t('anyScholar')}
-              value={channel}
-              onChange={(next) => search.set({ channel: next })}
-              options={front.channels.map(({ id, title }) => ({ value: id, label: title }))}
-            />
+      </search>
+      <div className="mt-2 flex min-h-11 items-center justify-between gap-x-3 md:mt-3">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <p role="status" className="text-sm font-semibold">
+            {count !== null &&
+              t(kind ? 'listsCount' : 'found', { count, formatted: formatNumber(count, locale) })}
+          </p>
+          {(!plain || search.query) && count !== 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t('clear')}
+              onClick={clear}
+              className="-ms-3"
+            >
+              {t('clearShort')}
+            </Button>
           )}
         </div>
-      )}
-      <div className="mt-4 flex min-h-8 flex-wrap items-center justify-between gap-x-4">
-        <p role="status" className="text-sm text-ink-muted">
-          {count !== null &&
-            t(kind ? 'listsCount' : 'found', { count, formatted: formatNumber(count, locale) })}
-        </p>
-        {(!plain || search.query) && count !== 0 && (
-          <Button size="sm" variant="ghost" onClick={clear}>
-            {t('clear')}
-          </Button>
+        {!kind && (
+          <div className="flex min-w-0 items-center gap-2">
+            {front.channels.length > 1 && (
+              <div className="w-40 min-w-0 sm:w-56">
+                <FilterSelect
+                  quiet
+                  label={t('channel')}
+                  any={t('anyChannel')}
+                  value={channel}
+                  onChange={(next) => search.set({ channel: next })}
+                  options={front.channels.map(({ id, title }) => ({ value: id, label: title }))}
+                />
+              </div>
+            )}
+            <Button
+              aria-label={turn}
+              title={turn}
+              onClick={() => search.set({ oldest: !oldest })}
+              className="shrink-0 px-3! font-normal! pointer-coarse:h-11"
+            >
+              <Turned aria-hidden="true" strokeWidth={1.5} className="size-4" />
+              <span className="max-sm:hidden">{t(oldest ? 'oldestFirst' : 'newestFirst')}</span>
+            </Button>
+          </div>
         )}
       </div>
-      {waiting ? (
-        file.failed ? (
-          <LoadFailed retry={file.retry} />
+      <div className="mt-2">
+        {waiting ? (
+          file.failed ? (
+            <LoadFailed retry={file.retry} />
+          ) : (
+            <SkeletonLines label={t('loading')} />
+          )
+        ) : count === 0 ? (
+          <Notice
+            kind="empty"
+            action={
+              <Button size="sm" onClick={clear}>
+                {t('clear')}
+              </Button>
+            }
+          >
+            {t('profileEmpty')}
+          </Notice>
+        ) : kind ? (
+          <ListRows lists={lists} scholars={scholars} own={front.id} />
         ) : (
-          <SkeletonLines label={t('loading')} />
-        )
-      ) : count === 0 ? (
-        <Notice
-          kind="empty"
-          action={
-            <Button size="sm" onClick={clear}>
-              {t('clear')}
-            </Button>
-          }
-        >
-          {t('profileEmpty')}
-        </Notice>
-      ) : kind ? (
-        <ListCards lists={lists} scholars={scholars} />
-      ) : (
-        <ul ref={rows} className="mt-1 border-t border-rule">
-          {videos.map((video) => (
-            <VideoRow key={video.id} video={video} scholars={scholars} own={front.id} />
-          ))}
-        </ul>
-      )}
+          <ul ref={rows} className="border-t border-rule">
+            {videos.map((video) => (
+              <VideoRow key={video.id} video={video} scholars={scholars} own={front.id} />
+            ))}
+          </ul>
+        )}
+      </div>
       {!waiting && file.failed && (
         <div className="mt-4">
           <LoadFailed retry={file.retry} />
@@ -281,13 +313,20 @@ function ShelfAtAddress(props: ShelfProps) {
  * in the address. The page holds the latest; the rest comes from the scholar's own file.
  */
 export function Profile({ front: built }: { front: ProfileFront }) {
+  const t = useTranslations('Dawah');
+  const locale = useLocale() as Locale;
   const { taken } = useNewArrivals();
   const front = useMemo(() => profileWith(built, taken), [built, taken]);
   return (
-    <div className="mt-8 grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,42.5rem)_19rem] lg:justify-between">
-      <Suspense fallback={<Shelf front={front} taken={taken} params={null} />}>
-        <ShelfAtAddress front={front} taken={taken} />
-      </Suspense>
+    <div className="mt-5 grid gap-x-12 gap-y-10 md:mt-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      {front.total > 0 ? (
+        <Suspense fallback={<Shelf front={front} taken={taken} params={null} />}>
+          <ShelfAtAddress front={front} taken={taken} />
+        </Suspense>
+      ) : (
+        // Chosen, and not read yet: their channel is beside this.
+        <Notice kind="empty">{t('profileNoneYet', { name: front.name[locale] })}</Notice>
+      )}
       <Channels front={front} />
     </div>
   );

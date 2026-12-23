@@ -17,7 +17,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const tLibrary = await getTranslations('Library');
   const latest = homeOf(getDawah());
   // The words of a row alone: the section's own pages carry the rest.
-  const { kinds, new: isNew, duration, inList } = (await getMessages()).Dawah;
+  const { kinds, new: isNew, duration } = (await getMessages()).Dawah;
 
   return (
     <main id="main" className="mx-auto max-w-content px-4 py-12 sm:px-6 md:py-16">
@@ -67,7 +67,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             </Link>
           </div>
           <LiveVideos live={liveOf()} />
-          <NextIntlClientProvider messages={{ Dawah: { kinds, new: isNew, duration, inList } }}>
+          <NextIntlClientProvider messages={{ Dawah: { kinds, new: isNew, duration } }}>
             <HomeLatest latest={latest} />
           </NextIntlClientProvider>
         </section>

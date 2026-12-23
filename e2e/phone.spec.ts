@@ -71,7 +71,7 @@ const problemsIn = (page: Page, root = 'body') =>
     for (const element of area.querySelectorAll('*')) {
       if (!shown(element)) continue;
       const { overflowX } = getComputedStyle(element);
-      // (The Hadith section's rows of collections and topics are meant to: one press, in one line.)
+      // (Rows of choices are meant to, in the Hadith and Dawah sections: one press, in one line.)
       if (
         /auto|scroll/.test(overflowX) &&
         element.scrollWidth > element.clientWidth + 1 &&
@@ -212,6 +212,8 @@ for (const locale of ['en', 'ar'] as const) {
           'hadith/read/?id=1751',
           'hadith/read/?id=3057',
           'dawah/',
+          'dawah/?view=discover',
+          'dawah/?type=book-explanation',
           'dawah/?type=all',
           'dawah/?q=zzqx',
           'dawah/scholars/amgad-samir/',
@@ -226,11 +228,14 @@ for (const locale of ['en', 'ar'] as const) {
         ]) {
           await page.goto(`/${locale}/${path}`);
           await hydrated(page, 'button');
-          // Hadiths and videos arrive after the page: a list, one of them, or word that none matches.
+          // Hadiths and videos arrive after the page: cards, rows, one of them, those there are to
+          // follow, or word that none matches.
           if (path.includes('?')) {
             await expect(
               page
-                .locator('main article a[href*="/read/"], main dl, main li > a[href*="/watch/"]')
+                .locator(
+                  'main article a[href*="/read/"], main dl, main li > a[href*="/watch/"], main article h3 a, #dawah-discover ~ ul a',
+                )
                 .or(page.getByText(message(locale, 'Hadith.empty')))
                 .or(page.getByText(message(locale, 'Dawah.empty')))
                 .first(),

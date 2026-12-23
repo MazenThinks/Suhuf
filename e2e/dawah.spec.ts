@@ -71,11 +71,11 @@ for (const locale of ['en', 'ar'] as const) {
     }
 
     for (const scholar of scholars) {
-      await page.goto(`/${locale}/dawah/`);
-      const card = page
+      await page.goto(`/${locale}/dawah/?view=discover`);
+      const row = page
         .getByRole('region', { name: message(locale, 'Dawah.discover') })
         .getByRole('link', { name: scholar.name[locale], exact: true });
-      await card.click();
+      await row.click();
       await expect(page).toHaveURL(`/${locale}/dawah/scholars/${scholar.id}/`);
       await expect(heading(page)).toHaveText(scholar.name[locale]);
       // Every channel of theirs on one page.
@@ -101,18 +101,19 @@ test('search and filters, held in the address; "back" returns to the same place'
   await field(page).fill('الاولي');
   await expect(status(page)).toHaveText('69 videos');
   await expect(page).toHaveURL(/\?q=/);
-  await field(page).fill('');
-  await expect(posts(page).first()).toBeVisible();
+  // A kind narrows what was found, and is kept with it.
   await type(page, message('en', 'Dawah.types.short')).click({ force: true });
-  await expect(page).toHaveURL('/en/dawah/?type=short');
-  await expect(status(page)).toHaveText('3 videos');
+  await expect(page).toHaveURL(/\?q=.+&type=short$/);
+  await expect(status(page)).toHaveText('1 video');
   await page
     .getByRole('combobox', { name: message('en', 'Dawah.scholar') })
     .selectOption('amgad-samir');
-  await expect(page).toHaveURL('/en/dawah/?scholar=amgad-samir&type=short');
+  await expect(page).toHaveURL(/&scholar=amgad-samir&type=short$/);
+  await field(page).fill('');
   await expect(status(page)).toHaveText('2 videos');
+  await expect(page).toHaveURL('/en/dawah/?scholar=amgad-samir&type=short');
 
-  await page.goto('/en/dawah/?type=book-explanation');
+  await page.goto('/en/dawah/?q=كتاب&type=book-explanation');
   await expect(status(page)).toHaveText('16 videos, 1 playlist');
   await expect(page.locator('main a[href*="/dawah/list/?id=PLtest-book-1"]').first()).toContainText(
     'كتاب الاختبار',
@@ -326,9 +327,8 @@ test('following: the section opens on those followed, kept on the device', async
   await expect(page.getByText('You follow Ahmed Amer now.')).toBeVisible();
   await expect(mode('Everyone')).toBeChecked();
   await expect(posts(page).first()).toHaveText(before ?? '');
-  // Followed with the scholar who hosts it: a show with a channel of its own is no news.
-  await expect(discover.getByRole('link', { name: 'Ahmed Amer', exact: true })).toHaveCount(0);
-  await expect(discover.getByRole('link', { name: 'Waie', exact: true })).toHaveCount(0);
+  // Nor in the column itself: whoever is followed stays where they were, and says so.
+  await expect(following(discover, 'Ahmed Amer')).toBeFocused();
   expect((await saved(page)).follows).toEqual(['ahmed-amer']);
 
   await page.reload();
@@ -339,14 +339,17 @@ test('following: the section opens on those followed, kept on the device', async
   await expect(posts(page).getByRole('heading', { level: 3 })).toHaveText(
     mine.slice(0, 10).map((video) => video.title.en ?? video.title.ar),
   );
-  await expect(page.getByRole('region', { name: message('en', 'Dawah.mine') })).toContainText(
-    'Ahmed Amer',
-  );
+  const own = page.getByRole('region', { name: message('en', 'Dawah.mine') });
+  await expect(own).toContainText('Ahmed Amer');
+  // Followed with the scholar who hosts it: a show with a channel of its own is no news.
+  await expect(own).toContainText('Waie');
+  await expect(discover.getByRole('link', { name: /^(Ahmed Amer|Waie)$/ })).toHaveCount(0);
   await expectNoAxeViolations(page);
 
   // Everyone is a press away; one more followed joins the feed.
   await mode('Everyone').click({ force: true });
   await expect(posts(page).first()).toHaveText(before ?? '');
+  await mode('Discover').click({ force: true });
   await follow(discover, 'Eh El Moshkla').click();
   await mode('Following').click({ force: true });
   const show = real.lists.find((list) => list.id === 'eh-el-moshkla')?.channels[0]?.id;
@@ -412,7 +415,146 @@ test('Shorts can be hidden from the feed and the home page, and stay so', async 
     await expect(rows(page).nth(at)).toContainText(title);
   // Hidden from the feed only: they are found where they are looked for.
   await page.goto('/en/dawah/?type=short');
+  await expect(posts(page).first()).toBeVisible();
+  await expect(shorts).toHaveCount(0);
+});
+
+test('a kind narrows the feed where it stands, its books or shows first', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/en/dawah/');
+  await hydrated(page, 'article');
+  const books = real.lists.filter((list) => list.kind === 'book-explanation');
+  const ofBooks = real.videos.filter(
+    (video, at) =>
+      video.kind === 'book-explanation' || books.some((list) => list.videos.includes(at)),
+  );
+  await type(page, message('en', 'Dawah.types.book-explanation')).click({ force: true });
+  await expect(page).toHaveURL('/en/dawah/?type=book-explanation');
+  const group = page.getByRole('region', { name: message('en', 'Dawah.book-explanations') });
+  await expect(group.locator('a[href*="/dawah/list/"]')).toHaveCount(Math.min(4, books.length));
+  await expect(posts(page).getByRole('heading', { level: 3 })).toHaveText(
+    ofBooks.slice(0, 10).map((video) => video.title.en ?? video.title.ar),
+  );
+  // Each says what it is part of, with the way there.
+  for (const post of await posts(page).all())
+    await expect(post.locator('a[href*="/dawah/list/"]')).toHaveCount(1);
+  await expectNoAxeViolations(page);
+
+  // Of those followed alone, when it is their videos one looks at.
+  await page.evaluate(() =>
+    localStorage.setItem('suhuf.dawah', JSON.stringify({ follows: ['ahmed-amer'] })),
+  );
+  await page.goto('/en/dawah/?type=podcast');
+  const shows = page.getByRole('region', { name: message('en', 'Dawah.podcasts') });
+  await expect(shows.locator('a[href*="/dawah/list/"]')).toHaveCount(
+    real.lists.filter((l) => l.kind === 'podcast' && l.scholars.includes('ahmed-amer')).length,
+  );
+  await page.goto('/en/dawah/?type=book-explanation');
+  await expect(page.getByText(message('en', 'Dawah.feedEmpty'))).toBeVisible();
+  await expect(group).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('Discover: everyone in one list, in the address, and nobody moves for being followed', async ({
+  page,
+}) => {
+  const problems = watchConsole(page);
+  await page.goto('/en/dawah/');
+  await hydrated(page, 'article');
+  await type(page, message('en', 'Dawah.modes.discover')).click({ force: true });
+  await expect(page).toHaveURL('/en/dawah/?view=discover');
+  await expect(posts(page)).toHaveCount(0);
+  const discover = page.getByRole('region', { name: message('en', 'Dawah.discover') });
+  const names = discover.locator('li a');
+  // Every scholar, and every show with a channel of its own.
+  const shows = real.lists.filter((list) => list.channels.length > 0);
+  await expect(names).toHaveCount(real.scholars.length + shows.length);
+  const order = await names.allTextContents();
+  await expect(discover.getByRole('listitem').filter({ hasText: 'Waie' })).toContainText(
+    'Podcast, Ahmed Amer',
+  );
+  await follow(discover, 'Omar Abdelkafy').click();
+  await expect(following(discover, 'Omar Abdelkafy')).toBeFocused();
+  expect(await names.allTextContents()).toEqual(order);
+  await expectNoAxeViolations(page);
+  await page.reload();
+  await expect(following(discover, 'Omar Abdelkafy')).toBeVisible();
+  expect(await names.allTextContents()).toEqual(order);
+  // A search shows videos again, and those it names over them.
+  await field(page).fill('samir');
+  const people = page.getByRole('region', { name: message('en', 'Dawah.foundPeople') });
+  await expect(people.locator('li a')).toHaveText(['Amgad Samir']);
   await expect(rows(page).first()).toBeVisible();
+  // "waie" is a show's name in English alone: no title has it, and the way out is there all the same.
+  await field(page).fill('waie');
+  await expect(people.locator('li a')).toHaveText(['Waie']);
+  await expect(page.getByRole('button', { name: message('en', 'Dawah.clear') })).toBeVisible();
+  await field(page).fill('samir');
+  await people.getByRole('link', { name: 'Amgad Samir' }).click();
+  await expect(page).toHaveURL('/en/dawah/scholars/amgad-samir/');
+
+  // From far down the feed, the column's "See all" opens it from its top; "back" returns.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/dawah/');
+  await hydrated(page, 'article');
+  await page.evaluate(() => window.scrollTo(0, 2500));
+  await discover.getByRole('link', { name: message('en', 'Dawah.seeAll') }).click();
+  await expect(page).toHaveURL('/en/dawah/?view=discover');
+  await expect(names).toHaveCount(order.length);
+  await expect(type(page, message('en', 'Dawah.modes.discover'))).toBeChecked();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(100);
+  await page.goBack();
+  await expect(posts(page)).toHaveCount(10);
+  expect(problems).toEqual([]);
+});
+
+test('the columns beside the feed stay in sight, and nothing there scrolls by itself', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'suhuf.dawah',
+      // Five to list, with the show of one of them.
+      JSON.stringify({ follows: ['ahmed-amer', 'ibrahem-emam', 'amgad-samir', 'omar-abdelkafy'] }),
+    ),
+  );
+  const traps = () =>
+    page.locator('main *').evaluateAll(
+      (all) =>
+        all.filter((el) => {
+          const { overflowY } = getComputedStyle(el);
+          return /auto|scroll/.test(overflowY) && el.scrollHeight > el.clientHeight + 1;
+        }).length,
+    );
+  const discover = page.getByRole('region', { name: message('en', 'Dawah.discover') });
+  const series = page.getByRole('region', { name: message('en', 'Dawah.series') });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/dawah/');
+  await hydrated(page, 'article');
+  await expect(posts(page)).toHaveCount(10);
+  expect(await traps()).toBe(0);
+  // The first post in the first screen, in the middle of the window.
+  const first = await posts(page).first().boundingBox();
+  expect(first?.y).toBeLessThan(400);
+  expect(Math.abs((first?.x ?? 0) + (first?.width ?? 0) / 2 - 720)).toBeLessThan(10);
+  await page.evaluate(() => window.scrollTo(0, 2500));
+  await expect(discover).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('region', { name: message('en', 'Dawah.mine') })).toBeInViewport({
+    ratio: 1,
+  });
+  // Whole in a laptop's window too, where they are shorter.
+  for (const height of [800, 799, 640]) {
+    await page.setViewportSize({ width: 1280, height });
+    await expect(discover, `${height}px`).toBeInViewport({ ratio: 1 });
+    await expect(series, `${height}px`).toBeInViewport({ ratio: 1 });
+  }
+  // Too low a window to hold them: they go with the page. Narrower, they come after the posts.
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await expect(discover).not.toBeInViewport();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  const last = await posts(page).last().boundingBox();
+  expect((await discover.boundingBox())?.y).toBeGreaterThan(last?.y ?? 0);
+  expect(await traps()).toBe(0);
 });
 
 test("a scholar's page: everything of theirs in tabs, searched and turned around", async ({
@@ -453,9 +595,11 @@ test("a scholar's page: everything of theirs in tabs, searched and turned around
   await expect(tab('short', short.length)).toBeChecked();
   await expect(rows(page)).toHaveCount(Math.min(20, short.length));
 
-  await page
-    .getByRole('combobox', { name: message('en', 'Dawah.order') })
-    .selectOption({ label: message('en', 'Dawah.oldestFirst') });
+  // One press turns them around, and says which way they stand.
+  await page.getByRole('button', { name: /^Order: / }).click();
+  await expect(page.getByRole('button', { name: /^Order: / })).toHaveAccessibleName(
+    `Order: ${message('en', 'Dawah.oldestFirst')}`,
+  );
   await expect
     .poll(() => days(rows(page)))
     .toEqual(newestFirst(short.map(day)).reverse().slice(0, 20));
@@ -487,10 +631,7 @@ test('two choices made at once both hold', async ({ page }) => {
   // In one go, before anything can be drawn in between: as a slow phone may see two quick presses.
   await page.evaluate(() => {
     document.querySelector<HTMLInputElement>('input[name="dawah-tab"][value="short"]')?.click();
-    const order = document.querySelector<HTMLSelectElement>('main select');
-    if (!order) return;
-    order.value = 'oldest';
-    order.dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector<HTMLButtonElement>('main button[aria-label^="Order"]')?.click();
   });
   await expect(page).toHaveURL('/en/dawah/scholars/amgad-samir/?tab=short&sort=oldest');
   await expect(page.locator('input[name="dawah-tab"][value="short"]')).toBeChecked();
@@ -751,12 +892,21 @@ test("the videos' own pictures show on the Dawah pages, until they are turned of
   await expect(page.locator('iframe')).toHaveCount(0);
   expect(asked).toEqual([]);
 
+  // Behind one button with the note on where they come from, which every Play points to.
+  const options = page.getByRole('button', { name: message('en', 'Dawah.options') });
+  await expect(options).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText(message('en', 'Dawah.feedNote'))).toBeHidden();
+  await options.click();
+  await expect(options).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(message('en', 'Dawah.feedNote'))).toBeVisible();
   const toggle = page.getByRole('switch', { name: message('en', 'Dawah.pictures') });
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await toggle.click();
   await expect(page.locator('main img')).toHaveCount(0);
   pictures.length = 0;
   await page.reload();
+  await hydrated(page, 'article');
+  await options.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await page.goto(`/en/dawah/scholars/${real.scholars[0]?.id}/`);
   await hydrated(page, 'main button');
@@ -780,6 +930,32 @@ test('a picture YouTube lacks in one size is asked for in the other, then left t
   await expect(post(two).locator('img')).toHaveCount(0);
   expect(pictures.filter((url) => url.includes(two.id))).toHaveLength(2);
   await expect(post(two).getByRole('button', { name: /^Play the video/ })).toBeVisible();
+});
+
+test('a row has its length in the picture, and in words where there is none', async ({ page }) => {
+  const pictures: string[] = [];
+  await mockLibrary(page.context());
+  await mockYoutube(page.context(), pictures, new RegExp(videoId('a', 6)));
+  await page.goto('/en/dawah/list/?id=PLtest-list-1');
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).first().locator('img')).toBeVisible();
+  // YouTube has none of the second in either size: the ground stays, with what the row does on it.
+  await expect(rows(page).nth(1).locator('img')).toHaveCount(0);
+  await expect(rows(page).nth(1).locator('.star-ground svg')).toBeVisible();
+  const [first, second] = [rows(page).first(), rows(page).nth(1)];
+  await expect(first.locator('.star-ground')).toContainText('10:06');
+  await expect(second.locator('.star-ground')).toContainText('10:05');
+  // As wide as each other, with a picture or without.
+  const widths = await rows(page)
+    .locator('.star-ground')
+    .evaluateAll((all) => all.map((el) => el.clientWidth));
+  expect(new Set(widths).size).toBe(1);
+  // Turned off, there is no room kept for them: the length is said with the day.
+  await page.evaluate(() => localStorage.setItem('suhuf.dawah', '{"plain":true}'));
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.locator('main .star-ground')).toHaveCount(0);
+  await expect(first).toContainText('10:06');
 });
 
 test('a mark on "Dawah" when something came since the last visit, and never before a first', async ({

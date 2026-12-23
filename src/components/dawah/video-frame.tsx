@@ -7,7 +7,8 @@ import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
 import { embedUrl, type Video } from '@/lib/dawah/model';
 import { loadedEngine, playerStore, usePlayer } from '@/stores/player';
-import { Picture } from './picture';
+import { Corner, Picture } from './picture';
+import { Length } from './video-row';
 
 const PLAYER = 'https://www.youtube-nocookie.com';
 /** YouTube's name for "playing" in what its player says of itself. */
@@ -146,6 +147,11 @@ export function VideoFrame({
           </span>
         </span>
       </button>
+      {said && video.seconds !== null && (
+        <Corner>
+          <Length seconds={video.seconds} />
+        </Corner>
+      )}
       {!said && (
         <p
           id={own}

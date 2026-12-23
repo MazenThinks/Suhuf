@@ -2,92 +2,15 @@
 
 import { SlidersHorizontal } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Choices } from '@/components/ui/choices';
 import { FilterSelect } from '@/components/ui/filter-select';
 import type { Locale } from '@/i18n/routing';
 import { cx } from '@/lib/cx';
 import { formatNumber } from '@/lib/format';
 import type { HadithFacets } from '@/lib/hadith/data';
 import type { HadithFilters, HadithList, Topic } from '@/lib/hadith/model';
-
-type Choice<T extends string> = { value: T; label: ReactNode; count?: number };
-
-/**
- * One choice of a few, in one press. On a phone a single row that slides sideways under the finger;
- * beside the Hadiths on a wide screen, a list (`rows`) or pills that wrap. Real radio buttons.
- */
-function Choices<T extends string>({
-  legend,
-  options,
-  value,
-  onChange,
-  rows = false,
-  opened = false,
-}: {
-  legend: ReactNode;
-  options: readonly Choice<T>[];
-  value: T;
-  onChange: (value: T) => void;
-  rows?: boolean;
-  /** The one chosen has choices of its own under it: a list on a wide screen folds the others. */
-  opened?: boolean;
-}) {
-  const locale = useLocale();
-  const name = useId();
-  const row = useRef<HTMLDivElement>(null);
-  // The one chosen is in sight in the row, wherever it was chosen (a link, "back").
-  // biome-ignore lint/correctness/useExhaustiveDependencies: looks again when the choice changes.
-  useEffect(() => {
-    const area = row.current?.getBoundingClientRect();
-    const chosen = row.current?.querySelector('label:has(:checked)')?.getBoundingClientRect();
-    if (!area || !chosen || (chosen.left >= area.left && chosen.right <= area.right)) return;
-    row.current?.scrollBy({ left: (chosen.left + chosen.right - area.left - area.right) / 2 });
-  }, [value]);
-  return (
-    <fieldset className="min-w-0">
-      <legend className="text-sm font-semibold text-ink-muted max-md:sr-only md:mb-2">
-        {legend}
-      </legend>
-      <div
-        ref={row}
-        data-slides-sideways
-        className={cx(
-          'quiet-scroller -mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 sm:-mx-6 sm:px-6 md:mx-0 md:overflow-visible md:p-0',
-          rows ? 'md:flex-col md:gap-0.5' : 'md:flex-wrap md:gap-1.5',
-        )}
-      >
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={cx(
-              'relative inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-rule bg-paper-raised px-3.5 text-sm text-ink-muted transition-colors duration-150 hover:border-accent hover:text-ink has-checked:border-accent has-checked:bg-accent-soft has-checked:font-semibold has-checked:text-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent pointer-coarse:min-h-11',
-              rows
-                ? 'md:shrink md:justify-between md:rounded-control md:border-transparent md:bg-transparent md:px-2.5 md:py-1.5 md:hover:border-transparent md:hover:bg-paper-sunken'
-                : 'md:min-h-8 md:px-2.5 md:pointer-coarse:min-h-11',
-              opened && option !== options[0] && option.value !== value && 'md:hidden',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="sr-only"
-            />
-            <span>{option.label}</span>
-            {option.count !== undefined && (
-              <span className="font-normal text-ink-muted">
-                {formatNumber(option.count, locale)}
-              </span>
-            )}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 const ANY = 'any';
 
@@ -140,6 +63,7 @@ export function Filters({
       className="flex min-w-0 flex-col gap-1 md:gap-7"
     >
       <Choices
+        side="pills"
         legend={t('collection')}
         value={filters.collection ?? ANY}
         onChange={(collection) => set({ collection: collection === ANY ? null : collection })}
@@ -154,7 +78,7 @@ export function Filters({
       />
       <div className="flex min-w-0 flex-col gap-1 md:gap-4">
         <Choices
-          rows
+          side="rows"
           legend={t('topics')}
           value={path[0]?.id ?? ANY}
           opened={path[0] !== undefined && within(path[0].id).length > 0}
@@ -174,7 +98,7 @@ export function Filters({
             inside.length > 0 && (
               <div key={parent.id} className="min-w-0 md:border-s md:border-rule md:ps-3">
                 <Choices
-                  rows
+                  side="rows"
                   legend={t.rich('within', { topic: () => title(parent) })}
                   value={path[level + 1]?.id ?? ANY}
                   opened={path.slice(level + 1, level + 2).some((one) => within(one.id).length > 0)}

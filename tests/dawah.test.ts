@@ -18,6 +18,7 @@ import { followsVideo, isFollowed, withFollow } from '@/lib/dawah/follows';
 import {
   type Arrival,
   hubHref,
+  isOfType,
   isShort,
   kindOf,
   listEntry,
@@ -39,7 +40,7 @@ import {
   videoPieces,
   watchHref,
 } from '@/lib/dawah/model';
-import { searchDawah } from '@/lib/dawah/search';
+import { isNamed, searchDawah } from '@/lib/dawah/search';
 import {
   looksBroken,
   mergeCatalog,
@@ -574,6 +575,9 @@ describe('what came after the pages were made', () => {
       ...show(front),
       count: (show(front)?.count ?? 0) + 1,
       last: '2026-12-22',
+      // The newest stands for it.
+      cover: video('ep'),
+      on: channel('s'),
     });
     // How much the site's own files have: what the feed loads goes by it.
     expect(now.total).toBe(front.total);
@@ -679,6 +683,64 @@ describe('the live videos', () => {
   });
 });
 
+describe('who and what the hub names', () => {
+  const front = frontOf(library);
+  const entry = (id: string) =>
+    front.lists.flatMap((group) => group.first).find((each) => each.id === id);
+
+  it('says of a show what it is and whose; of a scholar nothing', () => {
+    const show = front.sources.find((each) => each.id === 'shared-show');
+    expect([show?.kind, show?.hosts]).toEqual(['podcast', ['first', 'second']]);
+    const scholar = front.sources.find((each) => each.id === 'first');
+    expect([scholar?.kind, scholar?.hosts]).toEqual([null, []]);
+  });
+
+  it('keeps someone whose channel was not read yet, last', () => {
+    const waiting = resolveDawah(
+      {
+        ...content,
+        scholars: [
+          { id: 'new', name: { ar: 'جديد', en: 'New' }, bio: {}, channels: [own('n')] },
+          ...content.scholars,
+        ],
+      },
+      false,
+    );
+    const last = frontOf(waiting).sources.at(-1);
+    expect(last).toMatchObject({ videos: 0, latest: null });
+    expect(frontOf(waiting).sources.map((each) => each.id)).toContain('new');
+    const page = profileOf(waiting, 'new');
+    expect([page?.total, page?.latest, page?.videos]).toEqual([0, null, []]);
+    // Its name isn't known yet: the owner's stands for it.
+    expect(page?.channels).toMatchObject([{ id: channel('n'), title: 'جديد' }]);
+  });
+
+  it("has a list's newest video stand for it, and the channel that is on", () => {
+    expect(entry('shared-show')).toMatchObject({ cover: video('s2'), on: channel('s') });
+    expect(entry('PLbook-on-a')).toMatchObject({ cover: video('b1'), on: channel('b') });
+  });
+
+  it('finds people by name, however it is spelled, and by every word asked for', () => {
+    const name = { ar: 'أحمد عامر', en: 'Ahmed Amer' };
+    for (const query of ['احمد', 'amer AHMED', 'عامر']) expect(isNamed(name, query)).toBe(true);
+    for (const query of ['', '  ', 'ahmed samir']) expect(isNamed(name, query)).toBe(false);
+  });
+
+  it('counts a video as of a type by itself, by a list it is in, or as a Short', () => {
+    const lists = listsByVideo(library);
+    const are = (type: Parameters<typeof isOfType>[2]) =>
+      library.videos.filter((v, at) => isOfType(v, lists.get(at), type)).map((v) => v.id);
+    expect(are('short')).toEqual(library.videos.filter(isShort).map((v) => v.id));
+    for (const type of ['book-explanation', 'podcast'] as const)
+      expect(are(type)).toEqual(
+        searchDawah(library, '', { scholar: null, type }).videos.map(
+          (at) => library.videos[at]?.id,
+        ),
+      );
+    expect(are('book-explanation')).toContain(video('b1'));
+  });
+});
+
 describe('addresses', () => {
   it("holds a scholar's tab, search, channel and order", () => {
     const filters = { tab: 'short', channel: channel('a'), oldest: true } as const;
@@ -693,9 +755,14 @@ describe('addresses', () => {
     const href = hubHref(' شرح ', { scholar: 'first', type: 'book-explanation' });
     expect(readHub(new URLSearchParams(href.split('?')[1]))).toEqual({
       query: 'شرح',
-      filters: { scholar: 'first', type: 'book-explanation' },
+      filters: { scholar: 'first', type: 'book-explanation', view: null },
     });
     expect(hubHref('', NO_FILTERS)).toBe('/dawah/');
+    // Who there is to follow is a view of its own, until something is asked for.
+    expect(hubHref('', { view: 'discover' })).toBe('/dawah/?view=discover');
+    expect(hubHref('شرح', { view: 'discover' })).not.toContain('view');
+    expect(readHub(new URLSearchParams('view=discover')).filters.view).toBe('discover');
+    expect(readHub(new URLSearchParams('view=other')).filters.view).toBeNull();
     expect(readHub(new URLSearchParams('type=other')).filters.type).toBeNull();
     expect(watchHref('abc', 'PL1')).toBe('/dawah/watch/?v=abc&list=PL1');
   });
@@ -886,17 +953,25 @@ describe('content/dawah', () => {
     ]);
   });
 
-  it('has something of every scholar, channel and show the owner chose', () => {
+  it('has everyone the owner chose, and something of each whose channel was read', () => {
     const { catalogs, scholars, shows } = readContent();
-    const read = new Map(catalogs.map((c) => [c.source.id, c.videos.length]));
-    for (const { id } of [...scholars, ...shows].flatMap((owner) => owner.channels))
-      expect(read.get(id), id).toBeGreaterThan(0);
+    const read = new Set(catalogs.filter((c) => c.videos.length > 0).map((c) => c.source.id));
     const real = getDawah();
+    const { sources } = frontOf(real);
+    // Waiting for a channel's export stops nothing: its owner is there, and says so.
     for (const { id } of scholars)
-      expect(real.scholars.find((s) => s.id === id)?.videos, id).toBeGreaterThan(0);
+      expect(
+        sources.find((s) => s.id === id),
+        id,
+      ).toBeDefined();
+    for (const { id, channels } of [...scholars, ...shows])
+      if (channels.some((channel) => read.has(channel.id)))
+        expect(sources.find((s) => s.id === id)?.videos, id).toBeGreaterThan(0);
     // A podcast with a channel of its own is on the page of each of its hosts.
-    for (const { id, hosts } of shows)
-      expect(new Set(real.lists.find((l) => l.id === id)?.scholars), id).toEqual(new Set(hosts));
+    for (const { id, hosts } of shows) {
+      const show = real.lists.find((l) => l.id === id);
+      if (show) expect(new Set(show.scholars), id).toEqual(new Set(hosts));
+    }
     expect(shows.find((s) => s.id === 'waie')?.hosts).toContain('ahmed-amer');
     expect(shows.find((s) => s.id === 'eh-el-moshkla')?.hosts).toContain('mohamed-elghaleez');
   });

@@ -332,8 +332,16 @@ export const mainList = (lists: readonly DawahList[] = []): DawahList | null =>
 
 /** A video as a row shows it: with the one list it is named with. */
 export type VideoEntry = Video & { list: Pick<DawahList, 'id' | 'kind' | 'title'> | null };
-/** A list as a card shows it: how many videos, and the day of the newest. */
-export type ListEntry = Omit<DawahList, 'videos'> & { count: number; last: string | null };
+/**
+ * A list as a row shows it: how many videos, and of the newest its day, itself (`cover`: its picture
+ * stands for the list) and the channel it is on.
+ */
+export type ListEntry = Omit<DawahList, 'videos'> & {
+  count: number;
+  last: string | null;
+  cover: string | null;
+  on: string | null;
+};
 export type ScholarName = Pick<Scholar, 'id' | 'name'>;
 
 export function videoEntry(
@@ -347,11 +355,23 @@ export function videoEntry(
   return [{ ...video, list: list && { id: list.id, kind: list.kind, title: list.title } }];
 }
 
-export const listEntry = (catalog: DawahCatalog, { videos, ...list }: DawahList): ListEntry => ({
-  ...list,
-  count: videos.length,
-  last: catalog.videos[Math.min(...videos)]?.published ?? null,
-});
+export function listEntry(catalog: DawahCatalog, { videos, ...list }: DawahList): ListEntry {
+  // Not Math.min(...videos): a show may have more episodes than a call takes arguments.
+  const newest = catalog.videos[videos.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY)];
+  return {
+    ...list,
+    count: videos.length,
+    last: newest?.published ?? null,
+    cover: newest?.id ?? null,
+    on: newest?.channel ?? null,
+  };
+}
+
+/** Whether a video is of this type: by its own kind, a list it is in, or as a Short. */
+export const isOfType = (video: Video, lists: readonly DawahList[] = [], type: VideoType) =>
+  type === 'short'
+    ? isShort(video)
+    : video.kind === type || lists.some((list) => list.kind === type);
 
 /** What a video or a list is, for its label: a Short, or its list's kind where that says something. */
 export const kindOf = (video: VideoEntry): VideoType | null =>
@@ -364,15 +384,23 @@ export const kindOf = (video: VideoEntry): VideoType | null =>
 
 // Addresses: one page for every video, one for every list (architecture §12: files).
 
-/** `all`: every video, which is a list of its own only while nothing is searched for. */
-export type DawahFilters = { scholar: string | null; type: VideoType | 'all' | null };
-export const NO_FILTERS: DawahFilters = { scholar: null, type: null };
+/**
+ * `all`: every video, which is a list of its own only while nothing is searched for. `view`: who
+ * there is to follow in place of the videos, for as long as nothing else is asked for.
+ */
+export type DawahFilters = {
+  scholar: string | null;
+  type: VideoType | 'all' | null;
+  view: 'discover' | null;
+};
+export const NO_FILTERS: DawahFilters = { scholar: null, type: null, view: null };
 
-export function hubHref(query: string, { scholar, type }: DawahFilters): string {
+export function hubHref(query: string, { scholar, type, view }: Partial<DawahFilters>): string {
   const params = new URLSearchParams();
   if (query.trim()) params.set('q', query.trim());
   if (scholar) params.set('scholar', scholar);
   if (type && !(type === 'all' && (query.trim() || scholar))) params.set('type', type);
+  if (view && !params.toString()) params.set('view', view);
   const search = params.toString();
   return search ? `/dawah/?${search}` : '/dawah/';
 }
@@ -384,6 +412,7 @@ export function readHub(params: URLSearchParams): { query: string; filters: Dawa
     filters: {
       scholar: params.get('scholar') || null,
       type: type === 'all' ? type : (VIDEO_TYPES.find((t) => t === type) ?? null),
+      view: params.get('view') === 'discover' ? 'discover' : null,
     },
   };
 }
