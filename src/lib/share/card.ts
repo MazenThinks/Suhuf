@@ -35,7 +35,7 @@ type Palette = BannerColors & {
   /** A video's waveform: what has played, and what hasn't. */
   wave: string;
   waveRest: string;
-  /** Around a video's rounded card, and the card's fine edge. */
+  /** Around a rounded card, and the card's fine edge. */
   around: string;
   edge: string;
   /** A video's words, the text's own colour: those recited, the word recited now, those to come. */
@@ -149,8 +149,8 @@ type Box = { x: number; y: number; width: number; height: number };
 export type CardLayout = {
   width: number;
   height: number;
-  /** A video's card, rounded, on its surround (a picture's card is the whole picture). */
-  frame?: Box & { radius: number };
+  /** The rounded card on its surround, if wanted; otherwise the card is the whole picture. */
+  frame?: Box & { radius: number; edge: number };
   banner: Box;
   /** Where the text may stand; it is centred in it. */
   text: Box;
@@ -179,20 +179,29 @@ const FRAMES: Record<Exclude<CardShape, 'wide'>, CardLayout> = {
 /** A video's waveform and reciter take room from the text. */
 const WAVE_ROOM = 150;
 /**
- * A video's card stands a little inside the picture, with softly rounded corners (the owner's
- * twenty-seventh pass). A video has no transparency, so what is outside them is drawn too.
+ * The rounded frame (videos since the owner's twenty-seventh pass, pictures since the twenty-ninth,
+ * and a switch in both): the card stands a little inside the picture, with softly rounded corners. A
+ * video has no transparency, and a picture's is lost where an app makes a JPEG of it, so what is
+ * outside the corners is drawn too.
  */
-const FRAME = { inset: 26, radius: 84 };
+const FRAME = { inset: 26, radius: 84, edge: 3 };
+/** The wide card is larger: the same frame on it, at its scale. */
+const WIDE_FRAME = { inset: 36, radius: 116, edge: 4 };
+const frameOf = (
+  { width, height }: { width: number; height: number },
+  { inset, radius, edge }: typeof FRAME,
+): CardLayout['frame'] => ({
+  x: inset,
+  y: inset,
+  width: width - 2 * inset,
+  height: height - 2 * inset,
+  radius,
+  edge,
+});
 const BANNER_IN = 22;
 const framed = (layout: CardLayout): CardLayout => ({
   ...layout,
-  frame: {
-    x: FRAME.inset,
-    y: FRAME.inset,
-    width: layout.width - 2 * FRAME.inset,
-    height: layout.height - 2 * FRAME.inset,
-    radius: FRAME.radius,
-  },
+  frame: frameOf(layout, FRAME),
   banner: {
     x: layout.banner.x + BANNER_IN,
     y: layout.banner.y + BANNER_IN,
@@ -353,13 +362,18 @@ export type Card = {
 };
 
 /**
- * Draws a card. `forVideo` leaves the waveform's room over the footer. Null when the Ayahs are too
- * long for the shape at the smallest size that reads well.
+ * Draws a card, with or without the rounded frame. `forVideo` leaves the waveform's room over the
+ * footer. Null when the Ayahs are too long for the shape at the smallest size that reads well.
  */
 export async function drawCard(
   content: CardContent,
   footer: CardFooter,
-  { shape, theme, forVideo = false }: { shape: CardShape; theme: CardTheme; forVideo?: boolean },
+  {
+    shape,
+    theme,
+    frame: wanted,
+    forVideo = false,
+  }: { shape: CardShape; theme: CardTheme; frame: boolean; forVideo?: boolean },
 ): Promise<Card | null> {
   const [fonts, title] = await Promise.all([
     loadCardFonts(content, footer),
@@ -383,7 +397,9 @@ export async function drawCard(
   let text: CardText | null;
   const over = headingShare;
   if (shape === 'wide') {
-    const inner = WIDE.width - 2 * WIDE.side;
+    const inset = wanted ? WIDE_FRAME.inset : 0;
+    const side = WIDE.side + inset;
+    const inner = WIDE.width - 2 * side;
     text = fitText(ayahs, {
       width: inner - 20,
       height: WIDE.tallest,
@@ -393,17 +409,21 @@ export async function drawCard(
     });
     if (!text) return null;
     const textHeight = (text.lines.length * LINE_HEIGHT + headingShare) * text.size;
-    const textTop = WIDE.side + WIDE.banner + WIDE.gap;
+    const textTop = side + WIDE.banner + WIDE.gap;
     const foot = footer.mark ? WIDE.foot : WIDE.bare;
-    layout = {
+    const size = {
       width: WIDE.width,
-      height: Math.round(textTop + textHeight + WIDE.gap / 2 + foot),
-      banner: { x: WIDE.side, y: WIDE.side, width: inner, height: WIDE.banner },
-      text: { x: WIDE.side, y: textTop, width: inner, height: textHeight },
-      foot: { x: WIDE.side, y: textTop + textHeight + WIDE.gap / 2, width: inner, height: foot },
+      height: Math.round(textTop + textHeight + WIDE.gap / 2 + foot + inset),
+    };
+    layout = {
+      ...size,
+      ...(wanted && { frame: frameOf(size, WIDE_FRAME) }),
+      banner: { x: side, y: side, width: inner, height: WIDE.banner },
+      text: { x: side, y: textTop, width: inner, height: textHeight },
+      foot: { x: side, y: textTop + textHeight + WIDE.gap / 2, width: inner, height: foot },
     };
   } else {
-    const frame = forVideo ? framed(FRAMES[shape]) : FRAMES[shape];
+    const frame = wanted ? framed(FRAMES[shape]) : FRAMES[shape];
     const room = frame.text.height - (forVideo ? WAVE_ROOM : 0);
     const more = footer.mark ? 0 : NO_MARK;
     layout = {
@@ -422,7 +442,7 @@ export async function drawCard(
   context.fillRect(0, 0, layout.width, layout.height);
   if (frame) {
     // Its fine edge is drawn under it and shows around it, so nothing crosses the rounded corners.
-    const edge = 3;
+    const { edge } = frame;
     const outer = {
       x: frame.x - edge,
       y: frame.y - edge,

@@ -130,6 +130,8 @@ export type VideoRequest = {
   byWord: boolean;
   wave: boolean;
   mark: boolean;
+  /** The card rounded, in its frame; otherwise it fills the picture. */
+  frame: boolean;
   support: VideoSupport;
   signal: AbortSignal;
   /** 'sound': the recitation is on its way; then how much of the video is done, 0 to 1. */
@@ -145,7 +147,7 @@ const mixed = (one: string, other: string, share: number) => {
 
 /** Everything a frame needs: the card of the Ayah being recited, and the sound's shape. */
 async function scene(request: VideoRequest, sound: AyahSound) {
-  const { content, shape, theme, mark, reciter, wave, byWord } = request;
+  const { content, shape, theme, mark, frame, reciter, wave, byWord } = request;
   const footer: CardFooter = { mark, reciter };
   const cards = new Map<number, Promise<Card>>();
   const cardOf = (i: number) => {
@@ -155,6 +157,7 @@ async function scene(request: VideoRequest, sound: AyahSound) {
       card = drawCard({ surah: content.surah, bismillah: null, ayahs: [ayah] }, footer, {
         shape,
         theme,
+        frame,
         forVideo: true,
       }).then((drawn) => {
         if (!drawn) throw new AyahTooLongError(ayah.number);

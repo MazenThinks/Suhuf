@@ -97,6 +97,8 @@ export default function ShareDialog({ span, onClose }: { span: AyahSpan; onClose
   const [from, setFrom] = useState(span.from[1]);
   const [to, setTo] = useState(cut ? total : span.to[1]);
   const [kind, setKind] = useState<Kind>('text');
+  // The rounded frame: one choice for the picture and the video, kept as one goes between them.
+  const [frame, setFrame] = useState(true);
   // What was just done, said in the dialog (a toast would be behind it).
   const [note, setNote] = useState('');
 
@@ -251,9 +253,9 @@ export default function ShareDialog({ span, onClose }: { span: AyahSpan; onClose
               onNote={setNote}
             />
           ) : kind === 'photo' ? (
-            <PhotoPanel {...shared} />
+            <PhotoPanel {...shared} frame={frame} onFrame={setFrame} />
           ) : (
-            <VideoPanel {...shared} />
+            <VideoPanel {...shared} frame={frame} onFrame={setFrame} />
           )}
         </div>
         <p
@@ -430,6 +432,8 @@ function ThemeControl({
   );
 }
 
+type FrameProps = { frame: boolean; onFrame: (frame: boolean) => void };
+
 /** Where the picture or the video shows, at its own shape, on a quiet ground. */
 function Stage({ children, busy }: { children: ReactNode; busy: boolean }) {
   return (
@@ -443,7 +447,7 @@ function Stage({ children, busy }: { children: ReactNode; busy: boolean }) {
 }
 const stageMedia = 'max-h-[40dvh] max-w-full shadow-drop';
 
-function PhotoPanel({ content, file, title, onNote }: PanelProps) {
+function PhotoPanel({ content, file, title, onNote, frame, onFrame }: PanelProps & FrameProps) {
   const t = useTranslations('Share');
   const id = useId();
   const [shape, setShape] = useState<CardShape>('wide');
@@ -451,7 +455,7 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
   const [mark, setMark] = useState(true);
   const [state, setState] = useState<'drawing' | 'ready' | 'long' | 'error'>('drawing');
   const [made, setMade] = useMade();
-  const key = content ? `${file}|${shape}|${theme}|${mark}` : null;
+  const key = content ? `${file}|${shape}|${theme}|${frame}|${mark}` : null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` names everything the card shows.
   useEffect(() => {
@@ -461,7 +465,7 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
     void (async () => {
       try {
         const { drawCard, pngOf } = await import('@/lib/share/card');
-        const card = await drawCard(content, { mark }, { shape, theme });
+        const card = await drawCard(content, { mark }, { shape, theme, frame });
         const blob = card && (await pngOf(card.canvas));
         if (!live) return;
         setMade(blob);
@@ -518,6 +522,9 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
           ]}
         />
         <ThemeControl name={`${id}-theme`} value={theme} onChange={setTheme} />
+        <Switch checked={frame} onChange={onFrame} className="min-h-10">
+          {t('frame')}
+        </Switch>
         <Switch checked={mark} onChange={setMark} className="min-h-10">
           {t('mark')}
         </Switch>
@@ -679,7 +686,7 @@ function SoundBed({
 type Making = { step: 'sound' | 'video'; done: number };
 type Problem = { kind: 'long' | 'shape' | 'network' | 'error'; ayah?: number };
 
-function VideoPanel({ content, file, title, onNote }: PanelProps) {
+function VideoPanel({ content, file, title, onNote, frame, onFrame }: PanelProps & FrameProps) {
   const t = useTranslations('Share');
   const locale = useLocale() as Locale;
   const id = useId();
@@ -721,7 +728,9 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
 
   // Any change makes the video another one: the old one goes, and one being made stops.
   const bed = bedOf(beds);
-  const look = content ? `${file}|${shape}|${theme}|${mark}|${byWord}|${recitation?.code}` : null;
+  const look = content
+    ? `${file}|${shape}|${theme}|${frame}|${mark}|${byWord}|${recitation?.code}`
+    : null;
   const key = look && `${look}|${wave}|${JSON.stringify(bed)}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` names everything the video shows.
   useEffect(() => {
@@ -741,6 +750,7 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
       const card = await drawCard({ ...content, bismillah: null, ayahs: first }, footer, {
         shape,
         theme,
+        frame,
         forVideo: true,
       });
       // Its first words as they are when they are recited.
@@ -815,6 +825,7 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
         byWord,
         wave,
         mark,
+        frame,
         support,
         signal: controller.signal,
         onProgress: (step, done) => {
@@ -896,6 +907,9 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
         </Switch>
         <Switch checked={wave} onChange={setWave} className="min-h-10">
           {t('wave')}
+        </Switch>
+        <Switch checked={frame} onChange={onFrame} className="min-h-10">
+          {t('frame')}
         </Switch>
         <Switch checked={mark} onChange={setMark} className="min-h-10">
           {t('mark')}

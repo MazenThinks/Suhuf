@@ -167,6 +167,64 @@ test('as a picture: drawn in each shape, light or dark, and saved as a PNG', asy
   expect(problems).toEqual([]);
 });
 
+test('the rounded frame: on at first, one switch for the picture and the video', async ({
+  page,
+  context,
+}) => {
+  await mockSources(context);
+  await savePreferences(context, { translation: null, ayahDisplay: 'lines', theme: 'light' });
+  const { dialog } = await openShare(page, 2, 8);
+  const card = dialog.getByAltText('Share card: Al-Baqara 8');
+  const frame = dialog.getByRole('switch', { name: 'Rounded frame' });
+  /** The card's width, and its colours: at its four corners, and inwards from its left side. */
+  const look = () =>
+    card.evaluate((img: HTMLImageElement) => {
+      const canvas = document.createElement('canvas');
+      const [w, h] = [img.naturalWidth, img.naturalHeight];
+      canvas.width = w;
+      canvas.height = h;
+      const pen = canvas.getContext('2d') as CanvasRenderingContext2D;
+      pen.drawImage(img, 0, 0);
+      const at = (x: number, y: number) =>
+        [...pen.getImageData(x, y, 1, 1).data.slice(0, 3)]
+          .map((part) => part.toString(16).padStart(2, '0'))
+          .join('');
+      const inset = w === 1560 ? 36 : 26;
+      return [
+        `${w}`,
+        ...[at(2, 2), at(w - 3, 2), at(2, h - 3), at(w - 3, h - 3)],
+        // Where a square corner would be, the surround still shows.
+        at(inset + 6, inset + 6),
+        ...[at(inset - 2, h >> 1), at(inset + 4, h >> 1)],
+      ].join(' ');
+    });
+  const [around, edge, paper] = ['e6d6c1', 'cdb294', 'fffdf8'];
+  const framed = (width: number) => [width, ...Array(5).fill(around), edge, paper].join(' ');
+  const bare = (width: number) => [width, ...Array(7).fill(paper)].join(' ');
+
+  await chooseKind(page, 'photo');
+  await expect(frame).toBeChecked();
+  await expect.poll(look).toBe(framed(1560));
+  await dialog.getByText('Square', { exact: true }).click();
+  await expect.poll(look).toBe(framed(1080));
+  // Off by the keyboard: the card fills the picture, in every shape.
+  await frame.focus();
+  await page.keyboard.press('Space');
+  await expect(frame).not.toBeChecked();
+  await expect.poll(look).toBe(bare(1080));
+  await dialog.getByText('Wide', { exact: true }).click();
+  await expect.poll(look).toBe(bare(1560));
+  // The same choice for the video, and back.
+  await chooseKind(page, 'video');
+  await expect(frame).not.toBeChecked();
+  await expect.poll(look).toBe(bare(1080));
+  await frame.click();
+  await expect.poll(look).toBe(framed(1080));
+  await chooseKind(page, 'photo');
+  await expect(frame).toBeChecked();
+  await expect.poll(look).toBe(framed(1560));
+});
+
 test("as a video: the chosen reciter's own cut of these Ayahs, made in the browser, with its limits said", async ({
   page,
   context,
@@ -282,7 +340,7 @@ function toneWav(seconds: number, breath: [number, number]): Buffer {
   return file;
 }
 
-test('a video follows the words, keeps what was recited, has soft corners, and may have rain under it', async ({
+test('a video follows the words, keeps what was recited, has soft corners or none, and may have rain under it', async ({
   page,
   context,
 }) => {
@@ -347,7 +405,11 @@ test('a video follows the words, keeps what was recited, has soft corners, and m
             [1075, 1075],
             [40, 40],
           ].map(([x, y]) => near(x as number, y as number, [0xe6, 0xd6, 0xc1])),
-          inside: near(540, 60, [0xff, 0xfd, 0xf8]) && near(60, 540, [0xff, 0xfd, 0xf8]),
+          bare: [
+            [4, 4],
+            [1075, 1075],
+          ].every(([x, y]) => near(x as number, y as number, [0xff, 0xfd, 0xf8])),
+          inside: near(540, 52, [0xff, 0xfd, 0xf8]) && near(60, 540, [0xff, 0xfd, 0xf8]),
         };
       };
       const moments = [await at(0), await at(1.2), await at(3), await at(4.4)];
@@ -400,9 +462,15 @@ test('a video follows the words, keeps what was recited, has soft corners, and m
   await expect(stop).toBeVisible();
   await stop.click();
   await expect(listen).toBeEnabled();
+  // And without its frame: the card fills the picture.
+  await dialog.getByRole('switch', { name: 'Rounded frame' }).click();
   await make.click();
   await expect(video).toBeVisible({ timeout: 30_000 });
   const rained = await look();
+  for (const moment of rained.moments) {
+    expect([moment.bare, moment.inside]).toEqual([true, true]);
+    expect(moment.corners).toEqual([false, false, false, false, false]);
+  }
   expect(rained.breath).toBeGreaterThan(0.004);
   expect(rained.breath).toBeLessThan((9000 / 32768 / Math.SQRT2) * 0.5);
   expect(

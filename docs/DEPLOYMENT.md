@@ -110,7 +110,7 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 **3. Sharing** (press long on an Ayah, then **Share** in Suhuf's menu, below the selection)
 - [ ] Suhuf's menu and the phone's own don't cover each other.
 - [ ] **Text**: Copy text, paste it in WhatsApp; every mark is there.
-- [ ] **Photo**: Save, and Share to WhatsApp.
+- [ ] **Photo**: Save, and Share to WhatsApp, with *Rounded frame* on and off.
 - [ ] **Video**: one short Ayah first. It plays with sound, the Ayah matches the recitation, and WhatsApp and Instagram accept it. If the dialog says what this browser can't do, note its words.
 - [ ] **The words in it** change colour with the voice, and the waveform fills without a jerk: compare a reciter whose note says the published times are used with one whose note says an estimate.
 - [ ] **Background sound**: open it, turn on *Rain*, press *Listen with the recitation*, move its slider. Listen with headphones to all six: they were made by calculation and nobody has judged them by ear yet. Then make a video with one: it is under the recitation, never over it.
