@@ -29,7 +29,7 @@ import {
   setHeaderHidden,
 } from '@/components/header-on-scroll';
 import { useLibraryStatus, useToggleBookmark } from '@/components/library/use-library';
-import { type AyahAction, QuranCredits } from '@/components/quran/ayah-block';
+import type { AyahAction } from '@/components/quran/ayah-block';
 import {
   type AyahDisplayMode,
   AyahDisplaySwitch,
@@ -106,7 +106,7 @@ const ELSEWHERE =
 const elsewhere = (target: EventTarget | null) =>
   target instanceof Element && target.closest(ELSEWHERE) !== null;
 
-/** The locked frame (One Ayah, page by page) whole again: the page at its top, the credits no longer over it. */
+/** The locked frame (One Ayah, page by page) whole again: the page at its top, the footer no longer over it. */
 function uncoverFrame() {
   if (document.documentElement.dataset.focusLocked !== undefined && window.scrollY > 0)
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -578,7 +578,7 @@ export function MushafReader({
   //
   // And it is locked there (the eighteenth pass; the full-width bar that used to hide the page
   // sliding under it is gone): the header, the notch, the note and the view stay where they are
-  // however the page is scrolled, and the credits and the footer rise over them (globals.css,
+  // however the page is scrolled, and the footer rises over them (globals.css,
   // data-focus-locked). Not in a window too short to hold the view whole: there the page scrolls
   // to it.
   //
@@ -612,7 +612,7 @@ export function MushafReader({
         Number.parseFloat(root.fontSize);
       if (view.offsetHeight > least) html.dataset.focusLocked = sliding ? 'slides' : '';
     };
-    // Something in the frame used while the credits cover part of it: the page goes back to its
+    // Something in the frame used while the footer covers part of it: the page goes back to its
     // top, and the frame is whole again.
     const uncover = (event: FocusEvent) => {
       const target = event.target as Node;
@@ -1622,9 +1622,8 @@ export function MushafReader({
         )}
       </div>
 
-      <div data-reader-credits className="mt-8">
-        <QuranCredits />
-      </div>
+      {/* Where the text ends: in the locked frame, the edge of what rises over it (globals.css). */}
+      <div data-reader-end />
       <ReaderPlaceScript routeSurah={routeSurah} atTitle={atTitle} />
 
       {showReturn && (

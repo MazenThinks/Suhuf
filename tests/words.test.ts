@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wordGroups } from '../src/lib/line-breaks';
 import { getSurahText } from '../src/lib/quran';
-import { bandsOf, cardGroups, piecesOf } from '../src/lib/share/layout';
 import { fits, readWords } from '../src/lib/share/word-times';
 import { estimateWords, lengthOf, recitedAt, voicedParts } from '../src/lib/share/words';
 
@@ -152,17 +151,5 @@ describe('where the recitation is', () => {
     const again = [...words, { word: 1, start: 2.6, end: 3 }, { word: 2, start: 3, end: 3.5 }];
     expect(recitedAt(again, 3, 2.7)).toEqual({ now: 1, reached: 2 });
     expect(recitedAt(again, 3, 3.5)).toEqual({ now: -1, reached: 3 });
-  });
-
-  it('one unbroken band under the words recited, and one under the word itself', () => {
-    const measured = cardGroups([{ number: 1, text: ayah(114, 1) }], (text) => text.length / 2);
-    const { pieces, width } = piecesOf(measured.groups, measured.gap);
-    expect(bandsOf(pieces, { now: -1, reached: -1 })).toEqual({ played: null, now: null });
-    const second = bandsOf(pieces, { now: 1, reached: 1 });
-    expect(second.played?.from).toBe(0);
-    expect(second.now?.from).toBeGreaterThan(0);
-    expect(second.now?.to).toBe(second.played?.to);
-    // The whole Ayah: to the end of its numbered sign.
-    expect(bandsOf(pieces, { now: -1, reached: 4 }).played).toEqual({ from: 0, to: width });
   });
 });

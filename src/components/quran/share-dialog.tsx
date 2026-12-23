@@ -451,7 +451,6 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
   const [mark, setMark] = useState(true);
   const [state, setState] = useState<'drawing' | 'ready' | 'long' | 'error'>('drawing');
   const [made, setMade] = useMade();
-  const credit = t('credit');
   const key = content ? `${file}|${shape}|${theme}|${mark}` : null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` names everything the card shows.
@@ -462,7 +461,7 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
     void (async () => {
       try {
         const { drawCard, pngOf } = await import('@/lib/share/card');
-        const card = await drawCard(content, { mark, credit }, { shape, theme });
+        const card = await drawCard(content, { mark }, { shape, theme });
         const blob = card && (await pngOf(card.canvas));
         if (!live) return;
         setMade(blob);
@@ -704,7 +703,6 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
   const chosen = catalog?.resolveRecitation(saved);
   const other = recitation && chosen && recitation.reciter.code !== chosen.reciter.code;
   const reciter = recitation?.reciter[locale] ?? '';
-  const credit = t('credit');
 
   useEffect(() => {
     let live = true;
@@ -739,7 +737,7 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
     void (async () => {
       const { contextOf, drawCard, pngOf } = await import('@/lib/share/card');
       const first = content.ayahs.slice(0, 1);
-      const footer = { mark, credit, reciter };
+      const footer = { mark, reciter };
       const card = await drawCard({ ...content, bismillah: null, ayahs: first }, footer, {
         shape,
         theme,
@@ -817,7 +815,6 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
         byWord,
         wave,
         mark,
-        credit,
         support,
         signal: controller.signal,
         onProgress: (step, done) => {

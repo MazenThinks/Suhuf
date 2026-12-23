@@ -1181,9 +1181,10 @@ html[data-quran-font='amiri'] {
  * mushaf-reader.tsx measures it and sets data-focus-locked where the window holds it whole): the
  * note above the view and the view are pinned where they stand, as the header and the notch
  * already are, so however the page is scrolled nothing around the Ayah moves. What comes after
- * them, the credits and the site's footer, rises over the frame as a sheet. To stay pinned that
- * far they need their container (<main>'s content, not its padding) to reach the page's end, so it
- * is made longer below the credits by as much as the workspace gives back, and what runs under the
+ * them, the site's footer, rises over the frame as a sheet, a margin of paper at its head
+ * (data-reader-end). To stay pinned that far they need their container (<main>'s content, not its
+ * padding) to reach the page's end, so it is made longer below that margin by as much as the
+ * workspace gives back, and what runs under the
  * footer is clipped: the page is exactly as long as it was.
  */
 [data-focus-locked] {
@@ -1198,7 +1199,7 @@ html[data-quran-font='amiri'] {
   [data-workspace] {
     margin-bottom: calc(-1 * var(--focus-overrun));
   }
-  [data-reader-credits] {
+  [data-reader-end] {
     position: relative;
     z-index: 10;
     /* Its own box reaches the footer (<main>'s padding, pb-8, now lies past it): a press there is

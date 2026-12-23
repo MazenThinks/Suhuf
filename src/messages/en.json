@@ -56,7 +56,6 @@
       "share": "Share",
       "tafsir": "Tafsir"
     },
-    "textSource": "Quran text: <link>Tanzil Project</link>",
     "display": {
       "legend": "Ayah display",
       "lines": "Ayah per line",
@@ -602,7 +601,6 @@
       "waves": "Waves",
       "wind": "Wind"
     },
-    "credit": "Quran text: tanzil.net",
     "drawing": "Drawing the card…",
     "photoAlt": "Share card: {title}",
     "photoLong": "These Ayahs are too long for this shape. Choose Wide, or fewer Ayahs.",

@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getSurahText } from '../src/lib/quran';
-import { loudness } from '../src/lib/share/audio';
 import { bannerSvg } from '../src/lib/share/banner';
 import { PALETTES } from '../src/lib/share/card';
 import {
@@ -18,6 +17,7 @@ import {
 import { findFrame, frameHeader, id3Length, mp3Part, readStart } from '../src/lib/share/mp3';
 import { type Sample, writeMp4 } from '../src/lib/share/mp4';
 import { quoteAyahs } from '../src/lib/share/text';
+import { eased, WAVE_BARS, waveOf } from '../src/lib/share/wave';
 import { contrastRatio as contrast } from './lib/contrast';
 
 /** A stand-in for the face's measurements: marks have no width, everything else half an em. */
@@ -87,11 +87,12 @@ describe('the text on a share card', () => {
       expect(contrast(colors.ink, colors.cartouche)).toBeGreaterThanOrEqual(7);
       expect(contrast(colors.quiet, colors.ground)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colors.sign, colors.cartouche)).toBeGreaterThanOrEqual(4.5);
-      // A video's words: recited, being recited, and still to come.
-      expect(contrast(colors.ink, colors.played)).toBeGreaterThanOrEqual(7);
-      expect(contrast(colors.ink, colors.now)).toBeGreaterThanOrEqual(7);
-      expect(contrast(colors.ahead, colors.ground)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colors.sign, colors.played)).toBeGreaterThanOrEqual(4.5);
+      // A video's words, told apart by their own colour: recited, being recited, and still to come
+      // (dimmed, and as large text still 3:1 on the card).
+      expect(contrast(colors.played, colors.ground)).toBeGreaterThanOrEqual(7);
+      expect(contrast(colors.now, colors.ground)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colors.ahead, colors.ground)).toBeGreaterThanOrEqual(3);
+      expect(contrast(colors.played, colors.ahead)).toBeGreaterThanOrEqual(3);
     }
   });
 });
@@ -211,11 +212,36 @@ describe('the part of an MP3 that holds an Ayah', () => {
 });
 
 describe('a video’s waveform', () => {
-  it('is as loud as the sound is, against its loudest part', () => {
-    const samples = Float32Array.from({ length: 400 }, (_, i) => (i < 200 ? 0.1 : 0.2));
-    const parts = loudness(samples, 4);
-    expect(parts.map((part) => Math.round(part * 10) / 10)).toEqual([0.5, 0.5, 1, 1]);
-    expect(loudness(new Float32Array(10), 2)).toEqual([0, 0]);
+  /** Bursts of voice with silences between them, the last half as loud: a hard case to draw smoothly. */
+  const voice = Float32Array.from({ length: 48_000 }, (_, i) =>
+    i % 8000 < 5000 ? (i < 40_000 ? 0.4 : 0.2) * Math.sin(i / 5) : 0,
+  );
+
+  it('follows how loud the sound is, no bar jumping away from its neighbours', () => {
+    const wave = waveOf(voice);
+    expect(wave).toHaveLength(WAVE_BARS);
+    const at = (sample: number) => wave[Math.floor((sample / voice.length) * WAVE_BARS)] ?? 0;
+    expect(at(18_500)).toBeGreaterThan(0.9);
+    expect(at(22_500)).toBe(0);
+    // Half as loud: 6 of the 22 decibels lower.
+    expect(at(42_500)).toBeCloseTo((1 - 6.02 / 22) ** 1.6, 1);
+    for (const level of wave) {
+      expect(level).toBeGreaterThanOrEqual(0);
+      expect(level).toBeLessThanOrEqual(1);
+    }
+    // Even from full voice into silence, in one sample, the bars go down in steps.
+    const steps = wave.slice(1).map((level, i) => Math.abs(level - (wave[i] ?? 0)));
+    expect(Math.max(...steps)).toBeLessThan(0.45);
+  });
+
+  it('is flat in silence, however short', () => {
+    expect(waveOf(new Float32Array(1000), 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(waveOf(new Float32Array(3), 5)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('eases without a jolt', () => {
+    expect([-1, 0, 0.5, 1, 2].map(eased)).toEqual([0, 0, 0.5, 1, 1]);
+    expect(eased(0.01)).toBeLessThan(0.001);
   });
 });
 

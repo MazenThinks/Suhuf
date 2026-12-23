@@ -133,17 +133,18 @@ test.describe('golden journey: open a Surah, switch translation, copy an Ayah', 
         .getByLabel(message(locale, 'Reader.translationLabel'), { exact: true })
         .selectOption('en.pickthall');
       await expect(page.locator('#ayah-67-1')).toContainText('[test] en.pickthall 67:1');
-      // The translator is named where the translation is chosen, and on About; under the text there is
-      // only the line Tanzil's licence asks for (the owner's twenty-seventh pass).
+      // The translator is named where the translation is chosen, and on About.
       await expect(
         page
           .getByLabel(message(locale, 'Reader.translationLabel'), { exact: true })
           .locator('option:checked'),
       ).toContainText('Mohammed Marmaduke William Pickthall');
-      const credits = page.locator('[data-reader-credits]');
-      await expect(credits.getByRole('link')).toHaveAttribute('href', /^https:\/\/tanzil\.net/);
-      await expect(credits.getByRole('link')).toHaveCount(1);
-      await expect(credits).not.toContainText('Pickthall');
+      // Sources are named on About alone (the owner's twenty-eighth pass), one press away.
+      await expect(page.locator('a[href*="tanzil.net"]')).toHaveCount(0);
+      await expect(page.locator('body > footer').getByRole('link')).toHaveAttribute(
+        'href',
+        `/${locale}/about/`,
+      );
       await settings.click();
 
       const ayah = page.locator('#ayah-67-3');

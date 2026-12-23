@@ -149,17 +149,3 @@ export async function ayahSound(
   if (!r.everyAyah) throw new Error('share: no exact Ayahs in this recording');
   return fromFiles(r.everyAyah, surah, from, to, signal);
 }
-
-/** How loud each of `count` equal parts is, from 0 to 1, against the loudest: a video's waveform. */
-export function loudness(samples: Float32Array, count: number): number[] {
-  const size = samples.length / count;
-  const parts = Array.from({ length: count }, (_, i) => {
-    const from = Math.floor(i * size);
-    const to = Math.max(from + 1, Math.floor((i + 1) * size));
-    let sum = 0;
-    for (let j = from; j < to; j++) sum += (samples[j] ?? 0) ** 2;
-    return Math.sqrt(sum / (to - from));
-  });
-  const most = Math.max(...parts, 1e-6);
-  return parts.map((part) => part / most);
-}

@@ -152,7 +152,7 @@ test.describe('page by page, on a computer', () => {
     });
   }
 
-  test("Tanzil's text, unchanged, and its credit in reach", async ({ page }) => {
+  test("Tanzil's text, unchanged, and the footer in reach", async ({ page }) => {
     await open(page, '/en/quran/2/#page-5');
     const text = await page
       .locator('#page-5 .mushaf-lines [data-w]')
@@ -167,9 +167,7 @@ test.describe('page by page, on a computer', () => {
     const before = await page.locator('#page-5').boundingBox();
     await page.mouse.move(640, 400);
     await page.mouse.wheel(0, 2000);
-    const credit = page.locator('[data-reader-credits]').getByRole('link').first();
-    await expect(credit).toBeInViewport();
-    await expect(credit).toHaveAttribute('href', /tanzil\.net/);
+    await expect(page.locator('body > footer').getByRole('link')).toBeInViewport();
     expect(await page.locator('#page-5').boundingBox()).toEqual(before);
     // And a turn uncovers it.
     await page.keyboard.press('ArrowLeft');

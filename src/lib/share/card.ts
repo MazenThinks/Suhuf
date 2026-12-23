@@ -1,7 +1,6 @@
 import calligraphy from '@content/surah-calligraphy.json';
 import { type BannerColors, bannerSvg } from './banner';
 import {
-  bandsOf,
   type CardAyah,
   type CardGroup,
   type CardText,
@@ -14,8 +13,9 @@ import {
 
 /**
  * A share card (the owner's twenty-first pass): the Surah's banner, the Ayahs centred under it in
- * the Mushaf's face, and at its foot Suhuf's quiet mark, if wanted, and the text's source. Drawn on
- * a canvas in this browser, so nothing is sent anywhere; the video (video.ts) draws the same card.
+ * the Mushaf's face, and at its foot Suhuf's quiet mark, if wanted. Drawn on a canvas in this
+ * browser, so nothing is sent anywhere; the video (video.ts) draws the same card. The text's source
+ * is not named on it (the owner's twenty-eighth pass; what that gives up: architecture, section 6a).
  *
  * Always DigitalKhatt New Madina, whatever face the reader reads in, with Scheherazade New for the
  * two marks it lacks: a canvas can't ask a face for the features the other two need.
@@ -30,7 +30,7 @@ export type CardTheme = (typeof CARD_THEMES)[number];
 type Palette = BannerColors & {
   /** The end-of-Ayah signs. */
   sign: string;
-  /** The mark, the credit, the reciter's name. */
+  /** The mark, the reciter's name. */
   quiet: string;
   /** A video's waveform: what has played, and what hasn't. */
   wave: string;
@@ -38,10 +38,10 @@ type Palette = BannerColors & {
   /** Around a video's rounded card, and the card's fine edge. */
   around: string;
   edge: string;
-  /** A video's words: those still to come; the bands under what was recited, and the word recited now. */
-  ahead: string;
+  /** A video's words, the text's own colour: those recited, the word recited now, those to come. */
   played: string;
   now: string;
+  ahead: string;
 };
 
 /** The cards' own colours: warm paper and sand, or a dark ground and gilt. */
@@ -60,9 +60,9 @@ export const PALETTES: Record<CardTheme, Palette> = {
     waveRest: '#dccbb7',
     around: '#e6d6c1',
     edge: '#cdb294',
-    ahead: '#776d5f',
-    played: '#f5e9d9',
-    now: '#e3c69d',
+    played: '#141312',
+    now: '#b0480c',
+    ahead: '#8d8375',
   },
   dark: {
     ground: '#141412',
@@ -78,9 +78,9 @@ export const PALETTES: Record<CardTheme, Palette> = {
     waveRest: '#4a3f2e',
     around: '#2b241a',
     edge: '#5d4d36',
-    ahead: '#968f82',
-    played: '#2f281c',
-    now: '#5f4b28',
+    played: '#f3eee4',
+    now: '#ffb938',
+    ahead: '#7d766a',
   },
 };
 
@@ -94,8 +94,6 @@ export type CardContent = {
 export type CardFooter = {
   /** Suhuf's mark. */
   mark: boolean;
-  /** "Text: tanzil.net": Tanzil's terms ask that its text always names its source. */
-  credit: string;
   /** Who recites (a video only). */
   reciter?: string;
 };
@@ -126,7 +124,7 @@ export async function loadCardFonts(content: CardContent, footer: CardFooter): P
   const text = [content.bismillah, ...content.ayahs.map((ayah) => ayah.text), '۝٠١٢٣٤٥٦٧٨٩'].join(
     ' ',
   );
-  const quiet = `${footer.credit}${footer.reciter ?? ''}`;
+  const quiet = footer.reciter ?? '';
   const [quran, marks] = await Promise.all([
     document.fonts.load(`48px ${madina}`, text),
     document.fonts.load(`48px ${scheherazade}`, text),
@@ -156,7 +154,7 @@ export type CardLayout = {
   banner: Box;
   /** Where the text may stand; it is centred in it. */
   text: Box;
-  /** The baseline of the footer's last line, and the room it has. */
+  /** The room of the footer, at the card's end. */
   foot: Box;
 };
 
@@ -205,7 +203,9 @@ const framed = (layout: CardLayout): CardLayout => ({
   foot: { ...layout.foot, y: layout.foot.y - 12, height: layout.foot.height + 16 },
 });
 
-const WIDE = { width: 1560, side: 82, banner: 156, gap: 44, foot: 170, bare: 96, tallest: 5000 };
+const WIDE = { width: 1560, side: 82, banner: 156, gap: 44, foot: 132, bare: 60, tallest: 5000 };
+/** What the text is given of the footer's room where there is no mark. */
+const NO_MARK = 56;
 /** The Quran text's sizes on each shape, in pixels: never so small that it is hard to read. */
 const SIZES: Record<CardShape, { min: number; max: number }> = {
   wide: { min: 48, max: 76 },
@@ -282,17 +282,10 @@ function roundedPath(
   context.closePath();
 }
 
-/** The bands' height, in ems of the text: shorter than a line, so two lines' never touch. */
-const BAND = 1.86;
-/** The bands stand a little low, as the words do on their line: tails go further than marks. */
-const BAND_LOW = 0.05;
-/** How far a band goes past its words, in ems. */
-const BAND_PAST = 0.13;
-
 /**
  * Lines of Quran text, centred on `x`, the first line's box beginning at `top`. With `recited`, as a
- * video shows them: the words still to come quieter, a band under what was recited, and a stronger
- * one under the word recited now. The words themselves are drawn the same way whatever their state.
+ * video shows them, by the colour of the words alone: those recited, the word recited now, and those
+ * to come, dimmed. Nothing is drawn behind them, and nothing moves.
  */
 function drawLines(
   context: CanvasRenderingContext2D,
@@ -315,22 +308,6 @@ function drawLines(
     const baseline = top + i * pitch + (pitch + ascent - descent) / 2;
     const { pieces, width } = piecesOf(line, gap);
     const right = x + (width * size) / 2;
-    if (recited) {
-      const bands = bandsOf(pieces, recited);
-      const box = (band: { from: number; to: number }): Box => ({
-        x: right - (band.to + BAND_PAST) * size,
-        y: top + i * pitch + ((LINE_HEIGHT - BAND) / 2 + BAND_LOW) * size,
-        width: (band.to - band.from + 2 * BAND_PAST) * size,
-        height: BAND * size,
-      });
-      for (const state of ['played', 'now'] as const) {
-        const band = bands[state];
-        if (!band) continue;
-        context.fillStyle = colors[state];
-        roundedPath(context, box(band), 0.3 * size);
-        context.fill();
-      }
-    }
     for (const { token, from, width: advance } of pieces) {
       if (token.kind === 'sign') {
         // The sign's oval, filled as the banner's cartouche is, under its drawing and its number.
@@ -349,8 +326,16 @@ function drawLines(
         );
         context.fill();
       }
-      const ahead = recited !== undefined && token.word > recited.reached;
-      context.fillStyle = token.kind === 'sign' ? colors.sign : ahead ? colors.ahead : colors.ink;
+      context.fillStyle =
+        token.kind === 'sign'
+          ? colors.sign
+          : recited === undefined
+            ? colors.ink
+            : token.word === recited.now
+              ? colors.now
+              : token.word > recited.reached
+                ? colors.ahead
+                : colors.played;
       context.fillText(token.text, right - from * size, baseline);
     }
   });
@@ -361,7 +346,7 @@ export type Card = {
   layout: CardLayout;
   colors: Palette;
   fonts: CardFonts;
-  /** All that is drawn for the Ayahs, the bands' ends too. */
+  /** All that is drawn for the Ayahs, letters that reach past their line's ends too. */
   area: Box;
   /** Draws the Ayahs as they are at one moment of a recitation, on a canvas of the card's size. */
   recite: (on: CanvasRenderingContext2D, recited: Recited) => void;
@@ -420,8 +405,13 @@ export async function drawCard(
   } else {
     const frame = forVideo ? framed(FRAMES[shape]) : FRAMES[shape];
     const room = frame.text.height - (forVideo ? WAVE_ROOM : 0);
-    layout = { ...frame, text: { ...frame.text, height: room } };
-    text = fitText(ayahs, { width: frame.text.width, height: room, ...sizes, over });
+    const more = footer.mark ? 0 : NO_MARK;
+    layout = {
+      ...frame,
+      text: { ...frame.text, height: room + more },
+      foot: { ...frame.foot, y: frame.foot.y + more, height: frame.foot.height - more },
+    };
+    text = fitText(ayahs, { width: frame.text.width, height: room + more, ...sizes, over });
     if (!text) return null;
   }
 
@@ -485,7 +475,7 @@ export async function drawCard(
   return { canvas, layout, colors, fonts, area, recite };
 }
 
-/** The foot: Suhuf's mark, if wanted, over the text's source, both quiet. */
+/** The foot: Suhuf's quiet mark, if wanted. */
 function drawFoot(
   context: CanvasRenderingContext2D,
   fonts: CardFonts,
@@ -493,19 +483,13 @@ function drawFoot(
   { foot, width }: CardLayout,
   colors: Palette,
 ) {
-  const middle = width / 2;
-  const bottom = foot.y + foot.height;
+  if (!footer.mark) return;
   context.textAlign = 'center';
   context.textBaseline = 'alphabetic';
   context.fillStyle = colors.quiet;
-  if (footer.mark) {
-    context.direction = 'rtl';
-    context.font = `46px ${fonts.wordmark}`;
-    context.fillText(WORDMARK, middle, bottom - 82);
-  }
-  context.direction = 'inherit';
-  context.font = `21px ${fonts.ui}`;
-  context.fillText(footer.credit, middle, bottom - 38);
+  context.direction = 'rtl';
+  context.font = `46px ${fonts.wordmark}`;
+  context.fillText(WORDMARK, width / 2, foot.y + foot.height - 56);
 }
 
 export const pngOf = (canvas: HTMLCanvasElement): Promise<Blob> =>

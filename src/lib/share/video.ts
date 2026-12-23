@@ -1,6 +1,6 @@
 import { wordGroups } from '@/lib/line-breaks';
 import type { Bed, Stereo } from './ambience';
-import { type AyahSound, loudness, SAMPLE_RATE, TooLongError } from './audio';
+import { type AyahSound, SAMPLE_RATE, TooLongError } from './audio';
 import { withBed } from './bed';
 import { breathe } from './breathe';
 import {
@@ -15,6 +15,7 @@ import {
 } from './card';
 import type { Recited } from './layout';
 import { type AudioTrack, type Sample, type VideoTrack, writeMp4 } from './mp4';
+import { eased, WAVE_BARS, waveOf } from './wave';
 import { fits } from './word-times';
 import { estimateWords, recitedAt, voicedParts, type WordTime } from './words';
 
@@ -35,9 +36,10 @@ export const FPS = 30;
 const TAIL_S = 0.7;
 /** One Ayah fades out just before the next begins, which then fades in: never one over the other. */
 const FADE_S = 0.2;
-/** A word's highlight passes to the next over this long. */
-const WORD_S = 0.13;
-const BARS = 64;
+/** The words' colours pass from one to the next over this long. */
+const WORD_S = 0.18;
+/** The waveform's bars, and how wide the soft edge is between what has played and what hasn't. */
+const WAVE = { pitch: 8, bar: 4, tall: 30, edge: 44 };
 
 export type VideoSupport = {
   way: 'encoder' | 'recorder';
@@ -128,17 +130,23 @@ export type VideoRequest = {
   byWord: boolean;
   wave: boolean;
   mark: boolean;
-  credit: string;
   support: VideoSupport;
   signal: AbortSignal;
   /** 'sound': the recitation is on its way; then how much of the video is done, 0 to 1. */
   onProgress: (step: 'sound' | 'video', done: number) => void;
 };
 
+/** A colour between two (`#rrggbb`), `share` of the way from the first to the second. */
+const mixed = (one: string, other: string, share: number) => {
+  const part = (color: string, n: number) => Number.parseInt(color.slice(n, n + 2), 16);
+  const parts = [1, 3, 5].map((n) => part(one, n) + (part(other, n) - part(one, n)) * share);
+  return `rgb(${parts.map(Math.round).join(' ')})`;
+};
+
 /** Everything a frame needs: the card of the Ayah being recited, and the sound's shape. */
 async function scene(request: VideoRequest, sound: AyahSound) {
-  const { content, shape, theme, mark, credit, reciter, wave, byWord } = request;
-  const footer: CardFooter = { mark, credit, reciter };
+  const { content, shape, theme, mark, reciter, wave, byWord } = request;
+  const footer: CardFooter = { mark, reciter };
   const cards = new Map<number, Promise<Card>>();
   const cardOf = (i: number) => {
     let card = cards.get(i);
@@ -162,9 +170,18 @@ async function scene(request: VideoRequest, sound: AyahSound) {
   const { width, height } = first.canvas;
   const canvas = canvasOf(width, height);
   const context = contextOf(canvas);
-  const bars = loudness(sound.channels[0], BARS);
   const { foot } = first.layout;
-  const waveY = foot.y - 78;
+  const bars = new Path2D();
+  const waveWidth = WAVE_BARS * WAVE.pitch;
+  const waveX = (width - waveWidth) / 2;
+  if (wave)
+    waveOf(sound.channels[0]).forEach((level, n) => {
+      const x = waveX + (n + 0.5) * WAVE.pitch;
+      // Its round ends reach half its width further. A line of no length would not be drawn.
+      const half = Math.max(0.1, level * WAVE.tall);
+      bars.moveTo(x, foot.y - 78 - half);
+      bars.lineTo(x, foot.y - 78 + half);
+    });
 
   // The card as it was at the last word, and as it is at this one: a frame draws one over the other.
   const layers = [canvasOf(width, height), canvasOf(width, height)].map((layer) => ({
@@ -207,13 +224,17 @@ async function scene(request: VideoRequest, sound: AyahSound) {
     const { words, count } = wordsOf(i);
     const recited = recitedAt(words, count, time);
     // When this state began: a word's start, or the last one's end.
-    const began =
-      recited.now < 0 ? words.at(-1)?.end : words.findLast((w) => w.start <= time)?.start;
-    const since = recited.reached < 0 || began === undefined ? 1 : (time - began) / WORD_S;
-    if (since < 1) {
-      const before = recitedAt(words, count, (began as number) - 1e-3);
-      context.drawImage(layerOf(card, i, before), 0, 0);
-      context.globalAlpha = Math.max(0, since);
+    const n = words.findLastIndex((word) => word.start <= time + 1e-6);
+    const began = recited.now < 0 ? words[n]?.end : words[n]?.start;
+    if (recited.reached >= 0 && began !== undefined) {
+      // Done before the next word begins, however short this one is.
+      const next = words[n + 1]?.start ?? Number.POSITIVE_INFINITY;
+      const since = (time - began) / Math.min(WORD_S, Math.max(next - began, 1 / FPS));
+      if (since < 1) {
+        const before = recitedAt(words, count, began - 1e-3);
+        context.drawImage(layerOf(card, i, before), 0, 0);
+        context.globalAlpha = eased(since);
+      }
     }
     context.drawImage(layerOf(card, i, recited), 0, 0);
     context.globalAlpha = 1;
@@ -234,7 +255,7 @@ async function scene(request: VideoRequest, sound: AyahSound) {
     const left = ((sound.starts[i + 1]?.at ?? Number.POSITIVE_INFINITY) - time) / FADE_S;
     const shown = Math.min(1, since, left);
     if (shown < 1) {
-      context.globalAlpha = 1 - shown;
+      context.globalAlpha = 1 - eased(shown);
       context.fillStyle = colors.ground;
       context.fillRect(area.x, area.y, area.width, area.height);
       context.globalAlpha = 1;
@@ -246,20 +267,16 @@ async function scene(request: VideoRequest, sound: AyahSound) {
     context.direction = /[\u0600-\u06ff]/.test(reciter) ? 'rtl' : 'ltr';
     context.fillText(reciter, width / 2, foot.y + 6);
     if (!wave) return;
-    const played = Math.min(1, time / sound.duration) * BARS;
-    const pitch = 11;
-    const start = width / 2 - (BARS * pitch) / 2 + pitch / 2;
+    // It fills as the recitation plays, evenly from picture to picture, behind a soft edge.
+    const played = Math.min(1, time / sound.duration);
+    const from = waveX - WAVE.edge + played * (waveWidth + WAVE.edge);
+    const fill = context.createLinearGradient(from, 0, from + WAVE.edge, 0);
+    for (let n = 0; n <= 6; n++)
+      fill.addColorStop(n / 6, mixed(colors.wave, colors.waveRest, eased(n / 6)));
+    context.strokeStyle = fill;
     context.lineCap = 'round';
-    context.lineWidth = 5;
-    bars.forEach((bar, n) => {
-      const half = 3 + bar * 30;
-      const x = start + n * pitch;
-      context.strokeStyle = n < played ? colors.wave : colors.waveRest;
-      context.beginPath();
-      context.moveTo(x, waveY - half);
-      context.lineTo(x, waveY + half);
-      context.stroke();
-    });
+    context.lineWidth = WAVE.bar;
+    context.stroke(bars);
   };
   // The first pictures are ready before anything is encoded or recorded.
   await Promise.all(content.ayahs.slice(1, 2).map((_, n) => cardOf(n + 1)));

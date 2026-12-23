@@ -9,7 +9,6 @@ import { PlayerBar } from '@/components/player/player-bar';
 import { PlayerControls } from '@/components/player/player-controls';
 import { SeekSlider } from '@/components/player/seek-slider';
 import { VolumeControl } from '@/components/player/volume-control';
-import { QuranCredits } from '@/components/quran/ayah-block';
 import { SurahRow } from '@/components/quran/surah-row';
 import { Button, IconButton } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
@@ -239,14 +238,11 @@ export default async function DesignPage({ params }: { params: Params }) {
             </div>
           )}
           <AyahDisplayPreview surahs={previews} />
-          <div className="mt-6 max-w-reading">
-            <QuranCredits />
-            {translator && (
-              <p className="text-sm text-ink-muted">
-                <bdi lang="en">{translator}</bdi>
-              </p>
-            )}
-          </div>
+          {translator && (
+            <p className="mt-6 max-w-reading text-sm text-ink-muted">
+              <bdi lang="en">{translator}</bdi>
+            </p>
+          )}
         </Section>
 
         <Section id="player" title={t('player')}>

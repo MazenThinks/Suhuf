@@ -101,6 +101,30 @@ test('as text: the Ayahs between ornate brackets with their reference, byte for 
   expect(problems).toEqual([]);
 });
 
+/**
+ * What is written on the cards and videos made from here on, besides the words of these Ayahs and
+ * their numbered signs: every text given to a canvas.
+ */
+async function writtenOnCards(page: Page, surah: number, ayahs: readonly number[]) {
+  await page.addInitScript(() => {
+    const written = new Set<string>();
+    (window as unknown as { __written: Set<string> }).__written = written;
+    const write = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...place) {
+      written.add(text);
+      write.call(this, text, ...place);
+    };
+  });
+  const words = new Set(ayahs.flatMap((ayah) => tanzil(surah, ayah).split(' ')));
+  return async () => {
+    const all = await page.evaluate(() => [
+      ...(window as unknown as { __written: Set<string> }).__written,
+    ]);
+    expect(all.some((text) => words.has(text))).toBe(true);
+    return all.filter((text) => !words.has(text.trim()) && !text.startsWith('۝'));
+  };
+}
+
 test('as a picture: drawn in each shape, light or dark, and saved as a PNG', async ({
   page,
   context,
@@ -108,6 +132,7 @@ test('as a picture: drawn in each shape, light or dark, and saved as a PNG', asy
   const problems = watchConsole(page);
   await mockSources(context);
   await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+  const written = await writtenOnCards(page, 2, [8]);
   const { dialog } = await openShare(page, 2, 8);
   await chooseKind(page, 'photo');
   const photo = page.locator('[data-share-photo]');
@@ -137,6 +162,8 @@ test('as a picture: drawn in each shape, light or dark, and saved as a PNG', asy
   expect(file.suggestedFilename()).toMatch(/\.png$/);
   const png = readFileSync(await file.path());
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
+  // The Ayah and Suhuf's mark, and nothing else (the owner's twenty-eighth pass).
+  expect(await written()).toEqual(['صُحُف']);
   expect(problems).toEqual([]);
 });
 
@@ -158,6 +185,7 @@ test("as a video: the chosen reciter's own cut of these Ayahs, made in the brows
     ];
     return route.fulfill({ headers: CORS, json: { data: { surah: 112, words, estimated: [] } } });
   });
+  const written = await writtenOnCards(page, 112, [2, 3]);
   await savePreferences(context, { translation: null, ayahDisplay: 'lines', theme: 'light' });
   const { dialog } = await openShare(page, 112, 2);
   await dialog.getByLabel('To Ayah').selectOption('3');
@@ -192,7 +220,7 @@ test("as a video: the chosen reciter's own cut of these Ayahs, made in the brows
   // Ayahs 2 and 3: from 2 s to 4 s in the mocked timings.
   expect(duration).toBeGreaterThan(1.5);
   expect(duration).toBeLessThan(3);
-  // The word being recited, to the time published: its band's right edge moves left at each word.
+  // The word being recited, to the time published: the accent's right edge moves left at each word.
   const edges = await video.evaluate(async (v: HTMLVideoElement) => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [v.videoWidth, v.videoHeight];
@@ -210,8 +238,8 @@ test("as a video: the chosen reciter's own cut of these Ayahs, made in the brows
       for (let y = 230; y < 740; y += 3)
         for (let x = 40; x < 1040; x++) {
           const i = (y * canvas.width + x) * 4;
-          const near = [0xe3, 0xc6, 0x9d].every((c, n) => Math.abs((data[i + n] ?? 0) - c) < 9);
-          if (near) right = Math.max(right, x);
+          const [red = 0, green = 0, blue = 0] = data.subarray(i, i + 3);
+          if (red - green > 70 && red - blue > 100) right = Math.max(right, x);
         }
       found.push(right);
     }
@@ -220,6 +248,7 @@ test("as a video: the chosen reciter's own cut of these Ayahs, made in the brows
   expect(edges[3]).toBeGreaterThan(0);
   for (const i of [1, 2, 3]) expect(edges[i]).toBeLessThan((edges[i - 1] ?? 0) - 30);
   expect(new Set(asked)).toContain('?ayah=2-3&estimate=false');
+  expect(new Set(await written())).toEqual(new Set(['صُحُف', 'Mishary Alafasi']));
   // Only those seconds of the recording were asked for, not the whole Surah.
   expect(sent.reduce((sum, n) => sum + n, 0)).toBeLessThan(200_000);
   const download = page.waitForEvent('download');
@@ -298,15 +327,19 @@ test('a video follows the words, keeps what was recited, has soft corners, and m
             Math.abs((data[i + 2] ?? 0) - (b ?? 0)) < 9
           );
         };
-        const count = (color: number[]) => {
-          let n = 0;
-          for (let y = 230; y < 740; y += 2)
-            for (let x = 40; x < 1040; x += 2) if (near(x, y, color)) n++;
-          return n;
-        };
+        // The Ayah's words by their own colour (its numbered sign is brown, and none of these).
+        const words = { played: 0, now: 0, ahead: 0, paper: 0 };
+        for (let y = 230; y < 740; y += 2)
+          for (let x = 40; x < 1040; x += 2) {
+            const i = (y * canvas.width + x) * 4;
+            const [red = 0, green = 0, blue = 0] = data.subarray(i, i + 3);
+            if (red < 70) words.played++;
+            else if (red - green > 70 && red - blue > 100) words.now++;
+            else if (Math.abs(red - 0x8d) < 14 && Math.abs(blue - 0x75) < 14) words.ahead++;
+            else if (near(x, y, [0xff, 0xfd, 0xf8])) words.paper++;
+          }
         return {
-          played: count([0xf5, 0xe9, 0xd9]),
-          now: count([0xe3, 0xc6, 0x9d]),
+          ...words,
           corners: [
             [4, 4],
             [1075, 4],
@@ -331,18 +364,23 @@ test('a video follows the words, keeps what was recited, has soft corners, and m
   await expect(video).toBeVisible({ timeout: 30_000 });
   const plain = await look();
   const [start, early, late, end] = plain.moments;
-  // Before the voice, no word yet (the numbered sign's own ground is close to a band's colour).
-  // Then the word recited now, over a band that only grows.
-  const sign = start?.played ?? 0;
-  expect(start?.now).toBeLessThan(30);
-  expect(sign).toBeLessThan(1000);
-  expect(early?.played).toBeGreaterThan(sign);
-  expect(early?.now).toBeGreaterThan(300);
-  expect(late?.now).toBeGreaterThan(300);
-  expect(late?.played).toBeGreaterThan((early?.played ?? 0) + 1000);
+  if (!start || !early || !late || !end) throw new Error('no pictures');
+  // Before the voice, all of it still to come. Then the word recited now, in the accent, and more and
+  // more of the Ayah in the text's full colour.
+  expect(start.played + start.now).toBeLessThan(20);
+  expect(start.ahead).toBeGreaterThan(400);
+  for (const moment of [early, late]) expect(moment.now).toBeGreaterThan(100);
+  expect(early.ahead).toBeLessThan(start.ahead);
+  expect(late.ahead).toBeLessThan(early.ahead);
+  expect(late.played).toBeGreaterThan(early.played + 200);
   // At the end, the whole Ayah recited and no word being recited.
-  expect(end?.now).toBeLessThan(30);
-  expect(end?.played).toBeGreaterThan(late?.played ?? 0);
+  // (The soft edges of dark letters are grey too: a few points of the count.)
+  expect(end.now).toBeLessThan(20);
+  expect(end.ahead).toBeLessThan(start.ahead * 0.1);
+  expect(end.played).toBeGreaterThan(late.played);
+  // Nothing is ever drawn behind a word: there is as much bare paper at every moment.
+  const papers = plain.moments.map(({ paper }) => paper);
+  expect(Math.min(...papers)).toBeGreaterThan(Math.max(...papers) * 0.98);
   // Round corners in the file itself: the surround outside them, the card's paper inside.
   for (const moment of plain.moments) {
     expect(moment.corners).toEqual([true, true, true, true, true]);

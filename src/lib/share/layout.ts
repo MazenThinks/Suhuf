@@ -169,25 +169,6 @@ export function fitText(
 /** Where a video's recitation is in its Ayah: the word recited now, and the furthest one reached. */
 export type Recited = { now: number; reached: number };
 
-/** A stretch of a line to draw a band under: from its right edge, in ems. */
-export type Band = { from: number; to: number };
-
-/**
- * The bands under a line at one moment of the recitation: one unbroken band under what has been
- * recited, and one under the word being recited (with its pause mark, if it has one).
- */
-export function bandsOf(
-  pieces: readonly { token: CardToken; from: number; width: number }[],
-  { now, reached }: Recited,
-): { played: Band | null; now: Band | null } {
-  const span = (wanted: (word: number) => boolean): Band | null => {
-    const found = pieces.filter(({ token }) => wanted(token.word));
-    const [first, last] = [found[0], found.at(-1)];
-    return first && last ? { from: first.from, to: last.from + last.width } : null;
-  };
-  return { played: span((word) => word <= reached), now: span((word) => word === now) };
-}
-
 /** Where each piece of a line begins, from its right edge, in ems (the first word is rightmost). */
 export function piecesOf(line: readonly CardGroup[], gap: number) {
   const pieces: { token: CardToken; from: number; width: number }[] = [];

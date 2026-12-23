@@ -484,8 +484,8 @@ test.describe('One Ayah', () => {
         await page.keyboard.press(forward);
         await expect(line).toContainText(position(3));
       }
-      // Scrolled, by the wheel beside the Ayah and by the keyboard, the page brings the credits and
-      // the footer up over the frame, which stays where it is; the page ends with the footer.
+      // Scrolled, by the wheel beside the Ayah and by the keyboard, the page brings the footer up
+      // over the frame, which stays where it is; the page ends with the footer.
       await page.mouse.move(viewport.width / 2, 8);
       await page.mouse.wheel(0, 90);
       await expect.poll(scrolled).toBe(90);
@@ -495,34 +495,32 @@ test.describe('One Ayah', () => {
       );
       await expect.poll(scrolled).toBe(end);
       const onTop = await page.evaluate(() => {
-        const credit = document.querySelector('[data-reader-credits] a') as HTMLElement;
         const footer = document.querySelector('body > footer') as HTMLElement;
+        const about = footer.querySelector('a') as HTMLElement;
         const at = (e: HTMLElement) => {
           const b = e.getBoundingClientRect();
           return e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
         };
         const sheet = (
-          document.querySelector('[data-reader-credits]') as HTMLElement
+          document.querySelector('[data-reader-end]') as HTMLElement
         ).getBoundingClientRect();
-        // Between the credits and the footer, nothing of the frame shows through.
-        const gap = document.elementFromPoint(
-          sheet.x + 60,
-          (sheet.bottom + footer.getBoundingClientRect().top) / 2,
-        );
+        // In the paper over the footer, nothing of the frame shows through.
+        const top = footer.getBoundingClientRect().top;
+        const paper = document.elementFromPoint(sheet.x + 60, (sheet.top + top) / 2);
         return {
-          href: credit.getAttribute('href'),
-          credit: at(credit),
+          about: about.getAttribute('href'),
+          onAbout: at(about),
           footer: at(footer),
-          gap: gap?.closest('[data-focus-view]') === null,
+          paper: paper?.closest('[data-focus-view]') === null && top - sheet.top >= 24,
         };
       });
       expect(onTop).toEqual({
-        href: 'https://tanzil.net/',
-        credit: true,
+        about: `/${locale}/about/`,
+        onAbout: true,
         footer: true,
-        gap: true,
+        paper: true,
       });
-      // A step takes the credits away again: the frame is whole for the next Ayah.
+      // A step takes it away again: the frame is whole for the next Ayah.
       await page.keyboard.press(forward);
       await expect.poll(scrolled).toBe(0);
       expect(await places()).toHaveLength(1);
@@ -1030,7 +1028,9 @@ test.describe('tablets and phones', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     await expect(page.locator('html')).toHaveAttribute('data-header-hidden', '');
     await expect.poll(async () => (await box(toolbar(page))).y).toBeLessThan(-40);
-    await page.mouse.click(160, 240);
+    // On a word: an Ayah's number has a press of its own.
+    const word = await box(page.locator('#ayah-114-1 [data-w]:not(.ayah-end)').first());
+    await page.mouse.click(word.x + word.width / 2, word.y + word.height / 2);
     await expect(page.locator('html')).not.toHaveAttribute('data-header-hidden');
     await expect.poll(async () => Math.round((await box(toolbar(page))).y)).toBe(56);
     const strip = await box(page.locator('[data-reader-notch]'));
