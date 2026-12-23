@@ -147,12 +147,25 @@ test("as a video: the chosen reciter's own cut of these Ayahs, made in the brows
   const problems = watchConsole(page);
   await mockSources(context);
   const sent = await mockMp3(context);
-  await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+  // The recording's published word times, as mp3quran.net gives them: Ayah 2 from 2 s, 3 from 3 s.
+  const asked: string[] = [];
+  await context.route(/\/surahs\/112\/word-timings/, (route) => {
+    asked.push(new URL(route.request().url()).search);
+    const words = [
+      [2, 1, 2000, 2200, 1],
+      [2, 2, 2200, 2800, 1],
+      ...[0, 1, 2, 3].map((i) => [3, i + 1, 3000 + i * 200, 3200 + i * 200, 1]),
+    ];
+    return route.fulfill({ headers: CORS, json: { data: { surah: 112, words, estimated: [] } } });
+  });
+  await savePreferences(context, { translation: null, ayahDisplay: 'lines', theme: 'light' });
   const { dialog } = await openShare(page, 112, 2);
   await dialog.getByLabel('To Ayah').selectOption('3');
   await chooseKind(page, 'video');
   await expect(dialog).toContainText('Mishary Alafasi');
   await expect(dialog).toContainText('nothing is uploaded. Up to 3 minutes.');
+  await expect(dialog).toContainText('The words follow the times published for this recording.');
+  await dialog.getByText('Light', { exact: true }).click();
   // Here (Chromium without an AAC encoder) the sound is Opus, and the dialog says what that means.
   const aac = await page.evaluate(
     async () =>
@@ -179,12 +192,184 @@ test("as a video: the chosen reciter's own cut of these Ayahs, made in the brows
   // Ayahs 2 and 3: from 2 s to 4 s in the mocked timings.
   expect(duration).toBeGreaterThan(1.5);
   expect(duration).toBeLessThan(3);
+  // The word being recited, to the time published: its band's right edge moves left at each word.
+  const edges = await video.evaluate(async (v: HTMLVideoElement) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [v.videoWidth, v.videoHeight];
+    const pen = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+    const found: number[] = [];
+    // Ayah 3's four words, each a moment before the next begins.
+    for (const time of [1.18, 1.38, 1.58, 1.78]) {
+      await new Promise((resolve) => {
+        v.addEventListener('seeked', resolve, { once: true });
+        v.currentTime = time;
+      });
+      pen.drawImage(v, 0, 0);
+      const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+      let right = 0;
+      for (let y = 230; y < 740; y += 3)
+        for (let x = 40; x < 1040; x++) {
+          const i = (y * canvas.width + x) * 4;
+          const near = [0xe3, 0xc6, 0x9d].every((c, n) => Math.abs((data[i + n] ?? 0) - c) < 9);
+          if (near) right = Math.max(right, x);
+        }
+      found.push(right);
+    }
+    return found;
+  });
+  expect(edges[3]).toBeGreaterThan(0);
+  for (const i of [1, 2, 3]) expect(edges[i]).toBeLessThan((edges[i - 1] ?? 0) - 30);
+  expect(new Set(asked)).toContain('?ayah=2-3&estimate=false');
   // Only those seconds of the recording were asked for, not the whole Surah.
   expect(sent.reduce((sum, n) => sum + n, 0)).toBeLessThan(200_000);
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/\.(mp4|webm)$/);
   expect(problems).toEqual([]);
+});
+
+/** A recitation to be seen and heard: a tone for each Ayah's file, with a breath in the middle. */
+function toneWav(seconds: number, breath: [number, number]): Buffer {
+  const rate = 16_000;
+  const count = seconds * rate;
+  const file = Buffer.alloc(44 + count * 2);
+  file.write('RIFF', 0);
+  file.writeUInt32LE(36 + count * 2, 4);
+  file.write('WAVEfmt ', 8);
+  file.writeUInt32LE(16, 16);
+  file.writeUInt16LE(1, 20);
+  file.writeUInt16LE(1, 22);
+  file.writeUInt32LE(rate, 24);
+  file.writeUInt32LE(rate * 2, 28);
+  file.writeUInt16LE(2, 32);
+  file.writeUInt16LE(16, 34);
+  file.write('data', 36);
+  file.writeUInt32LE(count * 2, 40);
+  for (let i = 0; i < count; i++) {
+    const t = i / rate;
+    const on = t > 0.1 && t < seconds - 0.1 && !(t > breath[0] && t < breath[1]);
+    file.writeInt16LE(on ? 9000 * Math.sin(2 * Math.PI * 200 * t) : 0, 44 + i * 2);
+  }
+  return file;
+}
+
+test('a video follows the words, keeps what was recited, has soft corners, and may have rain under it', async ({
+  page,
+  context,
+}) => {
+  const problems = watchConsole(page);
+  await mockSources(context);
+  // No published times for this recording: its per-Ayah files are used.
+  await context.route(/^https:\/\/server\d+\.mp3quran\.net\//, (route) => route.abort());
+  await context.route(/^https:\/\/everyayah\.com\/data\//, (route) =>
+    route.fulfill({
+      headers: { ...CORS, 'content-type': 'audio/wav' },
+      body: toneWav(4, [1.6, 2.4]),
+    }),
+  );
+  await savePreferences(context, { translation: null, ayahDisplay: 'lines', theme: 'light' });
+  const { dialog } = await openShare(page, 112, 4);
+  await chooseKind(page, 'video');
+  await expect(dialog.getByRole('switch', { name: 'Word by word' })).toBeChecked();
+  await expect(dialog).toContainText('the words follow an estimate');
+  await dialog.getByText('Light', { exact: true }).click();
+  const make = dialog.getByRole('button', { name: 'Make the video' });
+  const video = page.locator('[data-share-video]');
+  /** The finished file: colours in its pictures at some moments, and how loud its breath is. */
+  const look = () =>
+    video.evaluate(async (v: HTMLVideoElement) => {
+      if (v.readyState < 1)
+        await new Promise((resolve) => v.addEventListener('loadeddata', resolve));
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [v.videoWidth, v.videoHeight];
+      const pen = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+      const at = async (time: number) => {
+        await new Promise((resolve) => {
+          v.addEventListener('seeked', resolve, { once: true });
+          v.currentTime = time;
+        });
+        pen.drawImage(v, 0, 0);
+        const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+        const near = (x: number, y: number, [r, g, b]: number[]) => {
+          const i = (y * canvas.width + x) * 4;
+          return (
+            Math.abs((data[i] ?? 0) - (r ?? 0)) < 9 &&
+            Math.abs((data[i + 1] ?? 0) - (g ?? 0)) < 9 &&
+            Math.abs((data[i + 2] ?? 0) - (b ?? 0)) < 9
+          );
+        };
+        const count = (color: number[]) => {
+          let n = 0;
+          for (let y = 230; y < 740; y += 2)
+            for (let x = 40; x < 1040; x += 2) if (near(x, y, color)) n++;
+          return n;
+        };
+        return {
+          played: count([0xf5, 0xe9, 0xd9]),
+          now: count([0xe3, 0xc6, 0x9d]),
+          corners: [
+            [4, 4],
+            [1075, 4],
+            [4, 1075],
+            [1075, 1075],
+            [40, 40],
+          ].map(([x, y]) => near(x as number, y as number, [0xe6, 0xd6, 0xc1])),
+          inside: near(540, 60, [0xff, 0xfd, 0xf8]) && near(60, 540, [0xff, 0xfd, 0xf8]),
+        };
+      };
+      const moments = [await at(0), await at(1.2), await at(3), await at(4.4)];
+      const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(
+        await (await fetch(v.src)).arrayBuffer(),
+      );
+      const breath = sound.getChannelData(0).subarray(1.8 * 48_000, 2.2 * 48_000);
+      return {
+        moments,
+        breath: Math.sqrt(breath.reduce((sum, x) => sum + x * x, 0) / breath.length),
+      };
+    });
+  await make.click();
+  await expect(video).toBeVisible({ timeout: 30_000 });
+  const plain = await look();
+  const [start, early, late, end] = plain.moments;
+  // Before the voice, no word yet (the numbered sign's own ground is close to a band's colour).
+  // Then the word recited now, over a band that only grows.
+  const sign = start?.played ?? 0;
+  expect(start?.now).toBeLessThan(30);
+  expect(sign).toBeLessThan(1000);
+  expect(early?.played).toBeGreaterThan(sign);
+  expect(early?.now).toBeGreaterThan(300);
+  expect(late?.now).toBeGreaterThan(300);
+  expect(late?.played).toBeGreaterThan((early?.played ?? 0) + 1000);
+  // At the end, the whole Ayah recited and no word being recited.
+  expect(end?.now).toBeLessThan(30);
+  expect(end?.played).toBeGreaterThan(late?.played ?? 0);
+  // Round corners in the file itself: the surround outside them, the card's paper inside.
+  for (const moment of plain.moments) {
+    expect(moment.corners).toEqual([true, true, true, true, true]);
+    expect(moment.inside).toBe(true);
+  }
+  expect(plain.breath).toBeLessThan(0.002);
+
+  // Rain under it: heard in the breath, quieter than the voice. Any change makes another video.
+  await dialog.locator('[data-sound-bed] summary').click();
+  const listen = dialog.getByRole('button', { name: 'Listen with the recitation' });
+  await expect(listen).toBeDisabled();
+  await dialog.getByRole('switch', { name: 'Rain' }).click();
+  await expect(video).toHaveCount(0);
+  await dialog.getByRole('slider', { name: 'Rain: volume' }).fill('80');
+  await listen.click();
+  const stop = dialog.locator('[data-sound-bed]').getByRole('button', { name: 'Stop' });
+  await expect(stop).toBeVisible();
+  await stop.click();
+  await expect(listen).toBeEnabled();
+  await make.click();
+  await expect(video).toBeVisible({ timeout: 30_000 });
+  const rained = await look();
+  expect(rained.breath).toBeGreaterThan(0.004);
+  expect(rained.breath).toBeLessThan((9000 / 32768 / Math.SQRT2) * 0.5);
+  expect(
+    problems.filter((problem) => !/ERR_FAILED|word-timings|status of 404/.test(problem)),
+  ).toEqual([]);
 });
 
 test('a browser that can make no video says so, and offers no button', async ({

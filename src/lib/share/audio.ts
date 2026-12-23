@@ -9,6 +9,7 @@ import {
   surahFileUrl,
 } from '@/lib/reciters';
 import { mp3Part } from './mp3';
+import { fetchWords, type SurahWords } from './word-times';
 
 /**
  * The recitation of some Ayahs as samples, for a video's sound (the owner's twenty-first pass): the
@@ -28,6 +29,8 @@ export type AyahSound = {
   /** When each Ayah begins, in seconds. */
   starts: { ayah: number; at: number }[];
   duration: number;
+  /** Each Ayah's words, where the recording's word times are published (word-times.ts). */
+  words?: SurahWords;
 };
 
 /** Whether a video can have this recording's sound for a Surah's Ayahs. */
@@ -82,7 +85,10 @@ async function fromTimings(
   const start = first.start / 1000;
   const end = last.end / 1000;
   if (end - start > LONGEST) throw new TooLongError();
-  const part = await mp3Part(surahFileUrl(r, surah), start, end, signal);
+  const [part, words] = await Promise.all([
+    mp3Part(surahFileUrl(r, surah), start, end, signal),
+    fetchWords(r, surah, from, to),
+  ]);
   const buffer = await decode(part.bytes.buffer);
   const channels = cut(buffer, start - part.from, end - part.from);
   return {
@@ -91,6 +97,12 @@ async function fromTimings(
       .filter((t) => t.ayah >= from && t.ayah <= to)
       .map((t) => ({ ayah: t.ayah, at: t.start / 1000 - start })),
     duration: channels[0].length / SAMPLE_RATE,
+    words: new Map(
+      [...(words ?? [])].map(([ayah, times]) => [
+        ayah,
+        times.map((word) => ({ ...word, start: word.start - start, end: word.end - start })),
+      ]),
+    ),
   };
 }
 

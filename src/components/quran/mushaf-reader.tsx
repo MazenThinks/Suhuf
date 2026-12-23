@@ -1372,7 +1372,6 @@ export function MushafReader({
   // The place a page taller than the window is shown from: the Ayah recited, or the reader's.
   const followingNow = following && reciting && !reduceMotion && currentId !== null;
   const shownId = position[1] === 1 ? surahId(position[0]) : ayahId(...position);
-  const translatorShown = translating && translations.size > 0 ? edition?.translator : undefined;
 
   return (
     <>
@@ -1623,8 +1622,8 @@ export function MushafReader({
         )}
       </div>
 
-      <div data-reader-credits className="mt-8 border-t border-rule pt-4">
-        <QuranCredits translator={translatorShown} />
+      <div data-reader-credits className="mt-8">
+        <QuranCredits />
       </div>
       <ReaderPlaceScript routeSurah={routeSurah} atTitle={atTitle} />
 

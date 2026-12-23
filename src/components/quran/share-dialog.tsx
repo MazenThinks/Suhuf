@@ -1,6 +1,18 @@
 'use client';
 
-import { Copy, Download, Film, Image as ImageIcon, Link2, Share2, Type, X } from 'lucide-react';
+import {
+  ChevronDown,
+  Copy,
+  Download,
+  Film,
+  Image as ImageIcon,
+  Link2,
+  Play,
+  Share2,
+  Square,
+  Type,
+  X,
+} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ReciterAvatar } from '@/components/reciters/reciter-avatar';
@@ -17,12 +29,16 @@ import { formatNumber, surahName } from '@/lib/format';
 import { ayahOnPage, pageOf } from '@/lib/mushaf';
 import { getPage, loadPage, useMushafPages } from '@/lib/mushaf-store';
 import { canFindAyah, type Recitation } from '@/lib/reciters';
+import { type Ambience, type Bed, NATURE, NOISES } from '@/lib/share/ambience';
+import type { AyahSound } from '@/lib/share/audio';
+import type { Listening } from '@/lib/share/bed';
 import type { CardContent, CardShape, CardTheme } from '@/lib/share/card';
 import { quoteAyahs } from '@/lib/share/text';
 import type { VideoSupport } from '@/lib/share/video';
 import { surahs } from '@/lib/surah-list';
 import { getAppliedTheme } from '@/lib/theme';
 import { type Catalog, useCatalog } from '@/lib/use-catalog';
+import { loadedEngine } from '@/stores/player';
 import { usePreferences } from '@/stores/preferences';
 
 /** The longest video, in minutes (lib/share/audio.ts LONGEST), as the notes say it. */
@@ -425,7 +441,7 @@ function Stage({ children, busy }: { children: ReactNode; busy: boolean }) {
     </div>
   );
 }
-const stageMedia = 'max-h-[40dvh] max-w-full rounded-control shadow-drop';
+const stageMedia = 'max-h-[40dvh] max-w-full shadow-drop';
 
 function PhotoPanel({ content, file, title, onNote }: PanelProps) {
   const t = useTranslations('Share');
@@ -483,7 +499,7 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
             data-share-photo
             src={made.url}
             alt={t('photoAlt', { title })}
-            className={cx(stageMedia, state === 'drawing' && 'opacity-60')}
+            className={cx(stageMedia, 'rounded-control', state === 'drawing' && 'opacity-60')}
           />
         ) : (
           <p className="text-sm text-ink-muted">{t('drawing')}</p>
@@ -507,7 +523,6 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
           {t('mark')}
         </Switch>
       </div>
-      <p className="mt-3 text-sm text-ink-muted">{t('creditNote')}</p>
       <Actions>
         <FileActions made={ready} name={`${file}.png`} title={title} onNote={onNote}>
           {typeof ClipboardItem !== 'undefined' && (
@@ -522,6 +537,146 @@ function PhotoPanel({ content, file, title, onNote }: PanelProps) {
   );
 }
 
+/** The level a sound begins at when it is turned on. */
+const FIRST_LEVEL = 0.6;
+type Beds = Record<Ambience, { on: boolean; level: number }>;
+const NO_BEDS = Object.fromEntries(
+  [...NOISES, ...NATURE].map((kind) => [kind, { on: false, level: FIRST_LEVEL }]),
+) as Beds;
+const bedOf = (beds: Beds): Bed =>
+  Object.fromEntries(
+    Object.entries(beds).flatMap(([kind, { on, level }]) => (on ? [[kind, level]] : [])),
+  );
+
+/**
+ * The sounds a video may have under its recitation, all off at first (the owner's twenty-seventh
+ * pass): each with a switch and its own level, and a way to hear them with the recitation.
+ */
+function SoundBed({
+  beds,
+  onChange,
+  getSound,
+  onNote,
+  busy,
+}: {
+  beds: Beds;
+  onChange: (beds: Beds) => void;
+  getSound: (signal: AbortSignal) => Promise<AyahSound>;
+  onNote: (note: string) => void;
+  busy: boolean;
+}) {
+  const t = useTranslations('Share');
+  const locale = useLocale() as Locale;
+  const listening = useRef<Listening | null>(null);
+  const [state, setState] = useState<'quiet' | 'loading' | 'playing'>('quiet');
+  const on = [...NOISES, ...NATURE].filter((kind) => beds[kind].on);
+  const stop = () => {
+    listening.current?.stop();
+    listening.current = null;
+  };
+  // A video being made, or the panel left, ends the listening; what was made is let go.
+  useEffect(() => {
+    if (busy) listening.current?.stop();
+  }, [busy]);
+  useEffect(
+    () => () => {
+      listening.current?.stop();
+      void import('@/lib/share/bed').then(({ forgetSounds }) => forgetSounds());
+    },
+    [],
+  );
+  const change = (kind: Ambience, next: Partial<Beds[Ambience]>) => {
+    const all = { ...beds, [kind]: { ...beds[kind], ...next } };
+    onChange(all);
+    listening.current?.set(bedOf(all));
+  };
+  const listen = async () => {
+    const { listen: begin } = await import('@/lib/share/bed');
+    loadedEngine()?.pause();
+    const controller = new AbortController();
+    setState('loading');
+    listening.current = begin(
+      () => getSound(controller.signal),
+      bedOf(beds),
+      () => setState('playing'),
+      (error) => {
+        controller.abort();
+        listening.current = null;
+        setState('quiet');
+        if (error) onNote(t('listenFailed'));
+      },
+    );
+  };
+  return (
+    <details data-sound-bed className="group mt-4 rounded-sheet border border-rule">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-sheet px-4 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="font-semibold">{t('bed')}</span>
+          <span className="text-ink-muted">
+            {' · '}
+            {on.length ? on.map((kind) => t(`sounds.${kind}`)).join(t('and')) : t('bedOff')}
+          </span>
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          strokeWidth={1.5}
+          className="size-5 shrink-0 text-ink-muted transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <div className="border-t border-rule px-4 pt-3 pb-4">
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          {([NOISES, NATURE] as const).map((group, i) => (
+            <fieldset key={group[0]} className="min-w-0">
+              <legend className="text-sm text-ink-muted">{t(i ? 'nature' : 'noises')}</legend>
+              {group.map((kind) => (
+                <div key={kind} className="mt-1 flex min-h-10 items-center justify-between gap-3">
+                  <Switch
+                    checked={beds[kind].on}
+                    onChange={(value) => change(kind, { on: value })}
+                    className="text-start"
+                  >
+                    {t(`sounds.${kind}`)}
+                  </Switch>
+                  {beds[kind].on && (
+                    <input
+                      type="range"
+                      min={5}
+                      max={100}
+                      step={5}
+                      value={Math.round(beds[kind].level * 100)}
+                      onChange={(event) =>
+                        change(kind, { level: Number(event.target.value) / 100 })
+                      }
+                      aria-label={t('level', { sound: t(`sounds.${kind}`) })}
+                      aria-valuetext={t('percent', {
+                        n: formatNumber(Math.round(beds[kind].level * 100), locale),
+                      })}
+                      className="w-28 min-w-0 accent-accent pointer-coarse:h-9"
+                    />
+                  )}
+                </div>
+              ))}
+            </fieldset>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button
+            size="sm"
+            disabled={busy || (!on.length && state === 'quiet')}
+            onClick={() => (state === 'quiet' ? void listen() : stop())}
+          >
+            {state === 'quiet' ? <Play {...small} /> : <Square {...small} />}
+            {t(state === 'quiet' ? 'listen' : 'stopListening')}
+          </Button>
+          <p className="min-w-48 flex-1 text-sm text-ink-muted">
+            {state === 'loading' ? t('gettingSound') : t('bedNote')}
+          </p>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 type Making = { step: 'sound' | 'video'; done: number };
 type Problem = { kind: 'long' | 'shape' | 'network' | 'error'; ayah?: number };
 
@@ -533,6 +688,8 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
   const [theme, setTheme] = useState<CardTheme>(getAppliedTheme);
   const [mark, setMark] = useState(true);
   const [wave, setWave] = useState(true);
+  const [byWord, setByWord] = useState(true);
+  const [beds, setBeds] = useState(NO_BEDS);
   // undefined: not known yet; null: this browser can't make a video.
   const [support, setSupport] = useState<VideoSupport | null | undefined>(undefined);
   const [making, setMaking] = useState<Making | null>(null);
@@ -565,17 +722,22 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
   useEffect(() => () => abort.current?.abort(), []);
 
   // Any change makes the video another one: the old one goes, and one being made stops.
-  const key = content ? `${file}|${shape}|${theme}|${mark}|${wave}|${recitation?.code}` : null;
+  const bed = bedOf(beds);
+  const look = content ? `${file}|${shape}|${theme}|${mark}|${byWord}|${recitation?.code}` : null;
+  const key = look && `${look}|${wave}|${JSON.stringify(bed)}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` names everything the video shows.
   useEffect(() => {
     abort.current?.abort();
     setMade(null);
     setMaking(null);
+  }, [key]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `look` names everything the picture shows.
+  useEffect(() => {
     setProblem(null);
     if (!content || !recitation) return;
     let live = true;
     void (async () => {
-      const { drawCard, pngOf } = await import('@/lib/share/card');
+      const { contextOf, drawCard, pngOf } = await import('@/lib/share/card');
       const first = content.ayahs.slice(0, 1);
       const footer = { mark, credit, reciter };
       const card = await drawCard({ ...content, bismillah: null, ayahs: first }, footer, {
@@ -583,6 +745,8 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
         theme,
         forVideo: true,
       });
+      // Its first words as they are when they are recited.
+      if (card && byWord) card.recite(contextOf(card.canvas), { now: 1, reached: 1 });
       const blob = card && (await pngOf(card.canvas));
       if (!live) return;
       setPoster(blob);
@@ -591,7 +755,48 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [look]);
+
+  // Whether the recording's own word times are published for every one of these Ayahs: known before
+  // the video is made, and said, since an estimate is not the same thing. null: not known yet.
+  const [published, setPublished] = useState<boolean | null>(null);
+  const spoken = byWord && content && recitation ? `${file}|${recitation.code}` : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `spoken` names the Ayahs and the recording.
+  useEffect(() => {
+    setPublished(null);
+    const [first, last] = [content?.ayahs[0]?.number, content?.ayahs.at(-1)?.number];
+    if (!spoken || !content || !recitation || !first || !last) return;
+    let live = true;
+    void import('@/lib/share/word-times')
+      .then(async ({ fetchWords, fits }) => {
+        const words = await fetchWords(recitation, content.surah, first, last);
+        return content.ayahs.every(({ number, text }) => fits(words?.get(number), text));
+      })
+      .catch(() => false)
+      .then((found) => {
+        if (live) setPublished(found);
+      });
+    return () => {
+      live = false;
+    };
+  }, [spoken]);
+
+  // The recitation is kept while the panel is open: hearing it, then making a video or two of it,
+  // asks for it once.
+  const kept = useRef<{ of: string; sound: AyahSound } | null>(null);
+  const getSound = async (signal: AbortSignal): Promise<AyahSound> => {
+    const { ayahSound } = await import('@/lib/share/audio');
+    const [first, last] = [content?.ayahs[0]?.number, content?.ayahs.at(-1)?.number];
+    if (!content || !recitation || !first || !last) throw new Error('share: nothing to recite');
+    const of = `${file}|${recitation.code}`;
+    if (kept.current?.of !== of) {
+      const sound = await ayahSound(recitation, content.surah, first, last, signal);
+      kept.current = { of, sound };
+      // Another copy of the recitation stood in for the one the times are of.
+      if (!sound.words?.size) setPublished(false);
+    }
+    return kept.current.sound;
+  };
 
   const make = async () => {
     if (!content || !recitation || !support) return;
@@ -603,11 +808,13 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
     const { AyahTooLongError, makeVideo, TooLongError } = await import('@/lib/share/video');
     try {
       const blob = await makeVideo({
-        recitation,
+        getSound,
+        bed,
         reciter,
         content,
         shape,
         theme,
+        byWord,
         wave,
         mark,
         credit,
@@ -650,14 +857,14 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
             controls
             playsInline
             aria-label={t('videoAlt', { title, reciter })}
-            className={stageMedia}
+            className={cx(stageMedia, 'rounded-sheet')}
           />
         ) : poster ? (
           // biome-ignore lint/performance/noImgElement: a picture just made here, from a blob.
           <img
             src={poster.url}
             alt={t('photoAlt', { title })}
-            className={cx(stageMedia, making && 'opacity-60')}
+            className={cx(stageMedia, 'rounded-sheet', making && 'opacity-60')}
           />
         ) : (
           <p className="text-sm text-ink-muted">{problem ? '' : t('drawing')}</p>
@@ -687,6 +894,9 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
           ]}
         />
         <ThemeControl name={`${id}-theme`} value={theme} onChange={setTheme} />
+        <Switch checked={byWord} onChange={setByWord} className="min-h-10">
+          {t('byWord')}
+        </Switch>
         <Switch checked={wave} onChange={setWave} className="min-h-10">
           {t('wave')}
         </Switch>
@@ -694,7 +904,17 @@ function VideoPanel({ content, file, title, onNote }: PanelProps) {
           {t('mark')}
         </Switch>
       </div>
+      <SoundBed
+        beds={beds}
+        onChange={setBeds}
+        getSound={getSound}
+        onNote={onNote}
+        busy={making !== null}
+      />
       <div className="mt-3 space-y-1 text-sm text-ink-muted">
+        {byWord && published !== null && (
+          <p>{t(published ? 'wordsPublished' : 'wordsEstimated')}</p>
+        )}
         <p>{t('videoNote', { minutes: formatNumber(LONGEST_MINUTES, locale) })}</p>
         {support?.way === 'recorder' && <p>{t('videoRealTime')}</p>}
         {support && support.container === 'webm' && <p>{t('videoWebm')}</p>}

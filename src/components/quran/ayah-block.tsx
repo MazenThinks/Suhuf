@@ -209,24 +209,21 @@ export function AyahActions({
   });
 }
 
-/** Tanzil's terms: credit the source with a link to tanzil.net on every page that shows the text. */
-export function QuranCredits({ translator }: { translator?: string }) {
+/**
+ * The one credit the reader carries: Tanzil's licence asks that its text name its source with a link
+ * to tanzil.net. Every other source is on the About page (the owner's twenty-seventh pass).
+ */
+export function QuranCredits() {
   const t = useTranslations('Quran');
   return (
     <p className="text-sm text-ink-muted">
       {t.rich('textSource', {
         link: (chunks) => (
-          <a href="https://tanzil.net/" className="text-accent underline underline-offset-4">
+          <a href="https://tanzil.net/" className="underline underline-offset-4 hover:text-ink">
             {chunks}
           </a>
         ),
       })}
-      {translator && (
-        <>
-          {' · '}
-          {t('translation')} <bdi lang="en">{translator}</bdi>
-        </>
-      )}
     </p>
   );
 }

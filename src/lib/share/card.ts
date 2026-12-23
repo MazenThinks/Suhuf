@@ -1,6 +1,7 @@
 import calligraphy from '@content/surah-calligraphy.json';
 import { type BannerColors, bannerSvg } from './banner';
 import {
+  bandsOf,
   type CardAyah,
   type CardGroup,
   type CardText,
@@ -8,6 +9,7 @@ import {
   fitText,
   LINE_HEIGHT,
   piecesOf,
+  type Recited,
 } from './layout';
 
 /**
@@ -33,6 +35,13 @@ type Palette = BannerColors & {
   /** A video's waveform: what has played, and what hasn't. */
   wave: string;
   waveRest: string;
+  /** Around a video's rounded card, and the card's fine edge. */
+  around: string;
+  edge: string;
+  /** A video's words: those still to come; the bands under what was recited, and the word recited now. */
+  ahead: string;
+  played: string;
+  now: string;
 };
 
 /** The cards' own colours: warm paper and sand, or a dark ground and gilt. */
@@ -49,6 +58,11 @@ export const PALETTES: Record<CardTheme, Palette> = {
     quiet: '#7c6750',
     wave: '#8a5c2c',
     waveRest: '#dccbb7',
+    around: '#e6d6c1',
+    edge: '#cdb294',
+    ahead: '#776d5f',
+    played: '#f5e9d9',
+    now: '#e3c69d',
   },
   dark: {
     ground: '#141412',
@@ -62,6 +76,11 @@ export const PALETTES: Record<CardTheme, Palette> = {
     quiet: '#b3a287',
     wave: '#c9a867',
     waveRest: '#4a3f2e',
+    around: '#2b241a',
+    edge: '#5d4d36',
+    ahead: '#968f82',
+    played: '#2f281c',
+    now: '#5f4b28',
   },
 };
 
@@ -132,6 +151,8 @@ type Box = { x: number; y: number; width: number; height: number };
 export type CardLayout = {
   width: number;
   height: number;
+  /** A video's card, rounded, on its surround (a picture's card is the whole picture). */
+  frame?: Box & { radius: number };
   banner: Box;
   /** Where the text may stand; it is centred in it. */
   text: Box;
@@ -159,6 +180,30 @@ const FRAMES: Record<Exclude<CardShape, 'wide'>, CardLayout> = {
 };
 /** A video's waveform and reciter take room from the text. */
 const WAVE_ROOM = 150;
+/**
+ * A video's card stands a little inside the picture, with softly rounded corners (the owner's
+ * twenty-seventh pass). A video has no transparency, so what is outside them is drawn too.
+ */
+const FRAME = { inset: 26, radius: 84 };
+const BANNER_IN = 22;
+const framed = (layout: CardLayout): CardLayout => ({
+  ...layout,
+  frame: {
+    x: FRAME.inset,
+    y: FRAME.inset,
+    width: layout.width - 2 * FRAME.inset,
+    height: layout.height - 2 * FRAME.inset,
+    radius: FRAME.radius,
+  },
+  banner: {
+    x: layout.banner.x + BANNER_IN,
+    y: layout.banner.y + BANNER_IN,
+    width: layout.banner.width - 2 * BANNER_IN,
+    height: layout.banner.height - 6,
+  },
+  text: { ...layout.text, y: layout.text.y + 18, height: layout.text.height - 18 },
+  foot: { ...layout.foot, y: layout.foot.y - 12, height: layout.foot.height + 16 },
+});
 
 const WIDE = { width: 1560, side: 82, banner: 156, gap: 44, foot: 170, bare: 96, tallest: 5000 };
 /** The Quran text's sizes on each shape, in pixels: never so small that it is hard to read. */
@@ -221,7 +266,34 @@ function titleOf(surah: number): Promise<string> {
   return title;
 }
 
-/** Lines of Quran text, centred on `x`, the first line's box beginning at `top`. */
+/** A rectangle with round corners, as a path. */
+function roundedPath(
+  context: CanvasRenderingContext2D,
+  { x, y, width, height }: Box,
+  radius: number,
+) {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + width, y, x + width, y + height, r);
+  context.arcTo(x + width, y + height, x, y + height, r);
+  context.arcTo(x, y + height, x, y, r);
+  context.arcTo(x, y, x + width, y, r);
+  context.closePath();
+}
+
+/** The bands' height, in ems of the text: shorter than a line, so two lines' never touch. */
+const BAND = 1.86;
+/** The bands stand a little low, as the words do on their line: tails go further than marks. */
+const BAND_LOW = 0.05;
+/** How far a band goes past its words, in ems. */
+const BAND_PAST = 0.13;
+
+/**
+ * Lines of Quran text, centred on `x`, the first line's box beginning at `top`. With `recited`, as a
+ * video shows them: the words still to come quieter, a band under what was recited, and a stronger
+ * one under the word recited now. The words themselves are drawn the same way whatever their state.
+ */
 function drawLines(
   context: CanvasRenderingContext2D,
   fonts: CardFonts,
@@ -229,6 +301,7 @@ function drawLines(
   x: number,
   top: number,
   colors: Palette,
+  recited?: Recited,
 ) {
   context.font = `${size}px ${fonts.quran}`;
   context.direction = 'rtl';
@@ -242,6 +315,22 @@ function drawLines(
     const baseline = top + i * pitch + (pitch + ascent - descent) / 2;
     const { pieces, width } = piecesOf(line, gap);
     const right = x + (width * size) / 2;
+    if (recited) {
+      const bands = bandsOf(pieces, recited);
+      const box = (band: { from: number; to: number }): Box => ({
+        x: right - (band.to + BAND_PAST) * size,
+        y: top + i * pitch + ((LINE_HEIGHT - BAND) / 2 + BAND_LOW) * size,
+        width: (band.to - band.from + 2 * BAND_PAST) * size,
+        height: BAND * size,
+      });
+      for (const state of ['played', 'now'] as const) {
+        const band = bands[state];
+        if (!band) continue;
+        context.fillStyle = colors[state];
+        roundedPath(context, box(band), 0.3 * size);
+        context.fill();
+      }
+    }
     for (const { token, from, width: advance } of pieces) {
       if (token.kind === 'sign') {
         // The sign's oval, filled as the banner's cartouche is, under its drawing and its number.
@@ -260,7 +349,8 @@ function drawLines(
         );
         context.fill();
       }
-      context.fillStyle = token.kind === 'sign' ? colors.sign : colors.ink;
+      const ahead = recited !== undefined && token.word > recited.reached;
+      context.fillStyle = token.kind === 'sign' ? colors.sign : ahead ? colors.ahead : colors.ink;
       context.fillText(token.text, right - from * size, baseline);
     }
   });
@@ -271,6 +361,10 @@ export type Card = {
   layout: CardLayout;
   colors: Palette;
   fonts: CardFonts;
+  /** All that is drawn for the Ayahs, the bands' ends too. */
+  area: Box;
+  /** Draws the Ayahs as they are at one moment of a recitation, on a canvas of the card's size. */
+  recite: (on: CanvasRenderingContext2D, recited: Recited) => void;
 };
 
 /**
@@ -324,7 +418,7 @@ export async function drawCard(
       foot: { x: WIDE.side, y: textTop + textHeight + WIDE.gap / 2, width: inner, height: foot },
     };
   } else {
-    const frame = FRAMES[shape];
+    const frame = forVideo ? framed(FRAMES[shape]) : FRAMES[shape];
     const room = frame.text.height - (forVideo ? WAVE_ROOM : 0);
     layout = { ...frame, text: { ...frame.text, height: room } };
     text = fitText(ayahs, { width: frame.text.width, height: room, ...sizes, over });
@@ -333,10 +427,26 @@ export async function drawCard(
 
   const canvas = canvasOf(layout.width, layout.height);
   const context = contextOf(canvas);
-  context.fillStyle = colors.ground;
+  const { banner, frame } = layout;
+  context.fillStyle = frame ? colors.around : colors.ground;
   context.fillRect(0, 0, layout.width, layout.height);
+  if (frame) {
+    // Its fine edge is drawn under it and shows around it, so nothing crosses the rounded corners.
+    const edge = 3;
+    const outer = {
+      x: frame.x - edge,
+      y: frame.y - edge,
+      width: frame.width + 2 * edge,
+      height: frame.height + 2 * edge,
+    };
+    context.fillStyle = colors.edge;
+    roundedPath(context, outer, frame.radius + edge);
+    context.fill();
+    context.fillStyle = colors.ground;
+    roundedPath(context, frame, frame.radius);
+    context.fill();
+  }
 
-  const { banner } = layout;
   const art = await picture(
     bannerSvg({
       width: banner.width,
@@ -363,9 +473,16 @@ export async function drawCard(
     );
     top += headingShare * text.size;
   }
-  drawLines(context, fonts, text, middle, top, colors);
+  const lines = text;
+  drawLines(context, fonts, lines, middle, top, colors);
   drawFoot(context, fonts, footer, layout, colors);
-  return { canvas, layout, colors, fonts };
+  const area = { ...layout.text, x: layout.text.x - 22, width: layout.text.width + 44 };
+  const recite = (on: CanvasRenderingContext2D, recited: Recited) => {
+    on.fillStyle = colors.ground;
+    on.fillRect(area.x, area.y, area.width, area.height);
+    drawLines(on, fonts, lines, middle, top, colors, recited);
+  };
+  return { canvas, layout, colors, fonts, area, recite };
 }
 
 /** The foot: Suhuf's mark, if wanted, over the text's source, both quiet. */

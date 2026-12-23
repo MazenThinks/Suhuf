@@ -133,9 +133,17 @@ test.describe('golden journey: open a Surah, switch translation, copy an Ayah', 
         .getByLabel(message(locale, 'Reader.translationLabel'), { exact: true })
         .selectOption('en.pickthall');
       await expect(page.locator('#ayah-67-1')).toContainText('[test] en.pickthall 67:1');
+      // The translator is named where the translation is chosen, and on About; under the text there is
+      // only the line Tanzil's licence asks for (the owner's twenty-seventh pass).
       await expect(
-        page.locator('bdi', { hasText: 'Mohammed Marmaduke William Pickthall' }).first(),
-      ).toBeVisible();
+        page
+          .getByLabel(message(locale, 'Reader.translationLabel'), { exact: true })
+          .locator('option:checked'),
+      ).toContainText('Mohammed Marmaduke William Pickthall');
+      const credits = page.locator('[data-reader-credits]');
+      await expect(credits.getByRole('link')).toHaveAttribute('href', /^https:\/\/tanzil\.net/);
+      await expect(credits.getByRole('link')).toHaveCount(1);
+      await expect(credits).not.toContainText('Pickthall');
       await settings.click();
 
       const ayah = page.locator('#ayah-67-3');
@@ -697,7 +705,8 @@ test.describe('reader', () => {
     await expect(dialog).toContainText('Al-Mulk · Ayah 3');
     await expect(dialog).toContainText(tanzil(67, 3));
     await expect(dialog).toContainText('[test] ar.muyassar 67:3');
-    await expect(dialog).toContainText('King Fahd Glorious Quran Printing Complex');
+    // Who prepared it is said on About (pages.spec.ts), not here.
+    await expect(dialog).not.toContainText('King Fahd');
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Next Ayah' }).click();
     await expect(dialog).toContainText('[test] ar.muyassar 67:4');

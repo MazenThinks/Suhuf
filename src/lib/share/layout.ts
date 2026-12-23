@@ -14,7 +14,13 @@ export type CardAyah = { number: number; text: string };
  * One drawn piece: a word; a pause mark or another sign Tanzil writes after a word, with the space
  * before it (` ۚ`), as the text has it; or an Ayah's numbered sign.
  */
-export type CardToken = { text: string; kind: 'word' | 'sign'; ayah: number };
+export type CardToken = {
+  text: string;
+  kind: 'word' | 'sign';
+  ayah: number;
+  /** Which of the Ayah's words it is or belongs to, from 0; its numbered sign comes after them. */
+  word: number;
+};
 
 /**
  * Tokens never parted by a line's end: a word with the signs that belong to it, and an Ayah's last
@@ -52,11 +58,21 @@ export function cardGroups(
     return words.map((word, i): CardGroup => {
       const tokens = word.text.split(' ').map((piece) => {
         const mark = PAUSE.test(piece);
-        const token: CardToken = { text: mark ? ` ${piece}` : piece, kind: 'word', ayah: number };
+        const token: CardToken = {
+          text: mark ? ` ${piece}` : piece,
+          kind: 'word',
+          ayah: number,
+          word: i,
+        };
         return { token, width: measure(token.text), gap: mark ? ADDED_SPACE : space };
       });
       if (i === words.length - 1) {
-        const token: CardToken = { text: ayahSign(number), kind: 'sign', ayah: number };
+        const token: CardToken = {
+          text: ayahSign(number),
+          kind: 'sign',
+          ayah: number,
+          word: words.length,
+        };
         tokens.push({ token, width: measure(token.text), gap: space });
       }
       return {
@@ -148,6 +164,28 @@ export function fitText(
     return { size, lines, gap: text.gap, width: longest * size };
   }
   return null;
+}
+
+/** Where a video's recitation is in its Ayah: the word recited now, and the furthest one reached. */
+export type Recited = { now: number; reached: number };
+
+/** A stretch of a line to draw a band under: from its right edge, in ems. */
+export type Band = { from: number; to: number };
+
+/**
+ * The bands under a line at one moment of the recitation: one unbroken band under what has been
+ * recited, and one under the word being recited (with its pause mark, if it has one).
+ */
+export function bandsOf(
+  pieces: readonly { token: CardToken; from: number; width: number }[],
+  { now, reached }: Recited,
+): { played: Band | null; now: Band | null } {
+  const span = (wanted: (word: number) => boolean): Band | null => {
+    const found = pieces.filter(({ token }) => wanted(token.word));
+    const [first, last] = [found[0], found.at(-1)];
+    return first && last ? { from: first.from, to: last.from + last.width } : null;
+  };
+  return { played: span((word) => word <= reached), now: span((word) => word === now) };
 }
 
 /** Where each piece of a line begins, from its right edge, in ems (the first word is rightmost). */

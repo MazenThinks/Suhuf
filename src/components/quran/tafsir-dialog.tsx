@@ -116,8 +116,6 @@ function Tafsir({ surah, text, surahName, ayah, onNavigate, onClose }: TafsirPro
               </p>
             )}
           </div>
-
-          <p className="mt-4 text-sm text-ink-muted">{t('credit')}</p>
         </div>
 
         <footer className="flex justify-between gap-3 border-t border-rule px-5 py-3">

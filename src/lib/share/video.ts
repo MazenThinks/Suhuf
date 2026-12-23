@@ -1,5 +1,8 @@
-import type { Recitation } from '@/lib/reciters';
-import { type AyahSound, ayahSound, loudness, SAMPLE_RATE, TooLongError } from './audio';
+import { wordGroups } from '@/lib/line-breaks';
+import type { Bed, Stereo } from './ambience';
+import { type AyahSound, loudness, SAMPLE_RATE, TooLongError } from './audio';
+import { withBed } from './bed';
+import { breathe } from './breathe';
 import {
   type Card,
   type CardContent,
@@ -10,7 +13,10 @@ import {
   contextOf,
   drawCard,
 } from './card';
+import type { Recited } from './layout';
 import { type AudioTrack, type Sample, type VideoTrack, writeMp4 } from './mp4';
+import { fits } from './word-times';
+import { estimateWords, recitedAt, voicedParts, type WordTime } from './words';
 
 /**
  * A short video of some Ayahs (the owner's twenty-first pass): the share card, each Ayah shown while
@@ -29,6 +35,8 @@ export const FPS = 30;
 const TAIL_S = 0.7;
 /** One Ayah fades out just before the next begins, which then fades in: never one over the other. */
 const FADE_S = 0.2;
+/** A word's highlight passes to the next over this long. */
+const WORD_S = 0.13;
 const BARS = 64;
 
 export type VideoSupport = {
@@ -107,12 +115,17 @@ export class AyahTooLongError extends Error {
 }
 
 export type VideoRequest = {
-  recitation: Recitation;
+  /** The recitation of the content's Ayahs (audio.ts ayahSound). */
+  getSound: (signal: AbortSignal) => Promise<AyahSound>;
+  /** The sounds under it, each with its level; none, and the recitation is alone. */
+  bed: Bed;
   /** The reciter's name as the card shows it. */
   reciter: string;
   content: CardContent;
   shape: Exclude<CardShape, 'wide'>;
   theme: CardTheme;
+  /** Follow the recitation word by word (words.ts); otherwise the whole Ayah shows as it is. */
+  byWord: boolean;
   wave: boolean;
   mark: boolean;
   credit: string;
@@ -124,7 +137,7 @@ export type VideoRequest = {
 
 /** Everything a frame needs: the card of the Ayah being recited, and the sound's shape. */
 async function scene(request: VideoRequest, sound: AyahSound) {
-  const { content, shape, theme, mark, credit, reciter, wave } = request;
+  const { content, shape, theme, mark, credit, reciter, wave, byWord } = request;
   const footer: CardFooter = { mark, credit, reciter };
   const cards = new Map<number, Promise<Card>>();
   const cardOf = (i: number) => {
@@ -153,6 +166,59 @@ async function scene(request: VideoRequest, sound: AyahSound) {
   const { foot } = first.layout;
   const waveY = foot.y - 78;
 
+  // The card as it was at the last word, and as it is at this one: a frame draws one over the other.
+  const layers = [canvasOf(width, height), canvasOf(width, height)].map((layer) => ({
+    canvas: layer,
+    context: contextOf(layer),
+    holds: '',
+  }));
+  const timed = new Map<number, { words: readonly WordTime[]; count: number }>();
+  const wordsOf = (i: number) => {
+    let found = timed.get(i);
+    if (!found) {
+      const { number, text } = content.ayahs[i] as CardContent['ayahs'][number];
+      const from = sound.starts[i]?.at ?? 0;
+      const to = sound.starts[i + 1]?.at ?? sound.duration;
+      const published = sound.words?.get(number);
+      found = {
+        words:
+          published && fits(published, text)
+            ? published
+            : estimateWords(text, voicedParts(sound.channels[0], SAMPLE_RATE, from, to)),
+        count: wordGroups(text).length,
+      };
+      timed.set(i, found);
+    }
+    return found;
+  };
+  /** The card with its words as they are at `recited`, on a canvas kept for it. */
+  const layerOf = (card: Card, i: number, recited: Recited) => {
+    const holds = `${i}/${recited.now}/${recited.reached}`;
+    const held = layers.find((layer) => layer.holds === holds);
+    if (held) return held.canvas;
+    const layer = layers.shift() as (typeof layers)[number];
+    layers.push(layer);
+    layer.context.drawImage(card.canvas, 0, 0);
+    card.recite(layer.context, recited);
+    layer.holds = holds;
+    return layer.canvas;
+  };
+  const drawWords = (card: Card, i: number, time: number) => {
+    const { words, count } = wordsOf(i);
+    const recited = recitedAt(words, count, time);
+    // When this state began: a word's start, or the last one's end.
+    const began =
+      recited.now < 0 ? words.at(-1)?.end : words.findLast((w) => w.start <= time)?.start;
+    const since = recited.reached < 0 || began === undefined ? 1 : (time - began) / WORD_S;
+    if (since < 1) {
+      const before = recitedAt(words, count, (began as number) - 1e-3);
+      context.drawImage(layerOf(card, i, before), 0, 0);
+      context.globalAlpha = Math.max(0, since);
+    }
+    context.drawImage(layerOf(card, i, recited), 0, 0);
+    context.globalAlpha = 1;
+  };
+
   /** Draws the video at `time` seconds. */
   const draw = async (time: number) => {
     const i = Math.max(
@@ -160,17 +226,17 @@ async function scene(request: VideoRequest, sound: AyahSound) {
       sound.starts.findLastIndex(({ at }) => at <= time + 1e-6),
     );
     const card = await cardOf(i);
-    const { colors, fonts, layout } = card;
-    context.drawImage(card.canvas, 0, 0);
+    const { colors, fonts, area } = card;
+    if (byWord) drawWords(card, i, time);
+    else context.drawImage(card.canvas, 0, 0);
     // How much of the Ayah shows: it comes in at its start, and goes just before the next one's.
     const since = i > 0 ? (time - (sound.starts[i]?.at ?? 0)) / FADE_S : 1;
     const left = ((sound.starts[i + 1]?.at ?? Number.POSITIVE_INFINITY) - time) / FADE_S;
     const shown = Math.min(1, since, left);
     if (shown < 1) {
-      const { x, y, width: w, height: h } = layout.text;
       context.globalAlpha = 1 - shown;
       context.fillStyle = colors.ground;
-      context.fillRect(x, y, w, h);
+      context.fillRect(area.x, area.y, area.width, area.height);
       context.globalAlpha = 1;
     }
     context.fillStyle = colors.quiet;
@@ -200,16 +266,7 @@ async function scene(request: VideoRequest, sound: AyahSound) {
   return { canvas, draw, width, height };
 }
 
-/** Lets the page breathe, and waits while an encoder has much to do. */
-const breathe = () =>
-  new Promise<void>((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
+/** Waits while an encoder has much to do. */
 async function until(ready: () => boolean) {
   while (!ready()) await new Promise((resolve) => setTimeout(resolve, 4));
 }
@@ -236,11 +293,13 @@ function sampleOf(chunk: EncodedVideoChunk | EncodedAudioChunk, duration: number
   return { data, timestamp: chunk.timestamp, duration, key: chunk.type === 'key' };
 }
 
-async function encoded(request: VideoRequest, sound: AyahSound): Promise<Blob> {
+/** How many pictures a recitation's video has: its length and the moment after it. */
+const framesOf = (sound: AyahSound) => Math.ceil((sound.duration + TAIL_S) * FPS);
+
+async function encoded(request: VideoRequest, sound: AyahSound, heardAs: Stereo): Promise<Blob> {
   const { support, signal, onProgress } = request;
   const { canvas, draw, width, height } = await scene(request, sound);
-  const total = sound.duration + TAIL_S;
-  const frames = Math.ceil(total * FPS);
+  const frames = framesOf(sound);
   let failure: unknown = null;
   const failed = (error: unknown) => {
     failure ??= error;
@@ -290,7 +349,7 @@ async function encoded(request: VideoRequest, sound: AyahSound): Promise<Blob> {
     for (let at = 0; at < length; at += SAMPLE_RATE) {
       const count = Math.min(SAMPLE_RATE, length - at);
       const data = new Float32Array(count * 2);
-      sound.channels.forEach((channel, n) => {
+      heardAs.forEach((channel, n) => {
         data.set(channel.subarray(at, at + count), n * count);
       });
       const piece = new AudioData({
@@ -340,15 +399,15 @@ async function encoded(request: VideoRequest, sound: AyahSound): Promise<Blob> {
   return new Blob([file], { type: 'video/mp4' });
 }
 
-async function recorded(request: VideoRequest, sound: AyahSound): Promise<Blob> {
+async function recorded(request: VideoRequest, sound: AyahSound, heardAs: Stereo): Promise<Blob> {
   const { support, signal, onProgress } = request;
   const { canvas, draw } = await scene(request, sound);
   await draw(0);
   const context = new AudioContext({ sampleRate: SAMPLE_RATE });
   try {
     await context.resume();
-    const buffer = context.createBuffer(2, sound.channels[0].length, SAMPLE_RATE);
-    sound.channels.forEach((channel, n) => {
+    const buffer = context.createBuffer(2, heardAs[0].length, SAMPLE_RATE);
+    heardAs.forEach((channel, n) => {
       buffer.copyToChannel(channel, n);
     });
     const source = context.createBufferSource();
@@ -374,7 +433,7 @@ async function recorded(request: VideoRequest, sound: AyahSound): Promise<Blob> 
     recorder.start(1000);
     const began = context.currentTime;
     source.start();
-    const total = sound.duration + TAIL_S;
+    const total = framesOf(sound) / FPS;
     try {
       for (let time = 0; time < total; time = context.currentTime - began) {
         signal.throwIfAborted();
@@ -399,14 +458,15 @@ async function recorded(request: VideoRequest, sound: AyahSound): Promise<Blob> 
  * whatever the network or the encoders do.
  */
 export async function makeVideo(request: VideoRequest): Promise<Blob> {
-  const { recitation, content, signal, onProgress, support } = request;
-  const first = content.ayahs[0]?.number ?? 1;
-  const last = content.ayahs.at(-1)?.number ?? first;
+  const { bed, signal, onProgress, support } = request;
   onProgress('sound', 0);
-  const sound = await ayahSound(recitation, content.surah, first, last, signal);
+  const sound = await request.getSound(signal);
+  signal.throwIfAborted();
+  const length = Math.round((framesOf(sound) / FPS) * SAMPLE_RATE);
+  const heardAs = await withBed(sound, bed, length);
   signal.throwIfAborted();
   onProgress('video', 0);
-  const video = await (support.way === 'encoder' ? encoded : recorded)(request, sound);
+  const video = await (support.way === 'encoder' ? encoded : recorded)(request, sound, heardAs);
   onProgress('video', 1);
   return video;
 }

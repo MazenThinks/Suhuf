@@ -87,6 +87,11 @@ describe('the text on a share card', () => {
       expect(contrast(colors.ink, colors.cartouche)).toBeGreaterThanOrEqual(7);
       expect(contrast(colors.quiet, colors.ground)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colors.sign, colors.cartouche)).toBeGreaterThanOrEqual(4.5);
+      // A video's words: recited, being recited, and still to come.
+      expect(contrast(colors.ink, colors.played)).toBeGreaterThanOrEqual(7);
+      expect(contrast(colors.ink, colors.now)).toBeGreaterThanOrEqual(7);
+      expect(contrast(colors.ahead, colors.ground)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colors.sign, colors.played)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

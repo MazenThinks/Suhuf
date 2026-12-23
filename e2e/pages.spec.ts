@@ -7,6 +7,10 @@ import { expect, test } from './test';
 /** E2E_BASE_URL points the tests at a running dev server instead of the static export. */
 const againstDevServer = Boolean(process.env.E2E_BASE_URL);
 
+const { translations } = JSON.parse(readFileSync('content/translations.json', 'utf8')) as {
+  translations: { translator: string }[];
+};
+
 /** A pause mark, the sajdah sign or the rub el hizb, written as a token of its own. */
 const SIGN_TOKEN = /^[ۖ-ۜ۞۩]+$/;
 
@@ -134,6 +138,15 @@ test.describe('About page', () => {
         await page.goto(`/${locale}/about/`);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
         await expect(page.locator('a[href="https://tanzil.net/"]')).toBeVisible();
+        // The one place that names every translator, and who prepared the Tafsir.
+        const main = page.getByRole('main');
+        const named = (await main.textContent()) ?? '';
+        expect(translations.filter(({ translator }) => !named.includes(translator))).toEqual([]);
+        await expect(main).toContainText(
+          locale === 'ar'
+            ? 'التفسير باللغة العربية، من إعداد مجمع الملك فهد'
+            : 'prepared by the King Fahd',
+        );
         await expectNoAxeViolations(page);
         expect(problems).toEqual([]);
       });

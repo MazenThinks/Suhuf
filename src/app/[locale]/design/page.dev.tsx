@@ -240,7 +240,12 @@ export default async function DesignPage({ params }: { params: Params }) {
           )}
           <AyahDisplayPreview surahs={previews} />
           <div className="mt-6 max-w-reading">
-            <QuranCredits translator={translator} />
+            <QuranCredits />
+            {translator && (
+              <p className="text-sm text-ink-muted">
+                <bdi lang="en">{translator}</bdi>
+              </p>
+            )}
           </div>
         </Section>
 
