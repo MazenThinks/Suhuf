@@ -7,6 +7,9 @@ export const TOP_ZONE = 64;
 /** How far the reader scrolls one way before the header goes or comes back (no flicker). */
 export const TRAVEL = 24;
 
+/** Phones, upright or sideways: where all that floats over the text steps aside (globals.css). */
+export const PHONE_QUERY = '(width < 40rem), (height < 30rem)';
+
 /** What steps aside together (globals.css: on phones, more than the header). */
 const ASIDE = ':is(body > header, [data-steps-aside])';
 
@@ -15,6 +18,12 @@ export function setHeaderHidden(hidden: boolean) {
   const root = document.documentElement;
   if (!hidden) delete root.dataset.headerHidden;
   else root.dataset.headerHidden = '';
+}
+
+/** On a phone, a page turned: the header and all that floats over it step aside. */
+export function leaveThePage() {
+  if (window.matchMedia(PHONE_QUERY).matches && !document.querySelector(`${ASIDE} :focus-visible`))
+    setHeaderHidden(true);
 }
 
 /** Where the page was last seen, and how far it has gone one way since it last turned. */
@@ -61,7 +70,10 @@ export function HeaderOnScroll() {
       const y = Math.max(0, window.scrollY);
       const delta = y - last;
       last = y;
-      if (y < TOP_ZONE || document.documentElement.dataset.focusLocked !== undefined) {
+      const locked = document.documentElement.dataset.focusLocked;
+      // Page by page, the header goes and comes with a turn and a tap, not with the scroll.
+      if (locked === 'slides') return;
+      if (y < TOP_ZONE || locked !== undefined) {
         travel = 0;
         return show(true);
       }

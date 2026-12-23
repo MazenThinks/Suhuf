@@ -406,6 +406,9 @@
  * strip the player docks in once it plays, kept whether or not it does. The page reaches nearly to
  * the screen's sides. In the other faces, which have no printed lines, and at a size the reader
  * chose, the text reflows as before.
+ *
+ * Page by page (mushaf-slides.tsx) each page says how many rows and titles it holds (--rows,
+ * --titles, --parts), so one a Surah begins on is whole too where the least size allows.
  */
 @property --mushaf-pitch {
   syntax: '<length>';
@@ -466,12 +469,18 @@
       min(
         1.625rem,
         var(--fit-width),
-        max(0.88 * var(--fit-width), 0.9375rem, (100svh - var(--page-around)) / 33)
+        max(
+          var(--fit-least, 0.88) *
+          var(--fit-width),
+          0.9375rem,
+          (100svh - var(--page-around)) /
+          (2.2 * var(--rows, 15))
+        )
       )
     );
 
     & .mushaf-measure {
-      --mushaf-pitch: clamp(2.2em, (100svh - var(--page-around)) / 15, 2.5em);
+      --mushaf-pitch: clamp(2.2em, (100svh - var(--page-around)) / var(--rows, 15), 2.5em);
     }
     & .mushaf-lines {
       padding-block: 0.125rem;
@@ -484,6 +493,33 @@
     & .mushaf-lines [data-band] > * {
       line-height: var(--mushaf-pitch);
     }
+  }
+}
+
+/*
+ * The reader's page stays where it is put (the owner's twenty-fifth pass, 2026-12-23): the browser
+ * never moves it to follow the text (scroll anchoring, off on <body> too: the window takes it from
+ * there, and with <html>'s alone it still did now and then); the reader keeps the place itself
+ * (mushaf-reader.tsx, putBack). Nothing is wider than the window, whatever stands in the text
+ * (overflow-x: clip on the workspace).
+ *
+ * Under a finger, the page goes up and down only, so a slanted one doesn't shift it sideways, and
+ * it stops at its ends without bouncing. Two fingers still zoom, and zoomed in, one moves the page
+ * any way (data-zoomed). Without the bounce, pulling down doesn't reload a reading page.
+ */
+:root:has([data-reader-view]) {
+  overflow-anchor: none;
+
+  & body {
+    overflow-anchor: none;
+  }
+}
+@media (pointer: coarse) {
+  :root:has([data-reader-view]) {
+    overscroll-behavior: none;
+  }
+  :root:not([data-zoomed]) [data-workspace]:has([data-reader-view]) {
+    touch-action: pan-y pinch-zoom;
   }
 }
 
@@ -1144,6 +1180,217 @@ html[data-quran-font='amiri'] {
   }
 }
 /*
+ * Mushaf flow page by page (components/quran/mushaf-slides.tsx; the owner's twenty-fifth pass,
+ * 2026-12-23), in One Ayah's locked frame: from where the view begins (--focus-top) to the window's
+ * bottom, above the player where it docks there; on a phone the whole screen (svh, so nothing
+ * changes size as the browser's bars go), the player's strip in the room the page leaves for it
+ * (--page-around, above). The row runs from right to left in both languages and stops at every
+ * page (scroll-snap); a swipe never carries on into the browser's own back and forward.
+ *
+ * Unless the reader chose a size, the text takes the size at which the page is seen whole, fifteen
+ * lines and all, at most the reading size (30px) and at least 15px, or, where two facing pages
+ * stand side by side, the one that fits both (lib/slides.ts counts each page's rows and titles). A
+ * page that is still taller than its place scrolls up and down there.
+ */
+[data-slides] {
+  --slides-height: max(
+    var(--focus-least),
+    100dvh -
+    var(--focus-top, 8.5rem) -
+    var(--player-height, 0px) -
+    0.75rem
+  );
+  height: var(--slides-height);
+}
+.mushaf-slides {
+  display: flex;
+  height: 100%;
+  direction: rtl;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y pinch-zoom;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  & > * {
+    display: flex;
+    flex: 0 0 100%;
+    flex-direction: column;
+    overflow: hidden;
+    contain: layout paint;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    container-type: inline-size;
+  }
+  & > [data-slide='tall'] {
+    overflow-y: auto;
+  }
+  & .mushaf-pages {
+    flex: none;
+    margin-block: auto;
+  }
+}
+html[dir='ltr'] .mushaf-slides > * {
+  direction: ltr;
+}
+/* The buttons at its sides: the next page's on the left, in both languages. */
+[data-slide-step] {
+  position: absolute;
+  top: calc(50% - 1.375rem);
+  z-index: 1;
+  &[data-slide-step='next'] {
+    left: 0;
+  }
+  &[data-slide-step='previous'] {
+    right: 0;
+  }
+}
+@media (width >= 56.25rem) {
+  [data-slides] {
+    --slides-width: min(50rem, 100vw - 11rem);
+    margin-inline: min(0px, (100% - var(--slides-width)) / 2);
+  }
+}
+/* Between the Surahs, kept open in their column, and the player. */
+@media (width >= 90rem) {
+  html:not([data-surahs-panel='closed']) [data-slides] {
+    --slides-width: min(50rem, 100vw - 49rem);
+  }
+}
+@media (width >= 37.5rem) and (height >= 30rem) {
+  .mushaf-slides .mushaf-pages {
+    /* In English a title has its name in English above it, where there is no room beside it. */
+    --title-room: 5.75rem;
+    [dir='ltr'] & {
+      --title-room: 7.75rem;
+    }
+    /* The height each of the page's rows may take (2.2em), less what stands around them: the
+       page's own line and its frame, its parts' own space, and its Surahs' titles. */
+    --slide-lines: calc(
+      (
+        var(--slides-height) -
+        3.75rem -
+        var(--parts, 1) *
+        0.5rem -
+        var(--titles, 0) *
+        var(--title-room)
+      ) /
+      (2.2 * var(--rows, 15))
+    );
+    --slide-text: var(
+      --quran-user-size,
+      clamp(0.9375rem, min(var(--slide-lines), (100cqi - 9.75rem) / 20.2), 1.875rem)
+    );
+  }
+  .mushaf-slides .mushaf-page {
+    --quran-size: var(--slide-text);
+    width: min(100% - 6.5rem, 20.2 * var(--slide-text) + 3rem);
+    margin-inline: auto;
+    padding-block: 0.25rem;
+
+    & .mushaf-lines {
+      padding-block: 0.25rem;
+    }
+    & [id^='surah-'] {
+      margin: 0.25rem 1rem;
+
+      & .surah-banner {
+        --banner-height: 2.75rem;
+        --banner-cap: 1.66;
+      }
+      & > div {
+        position: relative;
+        z-index: 1;
+        height: 1.75rem;
+        margin-block-start: 0.125rem;
+      }
+    }
+    & [id^='bismillah-'] {
+      padding-block: 0;
+    }
+  }
+  /* No line taller than the others for the stroke's own box or the Ayah's sign, as on a phone. */
+  :root:not([data-quran-font]) .mushaf-slides {
+    & .mushaf-measure {
+      --mushaf-pitch: 2.2em;
+    }
+    & .mushaf-lines {
+      line-height: var(--mushaf-pitch);
+
+      & :is([data-band], .ayah-end) {
+        line-height: 0;
+      }
+      & [data-band] > * {
+        line-height: var(--mushaf-pitch);
+      }
+    }
+  }
+}
+/* Two facing pages: the row as wide as they may be, and the buttons beside them. */
+@media (width >= 80rem) {
+  html[data-mushaf-spread]:not([data-ayah-display]) [data-slides] {
+    --slides-width: min(82rem, 100vw - 11rem);
+    margin-inline: calc((100% - var(--slides-width)) / 2);
+
+    & .mushaf-pages {
+      --spread-room: calc(var(--slides-width) - 7rem);
+      --spread-fit: clamp(
+        0.9375rem,
+        min(var(--slide-lines), (var(--spread-room) - var(--spread-gap)) / 40.4),
+        1.875rem
+      );
+      margin-block: auto;
+    }
+    & .mushaf-page {
+      --quran-size: var(--spread-text);
+      width: auto;
+      margin-inline: 0;
+    }
+  }
+}
+@media (width < 40rem), (height < 30rem) {
+  [data-slides] {
+    --slides-height: max(var(--focus-least), 100svh - var(--focus-top, 0px));
+    margin-inline: -1rem;
+  }
+  .mushaf-slides {
+    /* Clear of the player's strip, whether or not it is there. */
+    & > * {
+      padding: 0 1rem 3.5rem;
+    }
+    & .mushaf-pages {
+      margin-block: 0;
+    }
+  }
+  :root:not([data-quran-font]) .mushaf-slides .mushaf-page {
+    /* Whole before large: down to 15px. In English a title has its name in English above it. */
+    --fit-least: 0;
+    --title-room: 5.5rem;
+    --page-around: calc(6.5rem + var(--parts, 1) * 0.25rem + var(--titles, 0) * var(--title-room));
+  }
+  :root:not([data-quran-font])[dir='ltr'] .mushaf-slides .mushaf-page {
+    --title-room: 7.25rem;
+  }
+  /* The page begins at the window's top, under the header: so does what clips the frame. */
+  [data-focus-locked='slides'] body > div:has(> [data-workspace]) {
+    margin-top: calc(-1 * var(--header-height));
+    padding-top: var(--header-height);
+  }
+  /* They come and go with the header, over the page. */
+  [data-slide-step] {
+    margin-inline: 0.25rem;
+    transition: opacity 200ms var(--ease-enter);
+  }
+  :root[data-header-hidden] [data-slide-step]:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/*
  * An Ayah that doesn't fit even at the smallest sizes (the longest, with a long translation, or on
  * a phone) scrolls in its area with no scrollbar drawn: the area fades into the paper at an end
  * with more beyond it, over 2.5rem (two sticky veils, which take no room and leave the area's
@@ -1271,12 +1518,14 @@ html[data-quran-font='amiri'] {
 }
 
 /*
- * The reader's page is rendered in the Mushaf flow. If the reader saved another mode, the head
+ * The reader's page is rendered in the Mushaf flow. If the reader saved another mode, or the flow
+ * page by page, the head
  * script marks <html> before the first paint and this hides the flow until the saved mode replaces
  * it, so it never flashes. If scripts never run, it shows after three seconds.
  */
 html[data-ayah-display='lines'] [data-reader-view='flow'],
-html[data-ayah-display='focus'] [data-reader-view='flow'] {
+html[data-ayah-display='focus'] [data-reader-view='flow'],
+html[data-mushaf-slides]:not([data-ayah-display]) [data-reader-view='flow']:not([data-slides]) {
   visibility: hidden;
   animation: reader-view-reveal 0s 3s forwards;
 }

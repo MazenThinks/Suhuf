@@ -91,6 +91,8 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 **1. The reader** (`/ar/quran/`, then a Surah)
 - [ ] *Reading settings*: **Ayah per line**, **Mushaf flow**, **One Ayah**. No mark is cut, nothing scrolls sideways, nothing hides behind the player or the browser's bars.
 - [ ] **Mushaf flow, a whole page** (`/ar/quran/2/#page-5`, Ayahs 25 to 29): its fifteen lines stand whole on the screen, clear and large enough to read, with nothing over them. Scroll down: the bars go; tap the text: they come back; tap again: they go.
+- [ ] **Scroll on through twenty pages or so**, down and then up, slowly and with a flick: the text moves only with your finger. No jump, no slip to the side, no bounce at the ends. This was tested with an emulated phone; an iPhone decides.
+- [ ] **Page by page** (tap the text, then the last button of the small bar at the top): swipe right for the next page, left for the one before; one swipe turns one page, and a slanted swipe doesn't move the page up or down. The page stands whole. Tap: the buttons come and go. Pinch to zoom still works.
 - [ ] Play from there: the player is a strip at the bottom edge, under the last line and clear of the iPhone's home bar, and the page turns after Ayah 29.
 - [ ] One Ayah: next and previous; the frame stays in place while the Ayah changes. Try Al-Baqarah 282, the longest.
 - [ ] Turn the phone sideways, switch dark and light, Arabic and English.

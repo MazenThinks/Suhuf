@@ -212,6 +212,19 @@ UI scale (px): `12 · 14 · 16 · 18 · 22 · 28`. Body text is 16 in English an
 - **The settings** say "Fits the page to the screen" for the size until the reader moves the slider; then the text is theirs, and reflows.
 - **In proportion:** the Surah's banner is 44px tall, with its line of details close under it. Pages 1 and 2 keep their medallion, with their printed lines inside the circle.
 - Held sideways, the page keeps its printed lines across the width, and scrolls.
+- **Locked to the finger** *(the owner's twenty-fifth pass, 2026-12-23: the text still drifted a little as it was scrolled).* Nothing moves the page but the reader: pages join and leave without a correction (architecture §6, Place), and the browser's own scroll anchoring is off. On touch screens, while the Quran is open, a finger scrolls up and down only (`touch-action: pan-y pinch-zoom`; zoomed in, any way), the page doesn't bounce at its ends or pull to refresh (`overscroll-behavior: none`; reload with the browser's own button), and nothing can be wider than the window (`overflow-x: clip`).
+
+**Page by page** *(the owner's twenty-fifth pass, 2026-12-23; `quran/mushaf-slides.tsx`, `lib/slides.ts`, `.mushaf-slides` in `globals.css`)*
+
+- **The switch** is on the notch in Mushaf flow, before *Two facing pages* (the gallery icon, `aria-pressed`, saved on the device as `mushafSlides`, off by default). Off, the pages go on one after another, as before. It opens at the page that fills the window. On a phone, where the switch steps aside with the rest, a toast says how it works as it is switched on: swipe to turn, tap for the controls.
+- **A page stands still and is turned.** One page at a time, or two facing ones where *Two facing pages* is on. The next page is on the left and the one before on the right, in Arabic and in English, as in a printed Mushaf.
+  - *Finger:* the page follows it and stops at the next; one swipe turns one page, however fast. Let go early, it comes back.
+  - *Computer:* the round buttons at its sides (44px, `--paper-raised`, hairline), the Left and Right keys, or a sideways swipe on a trackpad: one swipe, one page. Shift and a wheel do the same.
+  - *Phone:* the same buttons come and go with the header, so nothing is over the page while it is read.
+  - Reduced motion: the page is there at once, nothing slides.
+- **Its size** is the largest at which all its lines fit the window's height, from 15px to 30px (on phones no wider than the screen; at 320px wide, 14 to 14.6px), each line 2.2em or more apart. A page where Surahs begin is set a little smaller, to leave their titles room. Measured at nine windows (390 × 664 to 1920 × 1080), on four pages of text alone and the 25 others sampled, where Surahs begin: the text pages stand whole at every one. Those where a Surah begins stand whole from 1440 × 900 and on a tablet, and scroll by 11 to 55px on smaller laptops (1280 × 720, 1366 × 768) and by at most 51px at 390 × 664; the last pages, with two or three Surahs each, by up to 218px, but not at 1920 × 1080. A page that doesn't fit (these; a phone held sideways; a size or face the reader chose, which reflows as ever) scrolls up and down in its own place, and the keyboard reaches it.
+- **The frame is locked** as One Ayah's is: the header, the notch and the buttons don't move; the credits (Tanzil's among them) and the footer rise over the page as one scrolls past its end, and a turn uncovers it.
+- **Following a recitation:** the page turns after its last Ayah. Turned by hand, it stays where the reader put it, and *Return to the current Ayah* brings it back. Under reduced motion it never turns by itself.
 
 ### Navigation
 
@@ -446,7 +459,7 @@ UI scale (px): `12 · 14 · 16 · 18 · 22 · 28`. Body text is 16 in English an
 
 - Durations: 150ms (hover, toggles), 200ms (highlight move), 250ms (sheets and panels).
 - Easing: `cubic-bezier(0.2, 0, 0, 1)` for entrances, `ease-in` for exits. No bounce or spring effects.
-- Auto-scroll to the current Ayah is smooth, but instant when `prefers-reduced-motion` is set; all non-essential transitions are removed under that setting. *The seventeenth pass (2026-12-22)* adds two: One Ayah's turn (170ms out, 340ms in after 90ms; §5, Ayah display modes) and the settings card's 180ms appearance (`--animate-pop-in`); neither runs under reduced motion (the turn's drift, dropped in the eighteenth pass, is back since the nineteenth). *Since the owner's sixteenth pass (2026-12-22)* it is a glide (`lib/glide.ts`: a critically damped spring, about a second, no overshoot; §5, Following), and under reduced motion the page doesn't follow by itself at all (spec §4.5).
+- Auto-scroll to the current Ayah is smooth, but instant when `prefers-reduced-motion` is set; all non-essential transitions are removed under that setting. *The seventeenth pass (2026-12-22)* adds two: One Ayah's turn (170ms out, 340ms in after 90ms; §5, Ayah display modes) and the settings card's 180ms appearance (`--animate-pop-in`); neither runs under reduced motion, nor does the slide of a page turned page by page (the browser's own smooth scrolling, §4; since the twenty-fifth pass) (the turn's drift, dropped in the eighteenth pass, is back since the nineteenth). *Since the owner's sixteenth pass (2026-12-22)* it is a glide (`lib/glide.ts`: a critically damped spring, about a second, no overshoot; §5, Following), and under reduced motion the page doesn't follow by itself at all (spec §4.5).
 
 ---
 

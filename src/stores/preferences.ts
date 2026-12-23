@@ -30,6 +30,7 @@ function pick(state: Preferences): Preferences {
     showTranslation,
     focusBlur,
     mushafSpread,
+    mushafSlides,
     hints,
   } = state;
   return {
@@ -44,6 +45,7 @@ function pick(state: Preferences): Preferences {
     showTranslation,
     focusBlur,
     mushafSpread,
+    mushafSlides,
     hints,
   };
 }

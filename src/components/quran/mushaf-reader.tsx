@@ -1,6 +1,13 @@
 'use client';
 
-import { ArrowDownToLine, BookOpen, Languages, ScanText, Settings2 } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  BookOpen,
+  GalleryHorizontal,
+  Languages,
+  ScanText,
+  Settings2,
+} from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -14,7 +21,13 @@ import {
   useState,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { headerForJump, movedForReader, setHeaderHidden } from '@/components/header-on-scroll';
+import {
+  headerForJump,
+  leaveThePage,
+  movedForReader,
+  PHONE_QUERY,
+  setHeaderHidden,
+} from '@/components/header-on-scroll';
 import { useLibraryStatus, useToggleBookmark } from '@/components/library/use-library';
 import { type AyahAction, QuranCredits } from '@/components/quran/ayah-block';
 import {
@@ -50,7 +63,8 @@ import {
   surahId,
 } from '@/lib/mushaf';
 import { addPages, getPage, loadPage, useMushafPages } from '@/lib/mushaf-store';
-import { DEFAULT_TRANSLATION } from '@/lib/preferences';
+import { DEFAULT_TRANSLATION, type Preferences } from '@/lib/preferences';
+import { slideOf } from '@/lib/slides';
 import { surahs } from '@/lib/surah-list';
 import { useLibrary } from '@/stores/library';
 import { currentItem, loadEngine, playerStore, usePlayer, withEngine } from '@/stores/player';
@@ -72,6 +86,8 @@ import type { SurahTexts, TranslationReport } from './translation-source';
 const TafsirDialog = dynamic(() => import('./tafsir-dialog'), { ssr: false });
 // Loaded after the page: the menu for the text selected (highlight, play, share).
 const AyahMenu = dynamic(() => import('./ayah-menu'), { ssr: false });
+// Loaded for a reader who turns the Mushaf page by page.
+const MushafSlides = dynamic(() => import('./mushaf-slides'), { ssr: false });
 // Loaded the first time some Ayahs are shared.
 const ShareDialog = dynamic(() => import('./share-dialog'), { ssr: false });
 // Loaded only for a reader who shows a translation (it brings TanStack Query).
@@ -87,7 +103,7 @@ const NARROWEST = '@max-[19.5rem]:size-8';
 const ELSEWHERE =
   '[data-panel], dialog, input, textarea, select, [contenteditable], [role="listbox"]';
 
-/** One Ayah's locked frame whole again: the page at its top, the credits no longer over it. */
+/** The locked frame (One Ayah, page by page) whole again: the page at its top, the credits no longer over it. */
 function uncoverFrame() {
   if (document.documentElement.dataset.focusLocked !== undefined && window.scrollY > 0)
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -172,6 +188,23 @@ function readingPlace(view: HTMLElement | null, below: number): Place | null {
   }
   return null;
 }
+
+/** The page that fills most of the reading area. */
+function fullestPage(view: HTMLElement | null, below: number) {
+  let page: number | null = null;
+  let most = 0;
+  for (const element of view?.querySelectorAll<HTMLElement>('[data-page]') ?? []) {
+    const { top, bottom } = element.getBoundingClientRect();
+    const seen = Math.min(bottom, window.innerHeight) - Math.max(top, below);
+    if (seen <= most) continue;
+    most = seen;
+    page = Number(element.dataset.page);
+  }
+  return page;
+}
+
+/** Where an element is on the page, however the page is scrolled. */
+const docTop = (element: Element) => element.getBoundingClientRect().top + window.scrollY;
 
 const nameOf = (surah: number, locale: Locale) => {
   const meta = surahs[surah - 1];
@@ -260,7 +293,7 @@ export function MushafReader({
   const id = useId();
   const routeSurah = 'surah' in start ? start.surah : null;
 
-  const { hydrated, mode, saved, showTranslation, focusBlur, spreadChosen, update } =
+  const { hydrated, mode, saved, showTranslation, focusBlur, spreadChosen, slidesChosen, update } =
     usePreferences(
       useShallow((s) => ({
         hydrated: s.hydrated,
@@ -269,9 +302,14 @@ export function MushafReader({
         showTranslation: s.showTranslation,
         focusBlur: s.focusBlur,
         spreadChosen: s.mushafSpread,
+        slidesChosen: s.mushafSlides,
         update: s.update,
       })),
     );
+  // Mushaf flow page by page (the owner's twenty-fifth pass; mushaf-slides.tsx): as One Ayah does,
+  // it shows the reader's `position` in a frame that fills the window, and scrolls no page.
+  const sliding = hydrated && mode === 'flow' && slidesChosen;
+  const framed = mode === 'focus' || sliding;
 
   // Pages: those the route rendered, then the chunks loaded as the reader goes.
   const given = useMemo(() => new Map(initial.map((page) => [page.page, page])), [initial]);
@@ -343,7 +381,9 @@ export function MushafReader({
   // font) would move what is being read. The reader remembers the first Ayah or Surah title on
   // screen and where it was, and puts it back after any change, before the browser paints. The
   // browser's own scroll anchoring is off: it would move the page a second time, and Safari has none.
+  // Its place on the page, not in the window: the reader's finger moves the page in between.
   const anchor = useRef<{ id: string; top: number } | null>(null);
+  const roomRef = useRef<HTMLDivElement>(null);
   // While a jump holds its target in place (below), the target wins.
   const holding = useRef<(() => void) | null>(null);
   // The page's own slide to the Ayah being recited (lib/glide; the owner's sixteenth pass).
@@ -355,6 +395,7 @@ export function MushafReader({
   const keepPlace = useCallback(() => {
     const top = below();
     anchor.current = null;
+    if (!roomRef.current) return;
     for (const page of viewRef.current?.querySelectorAll<HTMLElement>('[data-page]') ?? []) {
       const rect = page.getBoundingClientRect();
       if (rect.bottom <= top) continue;
@@ -362,35 +403,56 @@ export function MushafReader({
       for (const element of page.querySelectorAll<HTMLElement>('[id^="ayah-"],[id^="surah-"]')) {
         const box = element.getBoundingClientRect();
         if (box.bottom > top) {
-          anchor.current = { id: element.id, top: box.top };
+          anchor.current = { id: element.id, top: docTop(element) };
           return;
         }
       }
-      anchor.current = { id: page.id, top: rect.top };
+      anchor.current = { id: page.id, top: docTop(page) };
       return;
     }
   }, [below]);
-  const putBack = useCallback(() => {
-    if (holding.current) return holding.current();
-    const kept = anchor.current;
-    const element = kept && document.getElementById(kept.id);
-    if (!kept || !element) return;
-    const delta = element.getBoundingClientRect().top - kept.top;
-    if (Math.abs(delta) < 1) return;
-    window.scrollBy({ top: delta, behavior: 'instant' });
-    movedForReader();
-    // Our own correction, not the reader going up, and a slide under way carries on from here.
-    lastY.current = window.scrollY;
-    glide.rebase();
-  }, [glide]);
+  // Room above the first page shown, for pages before it that aren't: what joins, leaves or
+  // changes size above the reader is taken from it or given to it, so that nothing moves and the
+  // page isn't scrolled under a finger (the owner's twenty-fifth pass; before, every page past the
+  // sixteenth did). Pages dropped above leave theirs; one that joins with none left makes room for
+  // the next ones too, the one time the page is moved.
+  const putBack = useCallback(
+    (paged = false) => {
+      const kept = anchor.current;
+      const element = kept && document.getElementById(kept.id);
+      const room = roomRef.current;
+      let delta = kept && element ? docTop(element) - kept.top : 0;
+      if (room) {
+        const [low, high] = rangeRef.current;
+        const had = Number.parseFloat(room.style.height) || 0;
+        let left = paged || had > 0 ? had - delta : 0;
+        // Pages begun anew elsewhere stand where the reader is in it (`grow`), or a jump comes.
+        if (!element) left = had && window.scrollY - docTop(room);
+        else if (left < 0 && paged)
+          left =
+            (Math.min(low - 1, WINDOW) * ((viewRef.current?.offsetHeight ?? 0) - had)) /
+            (high - low + 1);
+        // Nothing is before the first page.
+        if (low === 1 || left < 0) left = 0;
+        if (left !== had) room.style.height = `${left}px`;
+        delta += left - had;
+      }
+      if (holding.current) return holding.current();
+      if (!element || Math.abs(delta) < 1) return;
+      window.scrollBy({ top: delta, behavior: 'instant' });
+      movedForReader();
+      // Our own correction, not the reader going up, and a slide under way carries on from here.
+      lastY.current = window.scrollY;
+      glide.rebase();
+    },
+    [glide],
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs after each change of the window.
   useLayoutEffect(() => {
-    putBack();
+    putBack(true);
     keepPlace();
   }, [range]);
   useEffect(() => {
-    const html = document.documentElement;
-    html.style.overflowAnchor = 'none';
     const view = viewRef.current;
     const above = aboveRef.current;
     // The sizes the place was last kept at.
@@ -423,9 +485,16 @@ export function MushafReader({
       observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll);
-      html.style.overflowAnchor = '';
     };
   }, [keepPlace, putBack]);
+  // Zoomed in with two fingers, one may move the page sideways again (globals.css).
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const zoom = () =>
+      document.documentElement.toggleAttribute('data-zoomed', (viewport?.scale ?? 1) > 1.01);
+    viewport?.addEventListener('resize', zoom);
+    return () => viewport?.removeEventListener('resize', zoom);
+  }, []);
 
   /** Moves to a target: in the window, or with its page loaded (and the window around it). */
   const goTo = useCallback(
@@ -509,14 +578,24 @@ export function MushafReader({
   // however the page is scrolled, and the credits and the footer rise over them (globals.css,
   // data-focus-locked). Not in a window too short to hold the view whole: there the page scrolls
   // to it.
+  //
+  // Page by page has the same frame (the twenty-fifth pass). On a phone the page takes the whole
+  // screen, under the header and the notch, which step aside for it; a note above keeps its place.
   useLayoutEffect(() => {
     const view = viewRef.current;
     const above = aboveRef.current;
-    if (mode !== 'focus' || !view || !above) return;
+    if (!framed || !view || !above) return;
     const html = document.documentElement;
+    const phone = window.matchMedia(PHONE_QUERY);
     const measure = () => {
       // Each one's own place on the page: measured unpinned.
       delete html.dataset.focusLocked;
+      view.style.marginTop = '';
+      if (sliding && phone.matches && !above.childElementCount) {
+        const { top } = view.getBoundingClientRect();
+        const margin = Number.parseFloat(getComputedStyle(view).marginTop);
+        view.style.marginTop = `${margin - top - window.scrollY}px`;
+      }
       const [note, top] = [above, view].map(
         (element) => element.getBoundingClientRect().top + window.scrollY,
       ) as [number, number];
@@ -528,7 +607,7 @@ export function MushafReader({
       const least =
         Number.parseFloat(root.getPropertyValue('--focus-least')) *
         Number.parseFloat(root.fontSize);
-      if (view.offsetHeight > least) html.dataset.focusLocked = '';
+      if (view.offsetHeight > least) html.dataset.focusLocked = sliding ? 'slides' : '';
     };
     // Something in the frame used while the credits cover part of it: the page goes back to its
     // top, and the frame is whole again.
@@ -541,6 +620,7 @@ export function MushafReader({
     window.addEventListener('resize', measure);
     document.addEventListener('focusin', uncover);
     measure();
+    if (sliding) leaveThePage();
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
@@ -549,16 +629,18 @@ export function MushafReader({
       delete html.dataset.focusLocked;
       above.style.top = '';
       view.style.top = '';
+      view.style.marginTop = '';
+      if (sliding) setHeaderHidden(false);
     };
-  }, [mode]);
+  }, [framed, sliding]);
 
-  // Opened in One Ayah, the page goes to its top, where the view fills the window.
+  // Opened in One Ayah, or page by page, the page goes to its top, where the view fills the window.
   const placedFocus = useRef(false);
   useEffect(() => {
-    if (!hydrated || mode !== 'focus' || placedFocus.current) return;
+    if (!hydrated || !framed || placedFocus.current) return;
     placedFocus.current = true;
     if (!jump) window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [hydrated, mode, jump]);
+  }, [hydrated, framed, jump]);
 
   useEffect(() => {
     if (!hydrated || !jump) return;
@@ -566,8 +648,8 @@ export function MushafReader({
     // A jump is the reader's own move: a slide toward the recited Ayah gives way.
     glide.stop();
     const bring = (smooth: boolean, held = false) => {
-      // One Ayah shows the target in its view, with the page at its top (above).
-      if (mode === 'focus') return window.scrollTo({ top: 0, behavior: 'instant' });
+      // One Ayah and page by page show the target in their view, with the page at its top (above).
+      if (framed) return window.scrollTo({ top: 0, behavior: 'instant' });
       const place = document.getElementById(jump.id);
       if (!place) return;
       // On a phone, a page's first Ayah with its page's own line, the page whole.
@@ -613,7 +695,7 @@ export function MushafReader({
     const timer = window.setTimeout(done, 10_000);
     for (const type of interactions) window.addEventListener(type, done, { passive: true });
     return stop;
-  }, [hydrated, jump, mode, keepPlace, glide]);
+  }, [hydrated, jump, framed, keepPlace, glide]);
 
   // Pages above the first one are added only once the reader goes up (scrolls up, or tries to):
   // added at once, they would scroll the site's header away, move the toolbar under a first click
@@ -679,17 +761,31 @@ export function MushafReader({
     if (!hydrated || mode === 'focus' || edgeError !== null) return;
     const grow = (step: -1 | 1) => {
       const [low, high] = rangeRef.current;
-      const next = step === 1 ? high + 1 : low - 1;
+      let next = step === 1 ? high + 1 : low - 1;
+      const top = topRef.current;
+      const room = roomRef.current;
+      if (step === -1 && top && room && viewRef.current) {
+        // Far up in the room of the pages before (Home, the scrollbar): the page that would be
+        // there, not each one between.
+        const height = (viewRef.current.offsetHeight - room.offsetHeight) / (high - low + 1);
+        const there = low - Math.ceil(top.getBoundingClientRect().top / height);
+        if (low - there > NEAR) next = Math.max(1, there);
+      }
       if (next < 1 || next > MUSHAF_PAGES) return;
       if (!pageData(next)) {
-        loadPage(next).catch(() => setEdgeError(step));
+        loadPage(next).catch(() => {
+          // Said where the pages end, so with no empty room above it (the place is kept).
+          if (step === -1 && room) room.style.height = '';
+          setEdgeError(step);
+        });
         return;
       }
       if (step === 1) {
         const newLow = next - low + 1 > WINDOW ? next - WINDOW + 1 : low;
         if (newLow > low) keepPlace();
         setRange([newLow, next]);
-      } else {
+      } else if (next < low - 1) setRange([next, next]);
+      else {
         keepPlace();
         setRange([next, high - next + 1 > WINDOW ? next + WINDOW - 1 : high]);
       }
@@ -697,18 +793,24 @@ export function MushafReader({
       const ahead = next + step * 6;
       if (ahead >= 1 && ahead <= MUSHAF_PAGES) loadPage(ahead).catch(() => {});
     };
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const above = entry.target === topRef.current;
-          if (entry.isIntersecting && (upward || !above)) grow(above ? -1 : 1);
-        }
-      },
-      { rootMargin: AHEAD },
-    );
-    if (topRef.current) observer.observe(topRef.current);
-    if (bottomRef.current) observer.observe(bottomRef.current);
-    return () => observer.disconnect();
+    const watch = (end: Element | null, step: -1 | 1, rootMargin: string) => {
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry?.isIntersecting && (upward || step === 1)) grow(step);
+        },
+        { rootMargin },
+      );
+      if (end) observer.observe(end);
+      return observer;
+    };
+    // The top end also from anywhere in the room above it.
+    const ends = [
+      watch(topRef.current, -1, `${AHEAD} 9999999px`),
+      watch(bottomRef.current, 1, AHEAD),
+    ];
+    return () => {
+      for (const end of ends) end.disconnect();
+    };
   }, [hydrated, mode, range, pagesVersion, edgeError, upward]);
 
   // The reader's place as the reading settings opened (they hold the display mode since the
@@ -716,15 +818,20 @@ export function MushafReader({
   // reader was at, and what is under it can change (a page joining above as the page settles), so a
   // mode picked there goes to the place the reader left, unless they scroll the text meanwhile.
   const settingsPlace = useRef<Place | null>(null);
-  const changeMode = (next: AyahDisplayMode) => {
-    const place =
-      mode === 'focus'
-        ? focusPlace
-        : (settingsPlace.current ?? readingPlace(viewRef.current, below()));
+  const changeMode = (next: Partial<Pick<Preferences, 'ayahDisplay' | 'mushafSlides'>>) => {
+    let place = framed
+      ? focusPlace
+      : // On its way to a place asked for a moment ago: there.
+        (settingsPlace.current ??
+        (holding.current ? position : readingPlace(viewRef.current, below())));
     if (settingsPlace.current) settingsPlace.current = place;
+    // Page by page, the page that fills the window, though the one before still ends above it.
+    const page = next.mushafSlides && !holding.current && fullestPage(viewRef.current, below());
+    if (page && place && pageOf(...place) !== page)
+      place = unitBounds('page', page)?.start ?? place;
     if (place) {
       setPosition(place);
-      update({ ayahDisplay: next });
+      update(next);
       // At a Surah's first Ayah, its title with it: the floating notch would cover a title cut
       // off at the top (the owner's seventeenth pass).
       goTo(
@@ -732,7 +839,17 @@ export function MushafReader({
           ? { kind: 'surah', surah: place[0] }
           : { kind: 'ayah', surah: place[0], ayah: place[1] },
       );
-    } else update({ ayahDisplay: next });
+    } else update(next);
+  };
+  const turnTo = (page: number) => {
+    const to = unitBounds('page', page)?.start;
+    if (!to) return;
+    // A turn of the reader's own: the pages stop following the recitation.
+    if (reciting) setFollowing(false);
+    setPosition(to);
+    uncoverFrame();
+    leaveThePage();
+    window.history.replaceState(null, '', `#${pageId(page)}`);
   };
 
   // Spec §4.5: the page follows the recitation until the reader scrolls away by hand; then a
@@ -768,6 +885,8 @@ export function MushafReader({
       target instanceof Element &&
       Boolean(target.closest('input, select, textarea, button, a, dialog, [contenteditable]'));
     const away = (event: Event) => {
+      // Page by page, a turn is (turnTo), and scrolling a page taller than the window.
+      if (sliding && !(event.target as Element).closest?.('[data-slide="tall"]')) return;
       if (!ownInput(event.target)) setFollowing(false);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -781,7 +900,7 @@ export function MushafReader({
       window.removeEventListener('touchmove', away);
       window.removeEventListener('keydown', onKey);
     };
-  }, [reciting]);
+  }, [reciting, sliding]);
 
   const currentId =
     current === null
@@ -823,6 +942,8 @@ export function MushafReader({
       return setFollowing(false);
     }
     if (!following || reduceMotion) return;
+    // Page by page, its page is turned to.
+    if (sliding) return setPosition([current.surah, Math.max(1, current.ayah)]);
     const element = document.getElementById(currentId);
     if (element) centerOn(element);
     else
@@ -830,7 +951,7 @@ export function MushafReader({
         { kind: 'ayah', surah: current.surah, ayah: Math.max(1, current.ayah) },
         { smooth: true, block: 'center' },
       );
-  }, [hydrated, mode, current, currentId, following, reduceMotion, goTo, centerOn, glide]);
+  }, [hydrated, mode, sliding, current, currentId, following, reduceMotion, goTo, centerOn, glide]);
 
   const [currentInView, setCurrentInView] = useState(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new mode or window renders new elements.
@@ -916,12 +1037,23 @@ export function MushafReader({
   // The way back: in One Ayah once stepped away; elsewhere as soon as the reader has scrolled by
   // hand (the page then stops sliding), or, with reduced motion (it never slides), once the Ayah is
   // off screen.
+  const shownSlide = slideOf(pageOf(...position), spread);
   const showReturn =
     reciting &&
     currentId !== null &&
-    (mode === 'focus' ? detached : reduceMotion ? !currentInView : !following);
+    (mode === 'focus'
+      ? detached
+      : !reduceMotion
+        ? !following
+        : sliding && current
+          ? slideOf(pageOf(current.surah, Math.max(1, current.ayah)), spread) !== shownSlide
+          : !currentInView);
   const returnToCurrent = () => {
     if (mode === 'focus') return setDetached(false);
+    if (sliding && current) {
+      setPosition([current.surah, Math.max(1, current.ayah)]);
+      return setFollowing(true);
+    }
     const element = currentId ? document.getElementById(currentId) : null;
     if (element) {
       // Centered exactly (no dead zone): the reader asked for it.
@@ -952,7 +1084,7 @@ export function MushafReader({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new window of pages is measured again.
   useEffect(() => {
     if (!hydrated) return;
-    if (mode === 'focus') return setPlace(focusPlace[0], focusPlace[1]);
+    if (framed) return setPlace(focusPlace[0], focusPlace[1]);
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -968,7 +1100,7 @@ export function MushafReader({
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll);
     };
-  }, [hydrated, mode, focusPlace[0], focusPlace[1], range]);
+  }, [hydrated, mode, framed, focusPlace[0], focusPlace[1], range]);
   useEffect(() => () => setPlace(null), []);
 
   // Moves the one-Ayah mode by hand, and the URL with it, so a reload or a shared link opens there.
@@ -1137,10 +1269,10 @@ export function MushafReader({
   // The mode already shown, clicked, only closes them.
   const pickMode = (next: AyahDisplayMode, by: ChosenBy) => {
     if (by === 'pointer') setSettingsOpen(false);
-    if (next !== mode) changeMode(next);
+    if (next !== mode) changeMode({ ayahDisplay: next });
   };
   const toggleSettings = () => {
-    if (!settingsOpen && mode !== 'focus') {
+    if (!settingsOpen && !framed) {
       settingsPlace.current = readingPlace(viewRef.current, below());
     }
     setSettingsOpen((open) => !open);
@@ -1216,6 +1348,26 @@ export function MushafReader({
       if (!firstPageOf.has(segment.surah)) firstPageOf.set(segment.surah, page.page);
     }
   }
+  const pageView = (page: MushafPage) => (
+    <MushafPageView
+      key={page.page}
+      page={page}
+      mode={mode === 'lines' ? 'lines' : 'flow'}
+      current={current}
+      handlers={{
+        actionsFor,
+        onAction,
+        bookmarked,
+        markOf,
+        translationOf,
+        surahHead,
+        segmentNote,
+      }}
+    />
+  );
+  // The place a page taller than the window is shown from: the Ayah recited, or the reader's.
+  const followingNow = following && reciting && !reduceMotion && currentId !== null;
+  const shownId = position[1] === 1 ? surahId(position[0]) : ayahId(...position);
   const translatorShown = translating && translations.size > 0 ? edition?.translator : undefined;
 
   return (
@@ -1267,24 +1419,43 @@ export function MushafReader({
             )}
             icon={<Settings2 aria-hidden="true" strokeWidth={1.5} className="size-5" />}
           />
-          {/* Mushaf flow: two facing pages, from 1280px (narrower, there is no room for them, so
-              no switch; the owner's fifteenth pass). Ayah per line: the translation and the focus
+          {/* Mushaf flow: page by page, turned one at a time (the twenty-fifth pass), and two
+              facing pages, from 1280px (narrower, there is no room for them, so no switch; the
+              owner's fifteenth pass). Ayah per line: the translation and the focus
               on the current Ayah (the thirteenth pass). One Ayah: the translation. Before the
               saved mode is known the page shows Mushaf flow's, unless the first paint already
               marked another mode. */}
           {mode === 'flow' ? (
-            <IconButton
-              size="sm"
-              label={t('spread')}
-              aria-pressed={hydrated && spreadChosen}
-              onClick={() => update({ mushafSpread: !spreadChosen })}
-              className={cx(
-                'rounded-full aria-pressed:bg-paper-sunken aria-pressed:text-accent',
-                NARROWEST,
-                'max-[80rem]:hidden [html[data-ayah-display]_&]:hidden',
-              )}
-              icon={<BookOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />}
-            />
+            <>
+              <IconButton
+                size="sm"
+                label={t('slides')}
+                aria-pressed={sliding}
+                onClick={() => {
+                  changeMode({ mushafSlides: !slidesChosen });
+                  // There the switch itself steps aside with the rest.
+                  if (!slidesChosen && window.matchMedia(PHONE_QUERY).matches) say(t('slidesHint'));
+                }}
+                className={cx(
+                  'rounded-full aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                  NARROWEST,
+                  '[html[data-ayah-display]_&]:hidden',
+                )}
+                icon={<GalleryHorizontal aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+              />
+              <IconButton
+                size="sm"
+                label={t('spread')}
+                aria-pressed={hydrated && spreadChosen}
+                onClick={() => update({ mushafSpread: !spreadChosen })}
+                className={cx(
+                  'rounded-full aria-pressed:bg-paper-sunken aria-pressed:text-accent',
+                  NARROWEST,
+                  'max-[80rem]:hidden [html[data-ayah-display]_&]:hidden',
+                )}
+                icon={<BookOpen aria-hidden="true" strokeWidth={1.5} className="size-5" />}
+              />
+            </>
           ) : (
             <IconButton
               size="sm"
@@ -1389,6 +1560,7 @@ export function MushafReader({
       <div
         ref={viewRef}
         data-reader-view={mode}
+        data-slides={sliding ? '' : undefined}
         data-focus-frame
         className={mode === 'focus' ? 'mt-[23px] md:mt-[19px]' : 'mt-4'}
       >
@@ -1423,31 +1595,24 @@ export function MushafReader({
             bookmarked={bookmarked(...focusPlace)}
             mark={markOf(...focusPlace)}
           />
+        ) : sliding ? (
+          <MushafSlides
+            page={pageOf(...position)}
+            spread={spread}
+            pageData={pageData}
+            renderPage={pageView}
+            show={followingNow ? currentId : shownId}
+            following={followingNow}
+            onTurn={turnTo}
+          />
         ) : (
           <div>
+            <div ref={roomRef} />
             <div ref={topRef} aria-hidden="true" />
             {edgeError === -1 && <EdgeError onRetry={() => setEdgeError(null)} />}
             {/* In Mushaf flow, from 1280px, two facing pages side by side where the reader chose
                 the spread (globals.css). */}
-            <div className="mushaf-pages">
-              {pagesShown.map((page) => (
-                <MushafPageView
-                  key={page.page}
-                  page={page}
-                  mode={mode}
-                  current={current}
-                  handlers={{
-                    actionsFor,
-                    onAction,
-                    bookmarked,
-                    markOf,
-                    translationOf,
-                    surahHead,
-                    segmentNote,
-                  }}
-                />
-              ))}
-            </div>
+            <div className="mushaf-pages">{pagesShown.map(pageView)}</div>
             {edgeError === 1 && <EdgeError onRetry={() => setEdgeError(null)} />}
             <div ref={bottomRef} aria-hidden="true" />
           </div>
@@ -1479,7 +1644,7 @@ export function MushafReader({
           request={menuRequest}
           onClosed={forgetMenuRequest}
           onShare={setSharing}
-          scope={mode === 'focus' ? `focus ${focusPlace.join(':')}` : mode}
+          scope={mode === 'focus' ? `focus ${focusPlace}` : sliding ? `slide ${shownSlide}` : mode}
         />
       )}
       {sharing && <ShareDialog span={sharing} onClose={() => setSharing(null)} />}

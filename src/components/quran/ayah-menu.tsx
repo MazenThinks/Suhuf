@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { setHeaderHidden } from '@/components/header-on-scroll';
+import { PHONE_QUERY, setHeaderHidden } from '@/components/header-on-scroll';
 import { useLibraryProblem, useLibraryStatus } from '@/components/library/use-library';
 import { IconButton } from '@/components/ui/button';
 import { say } from '@/components/ui/toast';
@@ -45,7 +45,6 @@ const GAP = 10;
 const HANDLE_GAP = 30;
 const EDGE = 8;
 /** Where the reader's controls step aside with the header (globals.css, [data-steps-aside]). */
-const PHONE_QUERY = '(width < 40rem), (height < 30rem)';
 
 const icon = 'size-5';
 

@@ -281,7 +281,7 @@ test.describe('wide screens', () => {
   }) => {
     await savePreferences(context, { translation: null });
     const own: Record<DisplayMode, string[]> = {
-      flow: ['Two facing pages'],
+      flow: ['Page by page', 'Two facing pages'],
       lines: ['Show the translation', 'Focus on the current Ayah'],
       focus: ['Show the translation'],
     };
@@ -301,7 +301,8 @@ test.describe('wide screens', () => {
               .filter((b) => b.checkVisibility())
               .map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim()),
           );
-        const switches = mode === 'flow' && width < 1280 ? [] : own[mode];
+        // Two pages side by side need the width.
+        const switches = own[mode].filter((name) => width >= 1280 || name !== 'Two facing pages');
         expect(names, `${mode} at ${width}px`).toEqual([
           ...(width < 900 ? ['Surahs'] : []),
           'Reading settings',

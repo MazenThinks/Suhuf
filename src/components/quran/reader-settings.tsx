@@ -51,12 +51,16 @@ export function ReaderSettings({
   );
   // The translation shown now: the saved one if still offered, else the default (null: none).
   const edition = resolveTranslation(saved);
-  // A phone's Mushaf page, set to fit the screen (globals.css): smaller than the slider goes.
+  // A Mushaf page set to fit the screen (globals.css), on a phone or page by page: smaller than the
+  // slider goes.
   const fitted =
     quranSize === null &&
     quranFont === 'madina' &&
-    window.matchMedia('(width < 37.5rem)').matches &&
-    document.querySelector('[data-reader-view="flow"]') !== null;
+    document.querySelector(
+      window.matchMedia('(width < 37.5rem)').matches
+        ? '[data-reader-view="flow"]'
+        : '[data-slides]',
+    ) !== null;
   const [target, setTarget] = useState('');
   const [invalid, setInvalid] = useState(false);
 

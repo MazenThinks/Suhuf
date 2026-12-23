@@ -97,7 +97,11 @@ export function QuranWorkspace({ children }: { children: ReactNode }) {
     // open or close; the panel, kept open, stands in the first.
     <div
       data-workspace
-      className={cx('w-full', mushaf && 'xl:grid xl:grid-cols-[23rem_minmax(0,1fr)_23rem]')}
+      // Nothing is wider than the window (globals.css, the reader's page stays where it is put).
+      className={cx(
+        'w-full overflow-x-clip',
+        mushaf && 'xl:grid xl:grid-cols-[23rem_minmax(0,1fr)_23rem]',
+      )}
     >
       {surah !== null && (
         <SurahsDock surah={surah} title={t('surahsTitle')} hideLabel={t('hideSurahs')} />

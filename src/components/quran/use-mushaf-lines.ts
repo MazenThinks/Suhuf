@@ -14,7 +14,8 @@ import {
  * that draws two rare marks, U+06EA and U+06EB, loads only when one is on the page) and when the
  * reader chooses another face. Only paragraphs on or near the screen (within a screen's height) are
  * filled, all together before the next paint; the others as they come near. Filling never moves a
- * word to another line, so a paragraph filled late changes nothing around it.
+ * word to another line, so a paragraph filled late changes nothing around it. Page by page
+ * (mushaf-slides.tsx), the few pages drawn are all filled: those beside the one shown are off screen.
  *
  * A paragraph set in the printed Mushaf's lines (globals.css sets --mushaf-printed on it) is filled
  * with every other printed paragraph of its page, since the page's text is scaled as one
@@ -45,7 +46,9 @@ function printedPageOf(paragraph: HTMLElement) {
 
 function fill() {
   frame = 0;
-  const ready = [...due].filter((paragraph) => near.has(paragraph));
+  const ready = [...due].filter(
+    (paragraph) => near.has(paragraph) || paragraph.closest('.mushaf-slides'),
+  );
   const flowing: HTMLElement[] = [];
   const pages = new Map<HTMLElement, readonly HTMLElement[]>();
   for (const paragraph of ready) {

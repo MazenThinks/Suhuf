@@ -65,6 +65,7 @@ describe('sanitizePreferences', () => {
       showTranslation: false,
       focusBlur: true,
       mushafSpread: true,
+      mushafSlides: true,
       hints: ['mushaf'],
     };
     expect(sanitizePreferences(valid)).toEqual(valid);
@@ -83,6 +84,8 @@ describe('sanitizePreferences', () => {
     expect(sanitizePreferences({ focusBlur: 'yes' }).focusBlur).toBe(false);
     expect(sanitizePreferences({ mushafSpread: 1 }).mushafSpread).toBe(false);
     expect(DEFAULT_PREFERENCES.mushafSpread).toBe(false);
+    expect(sanitizePreferences({ mushafSlides: 'yes' }).mushafSlides).toBe(false);
+    expect(DEFAULT_PREFERENCES.mushafSlides).toBe(false);
     expect(DEFAULT_PREFERENCES.ayahDisplay).toBe('flow');
   });
 
@@ -149,6 +152,8 @@ describe('the first-paint script', () => {
     { surahsPanel: false, ayahDisplay: 'focus' },
     { mushafSpread: true },
     { mushafSpread: true, ayahDisplay: 'lines', surahsPanel: false },
+    { mushafSlides: true },
+    { mushafSlides: true, mushafSpread: true, quranSize: 32 },
   ])('marks <html> exactly as the app does after hydration: %o', (change) => {
     const preferences = { ...DEFAULT_PREFERENCES, ...change };
     const stored = JSON.stringify({ state: preferences, version: PREFERENCES_VERSION });

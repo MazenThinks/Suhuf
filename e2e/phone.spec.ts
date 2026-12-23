@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
+import { finger } from './finger';
 import {
   bar,
   controlsBack,
@@ -434,6 +435,112 @@ test.describe('a page being read, on a phone', () => {
     expect(shown.top).toBeGreaterThanOrEqual(0);
     expect(shown.top).toBeLessThan(8);
     expect(shown.covered).toBe(0);
+  });
+
+  // The owner's twenty-fifth pass: a page used to be scrolled under the finger for each one that
+  // joined or left above it.
+  for (const [name, from, to] of [
+    ['down', [225, 600], [165, 100]],
+    ['up', [165, 100], [225, 600]],
+  ] as const) {
+    test(`scrolled ${name} past sixteen pages, nothing moves but by the finger`, async ({
+      page,
+    }) => {
+      await openReader(page, '/ar/quran/#page-300');
+      await page.evaluate(() => {
+        const state = window as unknown as { moves: number[]; wrong: number[] };
+        state.moves = [];
+        state.wrong = [];
+        for (const name of ['scrollBy', 'scrollTo'] as const) {
+          const own = window[name].bind(window) as (options: ScrollToOptions) => void;
+          window[name] = ((options: ScrollToOptions) => {
+            state.moves.push(Math.round(options.top ?? 0));
+            own(options);
+          }) as typeof window.scrollBy;
+        }
+        // How far the text moves each frame, by the pages that are in both.
+        let last = new Map<string, number>();
+        const look = () => {
+          const now = new Map<string, number>();
+          for (const each of document.querySelectorAll<HTMLElement>('[data-page]')) {
+            const { left, top } = each.getBoundingClientRect();
+            now.set(each.id, top);
+            const before = last.get(each.id);
+            if (before !== undefined) state.wrong.push(top - before);
+            if (Math.abs(left - 6) > 1) state.wrong.push(Number.NaN);
+          }
+          last = now;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      // Slanted, as a thumb goes.
+      for (let i = 0; i < 20; i++) await finger(page, from, to, { steps: 7 });
+      const seen = await page.evaluate(() => {
+        const state = window as unknown as { moves: number[]; wrong: number[] };
+        const pages = [...document.querySelectorAll<HTMLElement>('[data-page]')];
+        const here = pages.find((each) => each.getBoundingClientRect().bottom > 100);
+        return {
+          page: Number(here?.dataset.page),
+          moves: state.moves.length,
+          most: Math.max(...state.wrong),
+          least: Math.min(...state.wrong),
+          x: window.scrollX,
+        };
+      });
+      expect(Math.abs(seen.page - 300)).toBeGreaterThan(10);
+      // Up, it is moved to make room for the pages before: once for sixteen of them, not for each.
+      expect(seen.moves).toBeLessThanOrEqual(name === 'down' ? 0 : 2);
+      expect(seen.x).toBe(0);
+      if (name === 'down') expect(seen.most).toBeLessThanOrEqual(1);
+      else expect(seen.least).toBeGreaterThanOrEqual(-1);
+    });
+  }
+
+  test('the page only goes up and down, never bounces, and is moved by nobody else', async ({
+    page,
+  }) => {
+    await openReader(page, '/ar/quran/2/#page-5');
+    const styles = await page.evaluate(() => {
+      const of = (selector: string) =>
+        getComputedStyle(document.querySelector(selector) as Element);
+      return {
+        bounce: of('html').overscrollBehaviorY,
+        touch: of('[data-workspace]').touchAction,
+        sides: of('[data-workspace]').overflowX,
+        anchors: [of('html').overflowAnchor, of('body').overflowAnchor],
+      };
+    });
+    expect(styles).toEqual({
+      bounce: 'none',
+      touch: 'pan-y pinch-zoom',
+      sides: 'clip',
+      anchors: ['none', 'none'],
+    });
+    await finger(page, [330, 400], [60, 380]);
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    // Only while a Quran page is open.
+    await page.goto('/ar/about/');
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY),
+    ).toBe('auto');
+  });
+
+  test('up through the empty room of far pages: the pages there, soon', async ({ page }) => {
+    await openReader(page, '/ar/quran/#page-300');
+    for (let i = 0; i < 20; i++) await finger(page, [195, 600], [195, 100], { steps: 6 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const inView = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-page]')]
+          .filter((each) => {
+            const { top, bottom } = each.getBoundingClientRect();
+            return bottom > 0 && top < window.innerHeight;
+          })
+          .map((each) => Number(each.dataset.page)),
+      );
+    await expect.poll(async () => (await inView()).length, { timeout: 3000 }).toBeGreaterThan(0);
+    expect(Math.min(...(await inView()))).toBeLessThan(302);
   });
 
   test('the controls step aside for it; a tap or a scroll up brings them back', async ({

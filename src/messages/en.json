@@ -506,6 +506,11 @@
     "showTranslation": "Show the translation",
     "focusBlur": "Focus on the current Ayah",
     "spread": "Two facing pages",
+    "slides": "Page by page",
+    "slidesHint": "Swipe to turn the page. Tap the text to show or hide the controls.",
+    "nextPage": "Next page",
+    "previousPage": "Previous page",
+    "pageOf": "Page {page} of {count}",
     "pagesError": "These pages couldn't be loaded. Check the connection and try again."
   },
   "Tafsir": {
