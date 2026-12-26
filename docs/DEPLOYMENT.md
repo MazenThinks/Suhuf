@@ -115,6 +115,8 @@ In this order. Note the phone, the browser and what you saw. If something fails,
 - [ ] **Video**: one short Ayah first. It plays with sound, the Ayah matches the recitation, and WhatsApp and Instagram accept it. If the dialog says what this browser can't do, note its words.
 - [ ] **The words in it** change colour with the voice, and the waveform fills without a jerk: compare a reciter whose note says the published times are used with one whose note says an estimate.
 - [ ] **Background sound**: open it, turn on *Rain*, press *Listen with the recitation*, move its slider. Listen with headphones to all six: they were made by calculation and nobody has judged them by ear yet. Then make a video with one: it is under the recitation, never over it.
+- [ ] **Ready to post**: with the first choices, make 10 to 20 seconds and put it in TikTok, Instagram (Reels) and YouTube (Shorts), as a draft or for yourself alone. Look at it *inside each app*: the Ayahs, the names and the reciter are clear of its buttons and of the caption; the cover is the Surah's title; it starts again without a jump; the sound is there. A screenshot of each app says exactly what to move.
+- [ ] Turn on what is off at first: translation, Juz' and page, progress bar, time left, another mood, the reciter's picture as a circle. Close and open the dialog: the choices are still there.
 
 **4. Hadith** (`/ar/hadith/`, then in English)
 - [ ] The Hadiths are there at once, the Arabic clear. Slide the collections and the topics sideways with a finger: the page itself doesn't move. Choose one of each: the count and the cards change.

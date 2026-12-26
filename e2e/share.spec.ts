@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import { hydrated, message, savePreferences } from './helpers';
@@ -49,6 +49,22 @@ async function mockMp3(context: BrowserContext): Promise<number[]> {
   });
   return sent;
 }
+
+/** What the video panel remembers (lib/share/look.ts), as an earlier visit left it. */
+const saveLook = (context: BrowserContext, look: Record<string, unknown>) =>
+  context.addInitScript((saved) => {
+    localStorage.setItem('suhuf.video', JSON.stringify(saved));
+  }, look);
+/** A video of the Ayahs alone, square and light, for reading its colours. */
+const PLAIN = {
+  shape: 'square',
+  mood: 'light',
+  motion: false,
+  opening: false,
+  ending: false,
+  names: false,
+  portrait: 'none',
+};
 
 /** Opens the share dialog from an Ayah's own Share button. */
 async function openShare(page: Page, surah: number, ayah: number, locale: 'en' | 'ar' = 'en') {
@@ -173,8 +189,9 @@ test('the rounded frame: on at first, one switch for the picture and the video',
 }) => {
   await mockSources(context);
   await savePreferences(context, { translation: null, ayahDisplay: 'lines', theme: 'light' });
+  await saveLook(context, PLAIN);
   const { dialog } = await openShare(page, 2, 8);
-  const card = dialog.getByAltText('Share card: Al-Baqara 8');
+  const card = dialog.getByAltText(/^(Share card|Preview): Al-Baqara 8$/);
   const frame = dialog.getByRole('switch', { name: 'Rounded frame' });
   /** The card's width, and its colours: at its four corners, and inwards from its left side. */
   const look = () =>
@@ -245,13 +262,13 @@ test("as a video: the chosen reciter's own cut of these Ayahs, made in the brows
   });
   const written = await writtenOnCards(page, 112, [2, 3]);
   await savePreferences(context, { translation: null, ayahDisplay: 'lines', theme: 'light' });
+  await saveLook(context, PLAIN);
   const { dialog } = await openShare(page, 112, 2);
   await dialog.getByLabel('To Ayah').selectOption('3');
   await chooseKind(page, 'video');
   await expect(dialog).toContainText('Mishary Alafasi');
   await expect(dialog).toContainText('nothing is uploaded. Up to 3 minutes.');
   await expect(dialog).toContainText('The words follow the times published for this recording.');
-  await dialog.getByText('Light', { exact: true }).click();
   // Here (Chromium without an AAC encoder) the sound is Opus, and the dialog says what that means.
   const aac = await page.evaluate(
     async () =>
@@ -355,11 +372,11 @@ test('a video follows the words, keeps what was recited, has soft corners or non
     }),
   );
   await savePreferences(context, { translation: null, ayahDisplay: 'lines', theme: 'light' });
+  await saveLook(context, PLAIN);
   const { dialog } = await openShare(page, 112, 4);
   await chooseKind(page, 'video');
   await expect(dialog.getByRole('switch', { name: 'Word by word' })).toBeChecked();
   await expect(dialog).toContainText('the words follow an estimate');
-  await dialog.getByText('Light', { exact: true }).click();
   const make = dialog.getByRole('button', { name: 'Make the video' });
   const video = page.locator('[data-share-video]');
   /** The finished file: colours in its pictures at some moments, and how loud its breath is. */
@@ -451,14 +468,14 @@ test('a video follows the words, keeps what was recited, has soft corners or non
   expect(plain.breath).toBeLessThan(0.002);
 
   // Rain under it: heard in the breath, quieter than the voice. Any change makes another video.
-  await dialog.locator('[data-sound-bed] summary').click();
+  await dialog.locator('[data-fold="sound"] summary').click();
   const listen = dialog.getByRole('button', { name: 'Listen with the recitation' });
   await expect(listen).toBeDisabled();
   await dialog.getByRole('switch', { name: 'Rain' }).click();
   await expect(video).toHaveCount(0);
   await dialog.getByRole('slider', { name: 'Rain: volume' }).fill('80');
   await listen.click();
-  const stop = dialog.locator('[data-sound-bed]').getByRole('button', { name: 'Stop' });
+  const stop = dialog.locator('[data-fold="sound"]').getByRole('button', { name: 'Stop' });
   await expect(stop).toBeVisible();
   await stop.click();
   await expect(listen).toBeEnabled();
@@ -476,6 +493,262 @@ test('a video follows the words, keeps what was recited, has soft corners or non
   expect(
     problems.filter((problem) => !/ERR_FAILED|word-timings|status of 404/.test(problem)),
   ).toEqual([]);
+});
+
+/** Each Ayah a file of its own, `seconds` long; no recording has published times. */
+async function mockAyahFiles(context: BrowserContext, seconds: number) {
+  await context.route(/^https:\/\/server\d+\.mp3quran\.net\//, (route) => route.abort());
+  await context.route(/^https:\/\/everyayah\.com\/data\//, (route) =>
+    route.fulfill({
+      headers: { ...CORS, 'content-type': 'audio/wav' },
+      body: toneWav(seconds, [seconds / 2, seconds / 2]),
+    }),
+  );
+}
+const fold = (dialog: Locator, name: string) => dialog.locator(`[data-fold="${name}"]`);
+
+test('ready to post at first: 9:16, an opening with the names, the recitation, and an ending that begins again', async ({
+  page,
+  context,
+}) => {
+  await mockSources(context);
+  await mockAyahFiles(context, 1.5);
+  const written = await writtenOnCards(page, 112, [2, 3]);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+  const { dialog } = await openShare(page, 112, 2);
+  await dialog.getByLabel('To Ayah').selectOption('3');
+  await chooseKind(page, 'video');
+  for (const choice of ['TikTok · Reels', 'Calm night'])
+    await expect(dialog.getByRole('radio', { name: choice })).toBeChecked();
+  await expect(fold(dialog, 'beats').locator('summary')).toContainText('Opening, Ending');
+  await expect(dialog.locator('[data-share-still]')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Make the video' }).click();
+  const video = page.locator('[data-share-video]');
+  await expect(video).toBeVisible({ timeout: 45_000 });
+  const made = await video.evaluate(async (v: HTMLVideoElement) => {
+    if (v.readyState < 1) await new Promise((resolve) => v.addEventListener('loadeddata', resolve));
+    const [width, height] = [v.videoWidth, v.videoHeight];
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [width / 4, height / 4];
+    const pen = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+    const at = async (time: number) => {
+      await new Promise((resolve) => {
+        v.addEventListener('seeked', resolve, { once: true });
+        v.currentTime = time;
+      });
+      pen.drawImage(v, 0, 0, canvas.width, canvas.height);
+      return pen.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    /** Points that are plainly another colour. */
+    const apart = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+      let count = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.abs((a[i] ?? 0) - (b[i] ?? 0)) > 60) count++;
+      return count;
+    };
+    const first = await at(0);
+    const card = await at(1.6);
+    const reciting = await at(3.2);
+    const last = await at(v.duration - 0.02);
+    const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(
+      await (await fetch(v.src)).arrayBuffer(),
+    );
+    const loud = (from: number, to: number) => {
+      const part = sound.getChannelData(0).subarray(from * 48_000, to * 48_000);
+      return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
+    };
+    return {
+      size: [width, height],
+      duration: v.duration,
+      loop: apart(first, last),
+      opening: apart(first, card),
+      settled: apart(card, reciting),
+      sound: [loud(0.2, 2.3), loud(2.9, 3.8), loud(6.2, 8)],
+    };
+  });
+  expect(made.size).toEqual([1080, 1920]);
+  // The opening (2.5 s), two Ayahs of 1.5 s, and the ending (3.1 s).
+  expect(made.duration).toBeGreaterThan(8.4);
+  expect(made.duration).toBeLessThan(8.9);
+  // Its last picture is its first; between them, others.
+  expect(made.loop).toBeLessThan(60);
+  expect(made.opening).toBeGreaterThan(400);
+  expect(made.settled).toBeGreaterThan(1500);
+  // The recitation, whole, after the opening; nothing under the opening and the ending.
+  expect(made.sound[0]).toBeLessThan(0.002);
+  expect(made.sound[1]).toBeGreaterThan(0.1);
+  expect(made.sound[2]).toBeLessThan(0.002);
+  // Written on it: the names, the reciter and the mark, and nothing else but the Ayahs.
+  expect(new Set(await written())).toEqual(
+    new Set(['صُحُف', 'Mishary Alafasi', 'Al-Ikhlaas · Ayahs 2–3']),
+  );
+});
+
+test("a video's options: clear of the apps' overlays, the reciter's picture anywhere, and kept for the next one", async ({
+  page,
+  context,
+}) => {
+  const problems = watchConsole(page);
+  await mockSources(context);
+  const written = await writtenOnCards(page, 2, [255]);
+  await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+  const { dialog } = await openShare(page, 2, 255);
+  await chooseKind(page, 'video');
+  const still = dialog.locator('[data-share-still]');
+  await expect(still).toBeVisible();
+  // A change draws another picture.
+  const changes = async (change: () => Promise<unknown>) => {
+    const before = await still.getAttribute('src');
+    await change();
+    await expect(still).not.toHaveAttribute('src', before ?? '');
+  };
+  await changes(() => dialog.getByText('Dark', { exact: true }).click());
+  await changes(() => dialog.getByRole('switch', { name: 'Rounded frame' }).click());
+  await fold(dialog, 'hud').locator('summary').click();
+  for (const name of ["Juz' and page", 'Progress bar', 'Time left'])
+    await changes(() => dialog.getByRole('switch', { name }).click());
+  await expect(fold(dialog, 'hud').locator('summary')).toContainText('Progress bar, Time left');
+  const names = await written();
+  expect(names).toContain('Al-Baqara · Ayah 255');
+  expect(names).toContain("Juz' 3 · Page 42");
+  expect(names).toContain('0:10');
+
+  /** Where anything is drawn on a plain dark ground. */
+  const reach = () =>
+    still.evaluate((img: HTMLImageElement) => {
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight];
+      const pen = canvas.getContext('2d') as CanvasRenderingContext2D;
+      pen.drawImage(img, 0, 0);
+      const { data, width, height } = pen.getImageData(0, 0, canvas.width, canvas.height);
+      const box = { left: width, right: 0, top: height, bottom: 0 };
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          if ([0, 1, 2].every((n) => Math.abs((data[i + n] ?? 0) - (data[n] ?? 0)) < 12)) continue;
+          box.left = Math.min(box.left, x);
+          box.right = Math.max(box.right, x);
+          box.top = Math.min(box.top, y);
+          box.bottom = Math.max(box.bottom, y);
+        }
+      return box;
+    });
+  const clear = async (left: number) => {
+    const box = await reach();
+    expect(box.top).toBeGreaterThanOrEqual(288);
+    expect(box.bottom).toBeLessThanOrEqual(1480);
+    // A letter may reach a little past its line.
+    expect(box.left).toBeGreaterThanOrEqual(left - 12);
+    expect(box.right).toBeLessThanOrEqual(1080 - 144 + 12);
+  };
+  await clear(144);
+  const portrait = fold(dialog, 'portrait');
+  const place = portrait.getByRole('combobox', { name: 'Place' });
+  await portrait.locator('summary').click();
+  await expect(place.locator('option')).toHaveCount(4);
+  await changes(() => portrait.getByText('Circle', { exact: true }).click());
+  await expect(place.locator('option')).toHaveCount(5);
+  for (const choice of ['topRight', 'side', 'bottomRight']) {
+    await changes(() => place.selectOption(choice));
+    await clear(choice === 'side' ? 48 : 144);
+  }
+  await changes(() => portrait.getByText('Faint', { exact: true }).click());
+  await expect(place.locator('option')).toHaveCount(4);
+  await changes(() => portrait.getByText('None', { exact: true }).click());
+  await expect(place).toHaveCount(0);
+  await expect(portrait.locator('summary')).toContainText('none');
+  // An option shows the moment it changes: here the video's opening, then its ending.
+  await fold(dialog, 'beats').locator('summary').click();
+  const ending = dialog.getByRole('switch', { name: 'Ending' });
+  await changes(() => ending.click());
+  await expect(dialog.getByRole('radio', { name: 'Ending' })).toHaveCount(0);
+  await changes(() => ending.click());
+  await expect(dialog.getByRole('radio', { name: 'Ending' })).toBeChecked();
+  await expect(still).toHaveAttribute('data-share-still', 'ending');
+
+  // The next video begins as this one was.
+  await page.reload();
+  await hydrated(page);
+  const again = await openShare(page, 2, 255);
+  await chooseKind(page, 'video');
+  await expect(again.dialog.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await expect(fold(again.dialog, 'portrait').locator('summary')).toContainText('none');
+  await expect(fold(again.dialog, 'hud').locator('summary')).toContainText('Time left');
+  // (These sources have no word times for this recording: a 404, which is their way of saying so.)
+  expect(problems.filter((problem) => !/word-timings|status of 404/.test(problem))).toEqual([]);
+});
+
+test('a reciter without a photo has the first letter of the name, and the panel says so', async ({
+  page,
+  context,
+}) => {
+  await mockSources(context);
+  const { recitations } = JSON.parse(readFileSync('content/reciters.json', 'utf8')) as {
+    recitations: { code: string; timed?: string; reciter: { code: string; en: string } }[];
+  };
+  const { photos } = JSON.parse(readFileSync('content/reciter-photos.json', 'utf8')) as {
+    photos: Record<string, unknown>;
+  };
+  const without = recitations.find(
+    ({ reciter, timed }) => !(reciter.code in photos) && timed === '1-114',
+  );
+  if (!without) test.skip();
+  else {
+    const written = await writtenOnCards(page, 112, [2]);
+    await savePreferences(context, {
+      translation: null,
+      ayahDisplay: 'lines',
+      recitation: without.code,
+    });
+    const { dialog } = await openShare(page, 112, 2);
+    await chooseKind(page, 'video');
+    await expect(dialog.locator('[data-share-still]')).toBeVisible();
+    await fold(dialog, 'portrait').locator('summary').click();
+    await expect(dialog).toContainText(`There is no photo of ${without.reciter.en} here`);
+    expect(await written()).toContain(without.reciter.en[0]);
+  }
+});
+
+test('a translation under the Ayahs: its own words, asked for once, and said when it can not come', async ({
+  page,
+  context,
+}) => {
+  await mockSources(context);
+  let broken = true;
+  await context.route('https://api.alquran.cloud/**', (route) =>
+    broken ? route.abort() : route.fallback(),
+  );
+  const written = await writtenOnCards(page, 112, [2]);
+  await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+  const { dialog } = await openShare(page, 112, 2);
+  await chooseKind(page, 'video');
+  await expect(dialog.locator('[data-share-still]')).toBeVisible();
+  const translation = fold(dialog, 'translation');
+  await translation.locator('summary').click();
+  await translation.getByRole('combobox', { name: 'Translation' }).selectOption('en.sahih');
+  await expect(translation.getByRole('alert')).toContainText('could not be loaded');
+  const make = dialog.getByRole('button', { name: 'Make the video' });
+  await expect(make).toBeDisabled();
+  broken = false;
+  await translation.getByRole('button', { name: 'Try again' }).click();
+  await expect(translation.getByRole('alert')).toHaveCount(0);
+  await expect(make).toBeEnabled();
+  await expect.poll(async () => (await written()).join(' ')).toContain('[test] en.sahih 112:2');
+});
+
+test('with its opening and ending past three minutes, a video is not begun, and the panel says why', async ({
+  page,
+  context,
+}) => {
+  await mockSources(context);
+  await mockAyahFiles(context, 89);
+  await savePreferences(context, { translation: null, ayahDisplay: 'lines' });
+  const { dialog } = await openShare(page, 112, 2);
+  await dialog.getByLabel('To Ayah').selectOption('3');
+  await chooseKind(page, 'video');
+  await dialog.getByRole('button', { name: 'Make the video' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('With its opening and ending');
+  await expect(dialog.getByRole('button', { name: 'Make the video' })).toBeEnabled();
 });
 
 test('a browser that can make no video says so, and offers no button', async ({
@@ -509,7 +782,11 @@ for (const [locale, colorScheme] of [
     for (const kind of ['text', 'photo', 'video'] as const) {
       await chooseKind(page, kind, locale);
       if (kind === 'photo') await expect(page.locator('[data-share-photo]')).toBeVisible();
-      if (kind === 'video') await expect(dialog.locator('img[alt]').first()).toBeVisible();
+      if (kind === 'video') {
+        await expect(dialog.locator('[data-share-still]')).toBeVisible();
+        for (const summary of await dialog.locator('[data-fold] summary').all())
+          await summary.click();
+      }
       await expectNoAxeViolations(page);
     }
     await page.setViewportSize({ width: 390, height: 780 });

@@ -1,4 +1,5 @@
 import { cx } from '@/lib/cx';
+import { initialOf } from '@/lib/initial';
 
 const monogramSizes = {
   xs: 'size-6 text-sm',
@@ -20,7 +21,7 @@ export function Monogram({
   name: string;
   size?: keyof typeof monogramSizes;
 }) {
-  const letter = Array.from(name.trim().replace(/^\p{L}{1,2}\.\s*/u, ''))[0] ?? '';
+  const letter = initialOf(name);
   return (
     <span
       aria-hidden="true"

@@ -122,9 +122,32 @@ const point = (inset: number) => {
   );
 };
 
+/** The title's height in the cartouche, of the banner's hundred. */
+const LETTERS = 76;
+/** Where the title stands in a banner, in its pixels: a video brings it there (scene.ts). */
+export function titleIn(width: number, height: number, titleWidth: number, titleHeight: number) {
+  const tall = (LETTERS / 100) * height;
+  const wide = (tall * titleWidth) / titleHeight;
+  return { x: (width - wide) / 2, y: (height - tall) / 2, width: wide, height: tall };
+}
+
+/** A calligraphy file's own outlines, without the <svg> around them. */
+const outlinesOf = (title: string) => /<svg[^>]*>([\s\S]*)<\/svg>/.exec(title)?.[1] ?? '';
+
+/** A Surah's title by itself, in one colour, `width` by `height` pixels: its outlines as they are. */
+export const titleSvg = (
+  title: string,
+  titleWidth: number,
+  titleHeight: number,
+  color: string,
+  width: number,
+  height: number,
+) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${titleWidth} ${titleHeight}"><g fill="${color}">${outlinesOf(title)}</g></svg>`;
+
 /**
  * The banner, `width` by `height` pixels. `title` is a Surah's calligraphy file (its own <svg>,
- * `titleWidth` by `titleHeight` in its units).
+ * `titleWidth` by `titleHeight` in its units), or nothing: the cartouche is then left for it.
  */
 export function bannerSvg({
   width,
@@ -144,7 +167,7 @@ export function bannerSvg({
   const w = (width / height) * 100;
   // The ends keep their size; on a narrow banner they are cut at their outer side, so the title
   // always has its room.
-  const letters = 76;
+  const letters = LETTERS;
   const lettersWidth = (letters * titleWidth) / titleHeight;
   const room = Math.max(130, (w - lettersWidth - 8) / 2);
   const cut = Math.max(0, 200 - Math.max(room, 150));
@@ -170,7 +193,7 @@ export function bannerSvg({
       `<path d="M${n(from - 0.5)} ${n(9 + inset)}H${n(w - from + 0.5)}M${n(from - 0.5)} ${n(91 - inset)}H${n(w - from + 0.5)}" stroke="${c.line}" stroke-width="${stroke}"/>`
     );
   };
-  const glyphs = /<svg[^>]*>([\s\S]*)<\/svg>/.exec(title)?.[1] ?? '';
+  const glyphs = outlinesOf(title);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${n(w)} 100">` +
     `<defs><clipPath id="inside"><rect x="5" y="5" width="${n(w - 10)}" height="90" rx="3.5"/></clipPath></defs>` +

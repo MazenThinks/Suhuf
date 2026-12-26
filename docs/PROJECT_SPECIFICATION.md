@@ -2,7 +2,7 @@
 
 **Status:** Approved 2026-12-13; updated with Phase 1 findings and the owner's decisions at the end of Phase 1.
 **Audience:** Owner (product), future contributors
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-26
 
 ---
 
@@ -112,6 +112,14 @@ Everyone is welcome — Muslims deepening their practice and non-Muslims explori
   - *A smooth waveform (owner, 2026-12-23, twenty-eighth pass):* fine bars along one smooth curve of the recitation's loudness, that fill evenly as it plays.
   - *Softer corners (twenty-seventh pass):* the video's card has round corners, inside a quiet surround in the card's colours. *Since the twenty-ninth pass (owner, 2026-12-23)* pictures have the same frame, and one switch, *Rounded frame*, turns it off for both: the card then fills the picture. It is on each time the dialog opens, and the choice holds while one goes between picture and video. Hadith pages have no picture to share, so nothing changed there.
   - *A background sound, if wanted (same pass):* white, brown and deep brown noise; rain, waves and wind. Any of them together, each with its own level, always under the recitation; heard with it before the video is made. Off at first. All are made in the browser, so there is nothing to download; they are calculated, not recordings of real rain or sea.
+  - *Ready to post (owner, 2026-12-26, thirty-third pass):* a video can go to TikTok, Reels or Shorts as it is made, with no other tool. Each of these is a choice, and the last ones made are remembered on the device:
+    - *Formats:* TikTok · Reels (9:16, also for Shorts; the first choice), Square, Story. In the first, the Ayahs and the names stay clear of what the apps lay over a video, by the published safe areas (architecture §6a).
+    - *Opening:* for two and a half seconds the Surah's name, the Ayahs ("Al-Baqara · Ayahs 10–20") and the reciter, there from the first picture, which is the cover; then the title goes to its place and the recitation begins. *Ending:* the same card after the last word, so that a video played again goes on without a jump.
+    - *Names, waveform and time:* the Surah and its Ayahs, the Juz' and page, the waveform, a progress bar, the time left, Suhuf's mark.
+    - *The reciter's picture:* a circle, a pill with the name, or a faint large picture, at a corner (the circle also at the side). Where Suhuf has no photo of the reciter, the first letter of the name, and the dialog says so.
+    - *Moods:* light, dark, calm night, parchment, geometric, with a gentle motion that can be turned off.
+    - *A translation* under each Ayah, from the same list as the reader's. None at first.
+    - *A preview* of the opening, the Ayahs and the ending before anything is made. The video, opening and ending included, is three minutes at most.
 - Smooth scroll to Ayah when navigating via deep link or Ayah number input.
   - *As built (Phase 4):* an Ayah's link is `/{ar|en}/quran/{surah}/#ayah-{n}` (for example `/en/quran/2/#ayah-255`). Opening it lands on the Ayah in every display mode, and the reader keeps it there while the translation loads. "Go to Ayah" in the reading settings scrolls smoothly (instantly with reduced motion). Stepping in the one-Ayah mode and "Go to Ayah" update the link, so a reload opens at the same Ayah.
 - Reading settings, remembered on the device: reciter, translation (any of the 117 offered, or none), Quran typeface (DigitalKhatt New Madina by default since 2026-12-18, for the Madina Mushaf's look; Scheherazade New, the default until then; or Amiri Quran), Quran text size (20–44 px), display mode. Since the workspace (2026-12-14) the reciter is chosen in the Reciters panel; the settings button keeps the translation, typeface, size and "Go to Ayah".

@@ -45,15 +45,28 @@ export const forgetSounds = () => made.clear();
 const kindsOf = (bed: Bed) =>
   (Object.entries(bed) as [Ambience, number][]).filter(([, level]) => level > 0);
 
-/** The recitation with its bed, `length` samples long; with no bed, the recitation as it is. */
-export async function withBed(sound: AyahSound, bed: Bed, length: number): Promise<Stereo> {
+/** The recitation from the sample `at` on, in silence `length` samples long. */
+function placed(channels: Stereo, at: number, length: number): Stereo {
+  const all = [new Float32Array(length), new Float32Array(length)] as Stereo;
+  channels.forEach((channel, n) => {
+    all[n]?.set(channel.subarray(0, Math.max(0, length - at)), at);
+  });
+  return all;
+}
+
+/**
+ * The recitation with its bed, `length` samples long, beginning at the sample `at` (after a video's
+ * opening, whose silence the bed fills). With neither, the recitation as it is.
+ */
+export async function withBed(sound: AyahSound, bed: Bed, length: number, at = 0): Promise<Stereo> {
   const kinds = kindsOf(bed);
-  if (!kinds.length) return sound.channels;
+  const heard = at ? placed(sound.channels, at, length) : sound.channels;
+  if (!kinds.length) return heard;
   const voice = voiceLevel(sound.channels[0], SAMPLE_RATE);
   const beds: { sound: Stereo; gain: number }[] = [];
   for (const [kind, level] of kinds)
     beds.push({ sound: await soundOf(kind), gain: gainOf(level, voice) });
-  return mixed(sound.channels, beds, length, SAMPLE_RATE);
+  return mixed(heard, beds, length, SAMPLE_RATE);
 }
 
 export type Listening = { set: (bed: Bed) => void; stop: () => void };

@@ -6,7 +6,11 @@ import { type BrowserContext, expect, type Locator, type Page } from '@playwrigh
 const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 export type SurahMeta = { name: string; transliteration: string; ayahCount: number };
 export const surahs = (readJson('content/surahs.json') as { surahs: SurahMeta[] }).surahs;
-const messages = { en: readJson('src/messages/en.json'), ar: readJson('src/messages/ar.json') };
+const messagesOf = (locale: 'en' | 'ar') => ({
+  ...readJson(`src/messages/${locale}.json`),
+  Share: readJson(`src/messages/share/${locale}.json`),
+});
+const messages = { en: messagesOf('en'), ar: messagesOf('ar') };
 
 /** A message as the site shows it, with simple {placeholders} filled in (no plurals). */
 export function message(locale: 'en' | 'ar', path: string, values: Record<string, string> = {}) {

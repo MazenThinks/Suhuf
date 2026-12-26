@@ -144,6 +144,7 @@ export function fitText(
     max,
     maxLines = Number.POSITIVE_INFINITY,
     over = 0,
+    under = () => 0,
   }: {
     width: number;
     height: number;
@@ -152,13 +153,15 @@ export function fitText(
     maxLines?: number;
     /** What stands over the text and grows with it (the Bismillah's line), in ems. */
     over?: number;
+    /** What stands under it (a video's translation), in pixels, for a size of the text. */
+    under?: (size: number) => number;
   },
 ): CardText | null {
   const widest = Math.max(...text.groups.map((group) => group.width));
   for (let size = max; size >= min; size -= 1) {
     if (widest * size > width) continue;
     const lines = evenLines(text, width / size);
-    if ((lines.length * LINE_HEIGHT + over) * size > height) continue;
+    if ((lines.length * LINE_HEIGHT + over) * size + under(size) > height) continue;
     if (lines.length > maxLines && size > min) continue;
     const longest = Math.max(...lines.map((line) => widthOf(line, text.gap)));
     return { size, lines, gap: text.gap, width: longest * size };

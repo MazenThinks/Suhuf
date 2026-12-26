@@ -5,7 +5,7 @@ import { type Arrival, isShort } from '../src/lib/dawah/model';
 import { expectNoAxeViolations } from './axe';
 import { watchConsole } from './console';
 import { bar, digits, hydrated, mediaState, message, playSurah } from './helpers';
-import { library, mockLibrary, mockLive, mockYoutube, player, videoId } from './mock-dawah';
+import { library, mockLibrary, mockLive, mockYoutube, player, resume, videoId } from './mock-dawah';
 import { mockSources } from './mock-sources';
 import { expect, test } from './test';
 
@@ -222,7 +222,7 @@ test('one sound at a time: a video and a recitation give way to each other', asy
   await expect.poll(() => mediaState(page)).toMatchObject({ state: 'playing' });
   await expect(player(page).locator('#told')).toContainText('pauseVideo');
   // Resumed in YouTube's own controls: the recitation gives way again.
-  await player(page).locator('body').click();
+  await resume(player(page));
   await expect.poll(() => mediaState(page)).toMatchObject({ state: 'paused' });
 });
 
@@ -298,7 +298,7 @@ test('the feed: the latest from everyone, playing where they stand, one at a tim
   await expect(a.frameLocator('iframe').locator('#told')).toContainText('pauseVideo');
   await expect(b.frameLocator('iframe').locator('#told')).not.toContainText('pauseVideo');
   // Resumed in its own controls: the other one gives way in its turn.
-  await a.frameLocator('iframe').locator('body').click();
+  await resume(a.frameLocator('iframe'));
   await expect(b.frameLocator('iframe').locator('#told')).toContainText('pauseVideo');
 
   await page.getByRole('button', { name: message('en', 'Dawah.more') }).click();

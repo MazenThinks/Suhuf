@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import { type BrowserContext, expect, type FrameLocator, type Page } from '@playwright/test';
 import { type DawahContent, resolveDawah, type SourceCatalog } from '../src/lib/dawah/data';
 import {
   type Arrival,
@@ -143,7 +143,10 @@ export async function mockYoutube(
             if (event === 'listening') say(1);
             if (func === 'pauseVideo') say(2);
           });
-          addEventListener('click', () => say(1));
+          addEventListener('click', () => {
+            document.getElementById('told').textContent += 'pressed ';
+            say(1);
+          });
         </script>`,
       });
     },
@@ -153,6 +156,17 @@ export async function mockYoutube(
 
 /** The player's page inside the frame. */
 export const player = (page: Page) => page.frameLocator('iframe');
+
+/**
+ * Play, in the player's own controls. Just after the page has scrolled, the browser may give a press
+ * on a frame to the page around it: so it is pressed until the frame has it. What the site then does
+ * is for the test to say, once.
+ */
+export const resume = (frame: FrameLocator) =>
+  expect(async () => {
+    await frame.locator('body').click();
+    await expect(frame.locator('#told')).toContainText('pressed', { timeout: 500 });
+  }).toPass();
 
 export const LIVE = 'https://suhuf-live.test';
 /**

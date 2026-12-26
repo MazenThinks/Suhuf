@@ -108,8 +108,13 @@ const problemsIn = (page: Page, root = 'body') =>
       measured.set(kind, seen + 1);
       let box = control.getBoundingClientRect();
       if (style.position !== 'fixed' && !control.closest('[data-player-main], [data-ayah-menu]')) {
-        // Clear of the reader's notch, which ends 68px down, and of the player over the tab bar.
-        if (box.top < 76 || box.bottom > window.innerHeight - 124) {
+        // Clear of the reader's notch, which ends 68px down, and of the player over the tab bar; in
+        // a dialog, of the buttons that stay at its foot.
+        if (
+          box.top < 76 ||
+          box.bottom > window.innerHeight - 124 ||
+          (control.closest('dialog') && !control.closest('.sticky'))
+        ) {
           control.scrollIntoView({ block: 'center', behavior: 'instant' });
           await new Promise(requestAnimationFrame);
           box = control.getBoundingClientRect();
@@ -325,6 +330,11 @@ for (const locale of ['en', 'ar'] as const) {
             .filter({ hasText: message(locale, `Share.kinds.${kind}`) });
           await choice.tap();
           if (kind === 'photo') await expect(dialog.getByRole('img')).toBeVisible();
+          if (kind === 'video') {
+            await expect(dialog.locator('[data-share-still]')).toBeVisible();
+            for (const summary of await dialog.locator('[data-fold] summary').all())
+              await summary.tap();
+          }
           expect(await problemsIn(page, '[data-share-dialog]'), kind).toEqual([]);
         }
         // The three kinds stand in one row.

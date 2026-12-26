@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getSurahText } from '../src/lib/quran';
 import { bannerSvg } from '../src/lib/share/banner';
-import { PALETTES } from '../src/lib/share/card';
 import {
   ayahSign,
   type CardGroup,
@@ -16,6 +15,7 @@ import {
 } from '../src/lib/share/layout';
 import { findFrame, frameHeader, id3Length, mp3Part, readStart } from '../src/lib/share/mp3';
 import { type Sample, writeMp4 } from '../src/lib/share/mp4';
+import { PALETTES } from '../src/lib/share/palettes';
 import { quoteAyahs } from '../src/lib/share/text';
 import { eased, WAVE_BARS, waveOf } from '../src/lib/share/wave';
 import { contrastRatio as contrast } from './lib/contrast';
